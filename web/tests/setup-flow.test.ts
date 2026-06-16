@@ -13,17 +13,22 @@ import { useUserStore } from '@/stores/user';
 // ----- Mocks -----
 
 const mockGetMe = vi.fn();
-const mockPost = vi.fn();
+const mockApiPost = vi.fn();
+const mockAuthPost = vi.fn();
 
 vi.mock('@/api/auth', () => ({
   login: vi.fn(),
   getMe: (...args: unknown[]) => mockGetMe(...args),
 }));
 
-// Mock request module (SetupView uses it for /system/initialize and /auth/login)
+// Mock request module: SetupView now uses named exports apiRequest and authRequest
 vi.mock('@/api/request', () => ({
-  default: {
-    post: (...args: unknown[]) => mockPost(...args),
+  apiRequest: {
+    post: (...args: unknown[]) => mockApiPost(...args),
+    get: vi.fn(),
+  },
+  authRequest: {
+    post: (...args: unknown[]) => mockAuthPost(...args),
     get: vi.fn(),
   },
 }));
@@ -40,7 +45,8 @@ beforeEach(() => {
   setActivePinia(createPinia());
   localStorage.clear();
   mockGetMe.mockReset();
-  mockPost.mockReset();
+  mockApiPost.mockReset();
+  mockAuthPost.mockReset();
   mockReplace.mockReset();
   mockPush.mockReset();
 });
@@ -53,12 +59,12 @@ afterEach(() => {
 // ----- Helpers -----
 
 function mockInitializeSuccess() {
-  mockPost.mockResolvedValueOnce({ data: {} }); // /system/initialize
+  mockApiPost.mockResolvedValueOnce({ data: {} }); // /system/initialize via apiRequest
 }
 
 function mockLoginSuccess(token = 'setup-jwt-token') {
-  mockPost.mockResolvedValueOnce({
-    // /auth/login
+  mockAuthPost.mockResolvedValueOnce({
+    // /auth/login via authRequest
     data: { access_token: token, token_type: 'Bearer', expires_in: 86400 },
   });
 }
@@ -90,15 +96,15 @@ describe('Test 1: setup success establishes auth state and navigates away from /
     const store = useUserStore();
 
     // Simulate what SetupView.submit() does:
-    // 1. POST /system/initialize
-    await mockPost('/system/initialize', {
+    // 1. POST /system/initialize via apiRequest
+    await mockApiPost('/system/initialize', {
       username: 'admin',
       password: 'password123',
       allow_registration: false,
     });
 
-    // 2. POST /auth/login
-    const loginRes = await mockPost('/auth/login', {
+    // 2. POST /auth/login via authRequest
+    const loginRes = await mockAuthPost('/auth/login', {
       username: 'admin',
       password: 'password123',
     });
@@ -147,13 +153,13 @@ describe('Test 2: setup success does not get redirected back to login', () => {
 
 describe('Test 3: setup failure does not leave partial auth state', () => {
   it('initialize fails -> store stays unknown, no navigation', async () => {
-    mockPost.mockRejectedValueOnce(new Error('System already initialized'));
+    mockApiPost.mockRejectedValueOnce(new Error('System already initialized'));
 
     const store = useUserStore();
 
     // Simulate failed initialize (the first POST throws)
     try {
-      await mockPost('/system/initialize', {
+      await mockApiPost('/system/initialize', {
         username: 'admin',
         password: 'password123',
         allow_registration: false,
@@ -174,15 +180,15 @@ describe('Test 3: setup failure does not leave partial auth state', () => {
 describe('Test 4: setup login fails does not navigate', () => {
   it('initialize succeeds, login fails -> no token, no navigation', async () => {
     mockInitializeSuccess();
-    mockPost.mockRejectedValueOnce({ response: { data: { message: 'invalid credentials' } } });
+    mockAuthPost.mockRejectedValueOnce({ response: { data: { message: 'invalid credentials' } } });
 
     const store = useUserStore();
 
     try {
       // Step 1: initialize succeeds
-      await mockPost('/system/initialize', {});
+      await mockApiPost('/system/initialize', {});
       // Step 2: login fails
-      await mockPost('/auth/login', {});
+      await mockAuthPost('/auth/login', {});
     } catch {
       // expected
     }
