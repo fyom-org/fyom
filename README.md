@@ -226,7 +226,7 @@ database:
   conn_max_lifetime_seconds: 300
 
 auth:
-  jwt_secret: "change-me-in-production"
+  jwt_secret: "" # empty = auto-generated random secret persisted in the database on first startup
   token_expiry_hours: 24
   refresh_expiry_hours: 168
 
@@ -238,6 +238,16 @@ log:
 Libraries and storage providers are **not** declared in YAML — they
 are DB-managed via the admin UI/API (`/api/v1/admin/libraries`,
 `/api/v1/admin/providers`).
+
+Precedence: defaults < config file < `FYOM_*` env vars
+(e.g. `FYOM_SERVER_PORT`, `FYOM_AUTH_JWT_SECRET`,
+`FYOM_DATABASE_DB_PATH`, `FYOM_LOG_LEVEL`; `FYOM_DB_PATH` is an alias
+for the db path) < CLI flags (`--db-path`, `--log-level`,
+`--log-format`). With no JWT secret configured, fyom generates a
+random one and persists it in the database on first startup — set
+`FYOM_AUTH_JWT_SECRET` explicitly in production (changing it
+invalidates existing sessions). See
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §9.
 
 ### Desktop `fyom-desktop.json` (per-user, not in this repo)
 

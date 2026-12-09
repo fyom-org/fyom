@@ -234,15 +234,32 @@ back to `./fyom.yaml`. Keys (struct: `internal/config/config.go`):
 server:   { host: "0.0.0.0", port: 27402, mode: "release" }
 database: { db_path: "./data/fyom.db", max_open_conns: 25, max_idle_conns: 5,
             conn_max_lifetime_seconds: 300 }
-auth:     { jwt_secret: "change-me-in-production",
+auth:     { jwt_secret: "",   # empty = resolved at startup, see below
             token_expiry_hours: 24, refresh_expiry_hours: 168 }
 log:      { level: "info", format: "json" }
 ```
 
-- Precedence implemented in code: defaults < config file < `FYOM_*`
-  env (plus the special-cased `FYOM_DB_PATH`) < CLI flags
-  (`--db-path`, `--log-level`, `--log-format`) applied in `app.Run`.
+- Precedence implemented in code (see `config.Load` doc comment for
+  the authoritative definition): built-in defaults < config file(s)
+  (`configs/fyom.yaml`, then `./fyom.yaml` — later wins key-by-key)
+  < `FYOM_*` environment < CLI flags (`--db-path`, `--log-level`,
+  `--log-format`) applied by `app.Run` / `app.NewDesktopRuntime` in
+  both modes. Env names are the key path with underscores
+  (`FYOM_SERVER_PORT`, `FYOM_LOG_LEVEL`, `FYOM_AUTH_JWT_SECRET`,
+  `FYOM_AUTH_TOKEN_EXPIRY_HOURS`, `FYOM_DATABASE_DB_PATH`, … via
+  `envKeyMap`); `FYOM_DB_PATH` is a documented alias for the db path
+  and wins over `FYOM_DATABASE_DB_PATH` when both are set.
 - Empty `database.db_path` ⇒ `<binary-dir>/fyom.db`.
+- **JWT secret**: there is no default signing secret.
+  `resolveJWTSecret` (internal/app) uses the explicitly configured
+  secret when set; otherwise it reuses a random secret persisted in
+  the database (`system_settings.auth_jwt_secret`), generating one
+  on first use. The former well-known default
+  (`change-me-in-production`) is treated as unconfigured, so
+  deployments still carrying it rotate to a persisted random secret
+  on upgrade (one-time re-login; passwords unaffected). Set
+  `FYOM_AUTH_JWT_SECRET` or `auth.jwt_secret` to manage/rotate
+  explicitly; the value is never logged.
 - Libraries and providers are **not** in YAML; they are DB-managed
   via `/api/v1/admin/libraries` and `/api/v1/admin/providers`.
 
