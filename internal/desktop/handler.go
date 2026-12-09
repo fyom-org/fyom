@@ -62,8 +62,26 @@ func NewHandler(opts HandlerOptions) (http.Handler, error) {
 	if !fileExists(distFS, indexFile) {
 		return nil, fmt.Errorf("embedded frontend dist is missing %s", indexFile)
 	}
+	indexBytes, err := fs.ReadFile(distFS, indexFile)
+	if err != nil {
+		return nil, fmt.Errorf("read embedded %s: %w", indexFile, err)
+	}
 
 	fileServer := http.FileServer(http.FS(distFS))
+
+	// Serve index.html directly instead of through http.FileServer:
+	// FileServer answers /index.html with a 301 redirect to ./, which
+	// WebKitGTK does not follow for custom-scheme loads — the window
+	// ends up an empty document (blank screen). MyGo's own FileServer
+	// special-cases index.html the same way.
+	serveIndex := func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.WriteHeader(http.StatusOK)
+		if r.Method != http.MethodHead {
+			_, _ = w.Write(indexBytes)
+		}
+	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isAPIRequest(r.URL.Path, apiPrefix) {
@@ -77,12 +95,17 @@ func NewHandler(opts HandlerOptions) (http.Handler, error) {
 			return
 		}
 
+		if assetPath == indexFile {
+			serveIndex(w, r)
+			return
+		}
+
 		if fileExists(distFS, assetPath) {
 			serveAsset(fileServer, w, r, assetPath)
 			return
 		}
 
-		serveAsset(fileServer, w, r, indexFile)
+		serveIndex(w, r)
 	}), nil
 }
 

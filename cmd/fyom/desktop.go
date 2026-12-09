@@ -5,6 +5,8 @@ import (
 	_ "embed"
 	"fmt"
 	"log"
+	"net/http"
+	"os"
 
 	"github.com/egoist/mygo"
 	web "github.com/fyom/fyom/frontend"
@@ -16,6 +18,30 @@ import (
 //
 //go:embed tray.png
 var trayIcon []byte
+
+// desktopDebug enables per-request and page-load logging in desktop mode.
+var desktopDebug = os.Getenv("FYOM_DESKTOP_DEBUG") == "1" || os.Getenv("FYOM_DESKTOP_DEBUG") == "true"
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func debugHandler(next http.Handler) http.Handler {
+	if !desktopDebug {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, req)
+		log.Printf("desktop http %s %s -> %d", req.Method, req.URL, rec.status)
+	})
+}
 
 func runDesktopWithRuntime(_ context.Context, rt *app.DesktopRuntime) error {
 	if rt == nil {
@@ -32,6 +58,7 @@ func runDesktopWithRuntime(_ context.Context, rt *app.DesktopRuntime) error {
 	if err != nil {
 		return fmt.Errorf("desktop handler: %w", err)
 	}
+	handler = debugHandler(handler)
 
 	// Handling the "mygo" scheme replaces MyGo's frontend serving, so the
 	// Vue app and its relative /api/v1/* fetches stay same-origin at
@@ -47,6 +74,21 @@ func runDesktopWithRuntime(_ context.Context, rt *app.DesktopRuntime) error {
 			Height: 800,
 			URL:    "/",
 		})
+		page := win.Page()
+		page.OnDidFailLoad(func(err *mygo.LoadError) {
+			log.Printf("desktop page load failed: %v", err)
+		})
+		if desktopDebug {
+			page.OnDidNavigate(func(url string) {
+				log.Printf("desktop page navigated: %s", url)
+			})
+			page.OnDOMReady(func() {
+				log.Print("desktop page DOM ready")
+			})
+			page.OnDidFinishLoad(func() {
+				log.Print("desktop page did finish load")
+			})
+		}
 		// Close-to-tray: closing the window hides it; quit from the tray.
 		win.OnClose(func(e *mygo.CloseEvent) {
 			e.PreventDefault()
