@@ -33,7 +33,7 @@ export default defineConfig(({ mode }) => {
     // Resolve path aliases
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, 'src'),
+        '@': path.resolve(import.meta.dirname, 'src'),
       },
     },
 

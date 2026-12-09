@@ -1,10 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
+import { join } from 'path';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-const projectRoot = join(__dirname, '..');
+const projectRoot = join(import.meta.dirname, '..');
 
 export default defineConfig({
   testDir: './tests',
