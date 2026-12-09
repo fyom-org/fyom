@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -17,6 +18,8 @@ import (
 
 	// Register the modernc sqlite driver for database/sql.
 	_ "modernc.org/sqlite"
+
+	fyommigrations "github.com/fyom/fyom/migrations"
 )
 
 const (
@@ -314,7 +317,8 @@ func WithSQLiteBusyRetry(ctx context.Context, fn func() error) error {
 	return lastErr
 }
 
-// migrate reads SQL files from the migrations directory and applies pending ones.
+// migrate reads SQL files from the embedded migrations FS (falling
+// back to an on-disk migrations directory) and applies pending ones.
 func (db *DB) migrate(ctx context.Context) error {
 	if err := WithSQLiteBusyRetry(ctx, func() error {
 		_, execErr := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -326,17 +330,12 @@ func (db *DB) migrate(ctx context.Context) error {
 		return fmt.Errorf("create migration table: %w", err)
 	}
 
-	migrationDir := findMigrationsDir()
-	if migrationDir == "" {
-		return nil
-	}
-
-	entries, err := os.ReadDir(migrationDir)
+	fsys, entries, err := migrationSources()
 	if err != nil {
 		return fmt.Errorf("read migrations dir: %w", err)
 	}
 
-	migrations := collectMigrations(migrationDir, entries)
+	migrations := collectMigrations(entries)
 
 	for _, m := range migrations {
 		applied, err := db.isMigrationApplied(ctx, m.version)
@@ -348,7 +347,7 @@ func (db *DB) migrate(ctx context.Context) error {
 			continue
 		}
 
-		if err := db.applyMigration(ctx, m); err != nil {
+		if err := db.applyMigration(ctx, fsys, m); err != nil {
 			return err
 		}
 	}
@@ -356,12 +355,33 @@ func (db *DB) migrate(ctx context.Context) error {
 	return nil
 }
 
-type migration struct {
-	version int
-	path    string
+// migrationSources returns the migration file system (embedded FS
+// preferred, on-disk migrations directory as fallback) and its
+// root entries.
+func migrationSources() (fs.FS, []fs.DirEntry, error) {
+	if entries, err := fs.ReadDir(fyommigrations.FS, "."); err == nil && len(entries) > 0 {
+		return fyommigrations.FS, entries, nil
+	}
+
+	migrationDir := findMigrationsDir()
+	if migrationDir == "" {
+		return nil, nil, fmt.Errorf("migrations not found (embedded FS empty and no migrations directory on disk)")
+	}
+
+	fsys := os.DirFS(migrationDir)
+	entries, err := fs.ReadDir(fsys, ".")
+	if err != nil {
+		return nil, nil, err
+	}
+	return fsys, entries, nil
 }
 
-func collectMigrations(migrationDir string, entries []os.DirEntry) []migration {
+type migration struct {
+	version int
+	name    string
+}
+
+func collectMigrations(entries []fs.DirEntry) []migration {
 	migrations := make([]migration, 0, len(entries))
 
 	for _, entry := range entries {
@@ -382,7 +402,7 @@ func collectMigrations(migrationDir string, entries []os.DirEntry) []migration {
 
 		migrations = append(migrations, migration{
 			version: version,
-			path:    filepath.Join(migrationDir, name),
+			name:    name,
 		})
 	}
 
@@ -432,8 +452,8 @@ func (db *DB) isMigrationApplied(ctx context.Context, version int) (bool, error)
 	return false, err
 }
 
-func (db *DB) applyMigration(ctx context.Context, m migration) error {
-	content, err := os.ReadFile(m.path)
+func (db *DB) applyMigration(ctx context.Context, fsys fs.FS, m migration) error {
+	content, err := fs.ReadFile(fsys, m.name)
 	if err != nil {
 		return fmt.Errorf("read migration %d: %w", m.version, err)
 	}
@@ -484,7 +504,9 @@ func (db *DB) applyMigration(ctx context.Context, m migration) error {
 	return nil
 }
 
-// findMigrationsDir locates the migrations directory.
+// findMigrationsDir locates an on-disk migrations directory. It is
+// only a fallback for migrationSources (embedded FS is primary) and
+// a helper for migration tests that inspect individual files.
 // It first tries relative paths, then falls back to searching from the executable's directory.
 func findMigrationsDir() string {
 	candidates := []string{

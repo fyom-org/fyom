@@ -167,6 +167,29 @@ func TestOpenWithDotRelativePath(t *testing.T) {
 	}
 }
 
+func TestOpenAppliesEmbeddedMigrationsOutsideRepo(t *testing.T) {
+	// Regression: migrations used to be located on the filesystem at
+	// runtime and silently skipped when not found, so a binary
+	// started outside the repo tree (or in the Docker image) got a
+	// table-less database. Embedded migrations must apply anywhere.
+	t.Chdir(t.TempDir())
+
+	db, err := Open(filepath.Join(t.TempDir(), "fyom.db"), 0, 0, 0)
+	if err != nil {
+		t.Fatalf("Open() error = %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	for _, table := range []string{"users", "media_items", "system_settings", "libraries", "providers"} {
+		var name string
+		err := db.QueryRowContext(context.Background(),
+			"SELECT name FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&name)
+		if err != nil {
+			t.Fatalf("expected table %q from embedded migrations: %v", table, err)
+		}
+	}
+}
+
 func TestIsSQLiteBusy(t *testing.T) {
 	t.Parallel()
 
