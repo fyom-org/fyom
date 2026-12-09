@@ -109,78 +109,162 @@ func normalizeMediaItemForWrite(m *model.MediaItem) {
 }
 
 func scanMediaItem(scanner interface{ Scan(dest ...any) error }, m *model.MediaItem) error {
+	// Legacy rows may carry NULLs in nullable text/numeric columns
+	// (written by older importers or hand-edited DBs); scan through
+	// sql.Null* wrappers so repair/listing tooling can read them
+	// instead of failing with "converting NULL to string".
 	var parentID sql.NullString
 	var season sql.NullInt64
 	var episode sql.NullInt64
+
+	var sortTitle, overview, rootPath, primaryPath, nfoPath, posterPath, backdropPath sql.NullString
+	var year, duration sql.NullInt64
+	var rating sql.NullFloat64
+	var metadataSource, providerID, libraryID, status, createdAt, updatedAt sql.NullString
+	var mpaa, genres, studios, actors, uniqueIDs, premiered, outline, tagline sql.NullString
+	var countries, directors, credits, tags, setName, setOverview, videoCodec sql.NullString
+	var videoWidth, videoHeight, videoDurationSeconds sql.NullInt64
+	var audioCodec sql.NullString
+	var audioChannels sql.NullInt64
+	var subtitleLanguages, aired, logoPath, language, countryCode, customRating sql.NullString
+	var collectionNumber, endDate, releaseDate, displayOrder, originalTitle sql.NullString
+	var userRating sql.NullFloat64
+	var dateAdded, lastPlayed sql.NullString
+	var playcount sql.NullInt64
 
 	if err := scanner.Scan(
 		&m.ID,
 		&m.Type,
 		&m.Title,
-		&m.SortTitle,
-		&m.Year,
-		&m.Overview,
-		&m.Rating,
-		&m.Duration,
+		&sortTitle,
+		&year,
+		&overview,
+		&rating,
+		&duration,
 		&m.FilePath,
-		&m.RootPath,
-		&m.PrimaryPath,
-		&m.NFOPath,
-		&m.PosterPath,
-		&m.BackdropPath,
+		&rootPath,
+		&primaryPath,
+		&nfoPath,
+		&posterPath,
+		&backdropPath,
 		&parentID,
 		&season,
 		&episode,
-		&m.MetadataSource,
-		&m.ProviderID,
-		&m.LibraryID,
-		&m.Status,
-		&m.CreatedAt,
-		&m.UpdatedAt,
-		&m.MPAA,
-		&m.Genres,
-		&m.Studios,
-		&m.Actors,
-		&m.UniqueIDs,
-		&m.Premiered,
-		&m.Outline,
-		&m.Tagline,
-		&m.Countries,
-		&m.Directors,
-		&m.Credits,
-		&m.Tags,
-		&m.SetName,
-		&m.SetOverview,
-		&m.VideoCodec,
-		&m.VideoWidth,
-		&m.VideoHeight,
-		&m.VideoDurationSeconds,
-		&m.AudioCodec,
-		&m.AudioChannels,
-		&m.SubtitleLanguages,
-		&m.Aired,
-		&m.LogoPath,
-		&m.Language,
-		&m.CountryCode,
-		&m.CustomRating,
-		&m.CollectionNumber,
-		&m.EndDate,
-		&m.ReleaseDate,
-		&m.DisplayOrder,
-		&m.OriginalTitle,
-		&m.UserRating,
-		&m.DateAdded,
-		&m.LastPlayed,
-		&m.Playcount,
+		&metadataSource,
+		&providerID,
+		&libraryID,
+		&status,
+		&createdAt,
+		&updatedAt,
+		&mpaa,
+		&genres,
+		&studios,
+		&actors,
+		&uniqueIDs,
+		&premiered,
+		&outline,
+		&tagline,
+		&countries,
+		&directors,
+		&credits,
+		&tags,
+		&setName,
+		&setOverview,
+		&videoCodec,
+		&videoWidth,
+		&videoHeight,
+		&videoDurationSeconds,
+		&audioCodec,
+		&audioChannels,
+		&subtitleLanguages,
+		&aired,
+		&logoPath,
+		&language,
+		&countryCode,
+		&customRating,
+		&collectionNumber,
+		&endDate,
+		&releaseDate,
+		&displayOrder,
+		&originalTitle,
+		&userRating,
+		&dateAdded,
+		&lastPlayed,
+		&playcount,
 	); err != nil {
 		return err
 	}
 
+	m.SortTitle = stringFromNullString(sortTitle)
+	m.Year = intFromNullInt64(year)
+	m.Overview = stringFromNullString(overview)
+	m.Rating = floatFromNullFloat64(rating)
+	m.Duration = intFromNullInt64(duration)
+	m.RootPath = stringFromNullString(rootPath)
+	m.PrimaryPath = stringFromNullString(primaryPath)
+	m.NFOPath = stringFromNullString(nfoPath)
+	m.PosterPath = stringFromNullString(posterPath)
+	m.BackdropPath = stringFromNullString(backdropPath)
 	m.ParentID = stringFromNullString(parentID)
 	m.Season = intPtrFromNullInt64(season)
 	m.Episode = intPtrFromNullInt64(episode)
+	m.MetadataSource = stringFromNullString(metadataSource)
+	m.ProviderID = stringFromNullString(providerID)
+	m.LibraryID = stringFromNullString(libraryID)
+	m.Status = stringFromNullString(status)
+	m.CreatedAt = stringFromNullString(createdAt)
+	m.UpdatedAt = stringFromNullString(updatedAt)
+	m.MPAA = stringFromNullString(mpaa)
+	m.Genres = stringFromNullString(genres)
+	m.Studios = stringFromNullString(studios)
+	m.Actors = stringFromNullString(actors)
+	m.UniqueIDs = stringFromNullString(uniqueIDs)
+	m.Premiered = stringFromNullString(premiered)
+	m.Outline = stringFromNullString(outline)
+	m.Tagline = stringFromNullString(tagline)
+	m.Countries = stringFromNullString(countries)
+	m.Directors = stringFromNullString(directors)
+	m.Credits = stringFromNullString(credits)
+	m.Tags = stringFromNullString(tags)
+	m.SetName = stringFromNullString(setName)
+	m.SetOverview = stringFromNullString(setOverview)
+	m.VideoCodec = stringFromNullString(videoCodec)
+	m.VideoWidth = intFromNullInt64(videoWidth)
+	m.VideoHeight = intFromNullInt64(videoHeight)
+	m.VideoDurationSeconds = intFromNullInt64(videoDurationSeconds)
+	m.AudioCodec = stringFromNullString(audioCodec)
+	m.AudioChannels = intFromNullInt64(audioChannels)
+	m.SubtitleLanguages = stringFromNullString(subtitleLanguages)
+	m.Aired = stringFromNullString(aired)
+	m.LogoPath = stringFromNullString(logoPath)
+	m.Language = stringFromNullString(language)
+	m.CountryCode = stringFromNullString(countryCode)
+	m.CustomRating = stringFromNullString(customRating)
+	m.CollectionNumber = stringFromNullString(collectionNumber)
+	m.EndDate = stringFromNullString(endDate)
+	m.ReleaseDate = stringFromNullString(releaseDate)
+	m.DisplayOrder = stringFromNullString(displayOrder)
+	m.OriginalTitle = stringFromNullString(originalTitle)
+	m.UserRating = floatFromNullFloat64(userRating)
+	m.DateAdded = stringFromNullString(dateAdded)
+	m.LastPlayed = stringFromNullString(lastPlayed)
+	m.Playcount = intFromNullInt64(playcount)
 
 	return nil
+}
+
+func intFromNullInt64(v sql.NullInt64) int {
+	if !v.Valid {
+		return 0
+	}
+	return int(v.Int64)
+}
+
+func floatFromNullFloat64(v sql.NullFloat64) float64 {
+	if !v.Valid {
+		return 0
+	}
+	return v.Float64
 }
 
 // ScanMediaItemRows hydrates media rows using the same order as MediaColumns.
@@ -229,6 +313,31 @@ func (r *MediaRepository) List(ctx context.Context, mediaType string) ([]model.M
 			return nil, err
 		}
 
+		items = append(items, m)
+	}
+
+	return items, rows.Err()
+}
+
+// ListByLibrary returns all media items belonging to a library,
+// ordered deterministically (type, then creation) for repair/scan
+// tooling that needs stable iteration over the full catalog.
+func (r *MediaRepository) ListByLibrary(ctx context.Context, libraryID string) ([]model.MediaItem, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT `+mediaColumns+` FROM media_items WHERE library_id = ? ORDER BY type ASC, created_at ASC, id ASC`,
+		libraryID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var items []model.MediaItem
+	for rows.Next() {
+		var m model.MediaItem
+		if err := scanMediaItem(rows, &m); err != nil {
+			return nil, err
+		}
 		items = append(items, m)
 	}
 

@@ -125,6 +125,7 @@ func New(
 	adminProviderHandler := handler.NewAdminProviderHandler(providerRepo, logger)
 	adminHandler := handler.NewAdminHandler(adminRepo, mediaRepo, settingRepo, libPermRepo, db)
 	adminLibHandler := handler.NewAdminLibraryHandler(libRepo, providerRepo, libPermRepo)
+	repairHandler := handler.NewRepairHandler(db, mediaRepo, libRepo, providerRepo)
 	diagHandler := handler.NewDiagHandler(db, FrontendAssetHash(web.Dist))
 
 	registerPublicRoutes(r, healthHandler, systemHandler, authHandler, diagHandler)
@@ -143,6 +144,7 @@ func New(
 		adminHandler,
 		adminLibHandler,
 		adminProviderHandler,
+		repairHandler,
 	)
 	registerPresignedMediaRoutes(r, signer, mediaHandler)
 	registerStaticRoutes(r, logger)
@@ -235,6 +237,7 @@ func registerAdminRoutes(
 	adminHandler *handler.AdminHandler,
 	adminLibHandler *handler.AdminLibraryHandler,
 	adminProviderHandler *handler.AdminProviderHandler,
+	repairHandler *handler.RepairHandler,
 ) {
 	r.Route("/api/v1/admin", func(r chi.Router) {
 		r.Use(middleware.AuthMiddlewareWithUserRepo(cfg.Auth.JWTSecret, userRepo))
@@ -268,6 +271,8 @@ func registerAdminRoutes(
 		r.Post("/providers", adminProviderHandler.CreateProvider)
 		r.Put("/providers/{id}", adminProviderHandler.UpdateProvider)
 		r.Delete("/providers/{id}", adminProviderHandler.DeleteProvider)
+
+		r.Post("/repair", repairHandler.Repair)
 	})
 }
 

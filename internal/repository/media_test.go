@@ -96,6 +96,41 @@ func TestMediaRepository_List(t *testing.T) {
 	}
 }
 
+// TestMediaRepository_ScanToleratesNullLegacyColumns: rows written
+// by older importers (or hand-edited DBs) can carry NULLs in nullable
+// text/numeric columns; scanning them must yield zero values instead
+// of failing, so listing/repair tooling can read legacy catalogs.
+func TestMediaRepository_ScanToleratesNullLegacyColumns(t *testing.T) {
+	db := setupTestDB(t)
+	ctx := context.Background()
+
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO media_items (id, type, title, file_path, provider_id, library_id)
+		 VALUES ('legacy-nulls', 'movie', 'Legacy', '/movies/legacy.mkv', 'local', 'default')`); err != nil {
+		t.Fatalf("seed legacy row: %v", err)
+	}
+
+	repo := NewMediaRepository(db)
+	got, err := repo.Get(ctx, "legacy-nulls")
+	if err != nil {
+		t.Fatalf("Get() with NULL columns: %v", err)
+	}
+	if got == nil {
+		t.Fatal("expected row to be returned")
+	}
+	if got.Title != "Legacy" || got.SortTitle != "" || got.Overview != "" || got.Year != 0 {
+		t.Fatalf("unexpected scan result: %+v", got)
+	}
+
+	items, err := repo.ListByLibrary(ctx, "default")
+	if err != nil {
+		t.Fatalf("ListByLibrary() with NULL columns: %v", err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("ListByLibrary() = %d items, want 1", len(items))
+	}
+}
+
 func TestMediaRepository_Get_NotFound(t *testing.T) {
 	db := setupTestDB(t)
 	repo := NewMediaRepository(db)
