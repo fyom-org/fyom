@@ -112,15 +112,20 @@ authoritative; this table is a summary.
 | GET | `/api/v1/health`, `/api/v1/version` | Health / build version |
 | GET | `/healthz`, `/readyz`, `/version` | Diagnostics (no prefix) |
 | GET | `/api/v1/system/status` | System status (`supported_locales`, …) |
-| POST | `/api/v1/system/initialize` | Legacy bootstrap endpoint; not part of the normal first-run flow (see bootstrap below) |
+| POST | `/api/v1/system/initialize` | Legacy first-run setup endpoint; not part of the normal flow (see below) |
 | POST | `/api/v1/auth/register`, `/api/v1/auth/login` | Register / login (JWT) |
-| GET | `/api/v1/auth/desktop-bootstrap` | Desktop bootstrap session |
-| GET | `/api/v1/internal/bootstrap-session` | Local-only (`AllowLocalOnly`) |
 
-First run is backend bootstrap, not a `/setup` route: with zero
-users the backend creates an `admin` user (serve mode prints a random
-password once; desktop mode issues a local bootstrap session), with
-`password_change_required` set.
+First run has **zero users by design** — the backend generates no
+admin account or password. Registration is open while zero users
+exist; the first account created via `/auth/register` becomes admin
+(existing `Register` role rule). Once any user exists, registration
+follows the `allow_registration` setting (default closed), reported
+effectively by `/system/status` (`allow_registration=true` while
+zero users). There is no `/setup` route and no desktop auto-auth
+session: desktop mode lands on `/login` like the browser. System
+status `initialized` is derived (`userCount > 0` or the legacy
+setting); the frontend treats the zero-user state as ready, not an
+error.
 
 ### Authenticated (JWT Bearer; user record re-checked against DB)
 
@@ -163,12 +168,12 @@ permissions (GET/PUT), providers CRUD. See `registerAdminRoutes`.
 
 ## 7. Data Model
 
-Authoritative schema: `migrations/0001`–`0019` (embedded, applied by
+Authoritative schema: `migrations/0001`–`0020` (embedded, applied by
 `internal/repository`); Go types in `internal/model/models.go`. Core
 tables:
 
 - `users` — UUID, username (unique), bcrypt password, `role`
-  (admin/user), `password_change_required`, `preferred_language`.
+  (admin/user), `preferred_language`.
 - `media_items` — movie/show/episode catalog: title/year/rating,
   `file_path` (legacy) plus `root_path`/`primary_path`/`nfo_path`,
   poster/backdrop/logo paths, `parent_id` (episode → show),
@@ -194,7 +199,7 @@ tables:
 fyom/
 ├── cmd/fyom/            # main.go (--mode dispatch), desktop.go (MyGo shell)
 ├── internal/
-│   ├── app/             # Runtime orchestration: serve Run, DesktopRuntime, bootstrap
+│   ├── app/             # Runtime orchestration: serve Run, DesktopRuntime
 │   ├── config/          # Server config loading (koanf)
 │   ├── desktop/         # In-process handler, static serving, fyom-desktop.json config
 │   ├── handler/         # HTTP handlers (auth, media, admin, system, health)
@@ -203,7 +208,7 @@ fyom/
 │   ├── playback/        # Lean external-player invoker (fire-and-forget)
 │   ├── provider/        # MediaProvider interface + Registry (Local, S3)
 │   ├── repository/      # Database access layer + migration runner
-│   ├── service/         # Business logic (auth, bootstrap, importer pipeline, NFO parser)
+│   ├── service/         # Business logic (auth, importer pipeline, NFO parser)
 │   ├── server/          # HTTP wiring, route registration, static embed serving, scheduler
 │   └── version/         # Build-time version variables (ldflags)
 ├── pkg/
@@ -213,7 +218,7 @@ fyom/
 │   ├── presign/         # HMAC-SHA256 path-bound URL signer
 │   └── response/        # Standard API response envelope (error_code + message)
 ├── frontend/            # Vue 3 frontend (embed.go embeds dist/)
-├── migrations/          # Embedded SQL migrations 0001–0019
+├── migrations/          # Embedded SQL migrations 0001–0020
 ├── configs/             # fyom.yaml ONLY (see §9)
 ├── docs/                # This file, i18n, desktop-config, migration records
 ├── test/integration/    # Integration tests

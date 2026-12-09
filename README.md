@@ -104,8 +104,8 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 - RBAC: Admin / User roles enforced server-side (no client-side role storage)
 - Per-library access control with practical UI
 - RBAC route guards verified via API on every admin navigation
-- Bootstrap session bridge for desktop first-run auto-auth
-- Force-password-change modal for bootstrap-created admins
+- First-run self-registration: with zero users, `/register` is open
+  and the first registered account becomes admin
 
 **Import Pipeline**
 - Context-driven scan pipeline: filesystem snapshot → classify → parse → reconcile
@@ -166,7 +166,8 @@ cd fyom
 # Build frontend + backend (one binary, embedded UI)
 task build:backend
 
-# Run — first boot creates admin user with random password printed to stdout
+# Run — on first boot there are no accounts yet: open the app and
+# register the first account, which automatically becomes admin
 ./dist/fyom --db-path ./dist/fyom.db
 
 # Open browser → http://localhost:27402/
@@ -330,7 +331,7 @@ fyom/
 │   │   └── locales/       # json files of locales
 │   └── tests/             # Vitest unit tests
 ├── internal/
-│   ├── app/               # Runtime orchestration (serve Run, desktop runtime, bootstrap)
+│   ├── app/               # Runtime orchestration (serve Run, desktop runtime)
 │   ├── config/            # Server config loading (koanf)
 │   ├── desktop/           # In-process desktop handler + fyom-desktop.json config
 │   ├── handler/           # HTTP handlers (Chi)
@@ -339,7 +340,7 @@ fyom/
 │   ├── playback/          # External-player invoker (fire-and-forget)
 │   ├── provider/          # MediaProvider interface + registry (Local, S3)
 │   ├── repository/        # Database access layer
-│   ├── service/           # Business logic (auth, import, bootstrap)
+│   ├── service/           # Business logic (auth, import)
 │   ├── version/           # Build-time version variables
 │   └── server/            # HTTP server setup & graceful shutdown
 ├── pkg/
