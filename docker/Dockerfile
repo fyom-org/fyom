@@ -48,7 +48,7 @@ COPY . .
 # - build/ is Wails configuration, not output.
 # - Output goes to dist/fyom.
 RUN --mount=type=cache,target=/root/.cache \
-    --mount=type=cache,target=/root/.local/share/pnpm/store \
+    --mount=type=cache,target=/root/.bun/install/cache \
     --mount=type=cache,target=/root/go/pkg/mod \
     set -eux; \
     nix develop --command bash -lc '\
@@ -59,7 +59,7 @@ RUN --mount=type=cache,target=/root/.cache \
       export GOARCH=amd64; \
       echo "== Environment =="; \
       node --version; \
-      pnpm --version; \
+      bun --version; \
       go version; \
       echo "VERSION=${VERSION}"; \
       echo "COMMIT=${COMMIT}"; \
@@ -78,13 +78,13 @@ RUN --mount=type=cache,target=/root/.cache \
         || true; \
       echo; \
       echo "== Install frontend dependencies =="; \
-      pnpm -C frontend install --frozen-lockfile; \
+      (cd frontend && bun install --frozen-lockfile); \
       echo; \
       echo "== Build frontend =="; \
       if node -e "const s=require(\"./frontend/package.json\").scripts||{}; process.exit(s[\"build:full\"] ? 0 : 1)"; then \
-        pnpm -C frontend run build:full; \
+        (cd frontend && bun run build:full); \
       else \
-        pnpm -C frontend run build; \
+        (cd frontend && bun run build); \
       fi; \
       test -f frontend/dist/index.html; \
       if [ -f scripts/delete-sourcemaps.js ]; then \

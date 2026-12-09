@@ -30,7 +30,7 @@ export no_proxy="localhost,127.0.0.1,::1"
 
 ### Using Taskfile (Recommended)
 ```bash
-cd fyom && nix develop --command pnpm exec playwright test --config frontend/playwright.config.ts
+cd fyom && nix develop --command bunx playwright test --config frontend/playwright.config.ts
 ```
 
 ### Direct Command
@@ -52,13 +52,13 @@ nix develop
 cd web
 
 # Run all E2E tests
-pnpm exec playwright test --config playwright.config.ts
+bunx playwright test --config playwright.config.ts
 
 # Run with headed browser (for debugging)
-pnpm exec playwright test --headed
+bunx playwright test --headed
 
 # Show HTML report after tests
-pnpm exec playwright show-report
+bunx playwright show-report
 ```
 
 ## Configuration Files

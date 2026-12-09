@@ -6,7 +6,7 @@ vars:
   BIN_DIR: dist
   BUILD_DIR: ./dist
   CMD_PATH: ./cmd/fyom
-  PACKAGE_MANAGER: pnpm
+  PACKAGE_MANAGER: bun
 
   VERSION: '{{default "dev" .VERSION}}'
   COMMIT: '{{default "unknown" .COMMIT}}'
@@ -265,14 +265,14 @@ tasks:
       - build:frontend:install
     dir: frontend
     cmds:
-      - pnpm run build:full
+      - bun run build:full
       - node ../scripts/delete-sourcemaps.js dist
 
   build:frontend:install:
     desc: "Install frontend dependencies"
     dir: frontend
     cmds:
-      - pnpm install --frozen-lockfile
+      - bun install --frozen-lockfile
 
   build:frontend:dist:
     desc: "Ensure compiled frontend dist exists for Go embed"
@@ -361,7 +361,7 @@ tasks:
     desc: "Run Vite dev server"
     dir: frontend
     cmds:
-      - pnpm run dev -- --host
+      - bun run dev -- --host
 
   preview:
     desc: "Run Go backend preview"
@@ -374,7 +374,7 @@ tasks:
     desc: "Run Vite preview server"
     dir: frontend
     cmds:
-      - pnpm run preview
+      - bun run preview
 
   # ================================================
   # Lint
@@ -412,19 +412,19 @@ tasks:
     desc: "Run ESLint for frontend"
     dir: frontend
     cmds:
-      - pnpm lint
+      - bun run lint
 
   lint:frontend:fix:
     desc: "Run ESLint auto-fix"
     dir: frontend
     cmds:
-      - pnpm lint:fix
+      - bun run lint:fix
 
   lint:frontend:trace:
     desc: "Run ESLint with Node deprecation trace"
     dir: frontend
     cmds:
-      - pnpm lint
+      - bun run lint
     env:
       NODE_OPTIONS: "--trace-deprecation"
 
@@ -465,21 +465,21 @@ tasks:
     cmds:
       - task: _test:playwright:run
         vars:
-          PLAYWRIGHT_CMD: pnpm exec vitest run --config vitest.browser.config.ts
+          PLAYWRIGHT_CMD: bunx vitest run --config vitest.browser.config.ts
 
   test:playwright-e2e:
     desc: "Run Playwright E2E tests"
     cmds:
       - task: _test:playwright:run
         vars:
-          PLAYWRIGHT_CMD: pnpm exec playwright test
+          PLAYWRIGHT_CMD: bunx playwright test
 
   test:playwright-headless:
     desc: "Run frontend Vitest Browser Mode tests with Playwright headless"
     cmds:
       - task: _test:playwright:run
         vars:
-          PLAYWRIGHT_CMD: pnpm exec vitest run --browser.headless --reporter=verbose
+          PLAYWRIGHT_CMD: bunx vitest run --browser.headless --reporter=verbose
 
   test:race:
     desc: "Run Go race tests for project packages"
@@ -501,7 +501,7 @@ tasks:
     desc: "Run frontend tests"
     dir: frontend
     cmds:
-      - pnpm run test
+      - bun run test
 
   # ================================================
   # CI

@@ -1,11 +1,9 @@
 .git
 .github
 
-# Node / pnpm
+# Node / Bun
 node_modules
 frontend/node_modules
-.pnpm-store
-frontend/.pnpm-store
 
 # Build outputs
 dist
@@ -23,7 +21,7 @@ result-*
 # Logs
 *.log
 npm-debug.log*
-pnpm-debug.log*
+bun-debug.log*
 yarn-debug.log*
 
 # OS / editor

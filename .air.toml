@@ -2,7 +2,7 @@ root = "."
 tmp_dir = "tmp"
 
 [build]
-  cmd = "cd frontend && pnpm run build && CGO_ENABLED=0 go build -ldflags \"-s -w\" -o ../tmp/fyom ../cmd/fyom"
+  cmd = "cd frontend && bun run build && CGO_ENABLED=0 go build -ldflags \"-s -w\" -o ../tmp/fyom ../cmd/fyom"
   delay = 1500
   entrypoint = "./tmp/fyom"
   exclude_dir = ["frontend/src", "frontend/node_modules", "tmp", "build", "data"]

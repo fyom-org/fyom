@@ -61,7 +61,7 @@
 
           # Frontend
           nodejs
-          pnpm
+          bun
           typescript
 
           # Go
