@@ -32,7 +32,6 @@ func (r *UserRepository) GetByUsername(ctx context.Context, username string) (*m
             username,
             password,
             role,
-            password_change_required,
             preferred_language,
             created_at,
             updated_at
@@ -55,7 +54,6 @@ func (r *UserRepository) GetByID(ctx context.Context, id string) (*model.User, e
             username,
             password,
             role,
-            password_change_required,
             preferred_language,
             created_at,
             updated_at
@@ -63,40 +61,6 @@ func (r *UserRepository) GetByID(ctx context.Context, id string) (*model.User, e
         WHERE id = ?
         `,
 		id,
-	)
-
-	return scanUser(row)
-}
-
-// FindBootstrapUser returns the desktop bootstrap admin user, if one exists.
-//
-// A bootstrap user is intentionally narrow:
-//   - password_change_required must be true
-//   - role must be admin or owner
-//
-// This endpoint powers localhost-only desktop bootstrap. Once the user changes
-// their password, password_change_required becomes false and this query returns
-// nil naturally.
-func (r *UserRepository) FindBootstrapUser(ctx context.Context) (*model.User, error) {
-	row := r.db.QueryRowContext(
-		ctx,
-		`
-        SELECT
-            id,
-            username,
-            password,
-            role,
-            password_change_required,
-            preferred_language,
-            created_at,
-            updated_at
-        FROM users
-        WHERE password_change_required = ?
-          AND role IN ('admin', 'owner')
-        ORDER BY created_at ASC, id ASC
-        LIMIT 1
-        `,
-		true,
 	)
 
 	return scanUser(row)
@@ -132,18 +96,16 @@ func (r *UserRepository) Create(ctx context.Context, u *model.User) error {
             username,
             password,
             role,
-            password_change_required,
             preferred_language,
             created_at,
             updated_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         `,
 		u.ID,
 		u.Username,
 		u.Password,
 		u.Role,
-		u.PasswordChangeRequired,
 		u.PreferredLanguage,
 		u.CreatedAt,
 		u.UpdatedAt,
@@ -175,31 +137,6 @@ func (r *UserRepository) UpdatePassword(ctx context.Context, id string, hashedPa
         WHERE id = ?
         `,
 		hashedPassword,
-		nowString(),
-		id,
-	)
-
-	return err
-}
-
-// UpdatePasswordAndFlag updates a user's password hash and password_change_required flag.
-func (r *UserRepository) UpdatePasswordAndFlag(
-	ctx context.Context,
-	id string,
-	hashedPassword string,
-	passwordChangeRequired bool,
-) error {
-	_, err := r.db.ExecContext(
-		ctx,
-		`
-        UPDATE users
-        SET password = ?,
-            password_change_required = ?,
-            updated_at = ?
-        WHERE id = ?
-        `,
-		hashedPassword,
-		passwordChangeRequired,
 		nowString(),
 		id,
 	)
@@ -242,7 +179,6 @@ func scanUser(row userScanner) (*model.User, error) {
 		&u.Username,
 		&u.Password,
 		&u.Role,
-		&u.PasswordChangeRequired,
 		&u.PreferredLanguage,
 		&u.CreatedAt,
 		&u.UpdatedAt,

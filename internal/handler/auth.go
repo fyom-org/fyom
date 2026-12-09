@@ -3,10 +3,8 @@ package handler
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	fyommiddleware "github.com/fyom/fyom/internal/middleware"
 	"github.com/fyom/fyom/internal/model"
@@ -15,7 +13,6 @@ import (
 	"github.com/fyom/fyom/pkg/errors"
 	"github.com/fyom/fyom/pkg/locale"
 	"github.com/fyom/fyom/pkg/response"
-	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -71,28 +68,28 @@ type LoginRequest struct {
 
 // LoginResponse represents a login response.
 type LoginResponse struct {
-	AccessToken            string      `json:"access_token"`
-	Token                  string      `json:"token,omitempty"`
-	TokenType              string      `json:"token_type"`
-	ExpiresIn              int         `json:"expires_in"`
-	User                   *model.User `json:"user"`
-	PasswordChangeRequired bool        `json:"password_change_required"`
-}
-
-// BootstrapSessionResponse represents a localhost-only desktop bootstrap session.
-type BootstrapSessionResponse struct {
-	Token                  string      `json:"token"`
-	AccessToken            string      `json:"access_token"`
-	TokenType              string      `json:"token_type"`
-	ExpiresIn              int         `json:"expires_in"`
-	User                   *model.User `json:"user"`
-	PasswordChangeRequired bool        `json:"password_change_required"`
+	AccessToken string      `json:"access_token"`
+	Token       string      `json:"token,omitempty"`
+	TokenType   string      `json:"token_type"`
+	ExpiresIn   int         `json:"expires_in"`
+	User        *model.User `json:"user"`
 }
 
 // Register creates a new user account.
+//
+// Registration is open while the system has zero users (first-run
+// self-registration; that first account becomes admin in the auth
+// service). Once any user exists, registration follows the
+// allow_registration setting (default closed).
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
+	userCount, err := h.userRepo.Count(r.Context())
+	if err != nil {
+		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
+		return
+	}
+
 	allowReg, err := h.settingRepo.GetSetting(r.Context(), "allow_registration")
-	if err != nil || allowReg != "true" {
+	if userCount > 0 && (err != nil || allowReg != "true") {
 		response.ErrorCode(w, http.StatusForbidden, errors.CodeRegistrationDisabled, "")
 		return
 	}
@@ -157,12 +154,11 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	user = sanitizeUser(user)
 
 	response.Success(w, LoginResponse{
-		AccessToken:            token,
-		Token:                  token,
-		TokenType:              "Bearer",
-		ExpiresIn:              h.tokenTTLSeconds(),
-		User:                   user,
-		PasswordChangeRequired: user.PasswordChangeRequired,
+		AccessToken: token,
+		Token:       token,
+		TokenType:   "Bearer",
+		ExpiresIn:   h.tokenTTLSeconds(),
+		User:        user,
 	})
 }
 
@@ -183,89 +179,6 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, sanitizeUser(user))
 }
 
-// DesktopBootstrap returns a legacy desktop bootstrap token if one was created.
-//
-// This endpoint is kept for backward compatibility with older desktop bootstrap
-// flows that stored a one-time token in system settings. New desktop clients
-// should use /api/v1/internal/bootstrap-session instead.
-func (h *AuthHandler) DesktopBootstrap(w http.ResponseWriter, r *http.Request) {
-	token, err := h.settingRepo.GetSetting(r.Context(), "desktop_bootstrap_token")
-	if err != nil || token == "" {
-		response.ErrorCode(w, http.StatusNotFound, errors.CodeNoBootstrapToken, "")
-		return
-	}
-
-	_ = h.settingRepo.SetSetting(r.Context(), "desktop_bootstrap_token", "")
-
-	user, err := h.authService.GetUserByUsername(r.Context(), "admin")
-	if err != nil || user == nil {
-		response.Success(w, map[string]interface{}{
-			"token":        token,
-			"access_token": token,
-			"token_type":   "Bearer",
-			"expires_in":   h.tokenTTLSeconds(),
-		})
-		return
-	}
-
-	user = sanitizeUser(user)
-
-	response.Success(w, BootstrapSessionResponse{
-		Token:                  token,
-		AccessToken:            token,
-		TokenType:              "Bearer",
-		ExpiresIn:              h.tokenTTLSeconds(),
-		User:                   user,
-		PasswordChangeRequired: user.PasswordChangeRequired,
-	})
-}
-
-// InternalBootstrapSession returns a localhost-only desktop bootstrap session.
-//
-// This endpoint is intentionally unauthenticated because it is used before the
-// desktop frontend has any token. The route must remain protected by
-// middleware.AllowLocalOnly in server.go.
-//
-// Security model:
-//   - Only a bootstrap admin with password_change_required=true is eligible.
-//   - Once the user changes password, password_change_required becomes false.
-//   - The endpoint then naturally returns 404.
-//   - No persistent bootstrap token setting is required.
-func (h *AuthHandler) InternalBootstrapSession(w http.ResponseWriter, r *http.Request) {
-	user, err := h.userRepo.FindBootstrapUser(r.Context())
-	if err != nil {
-		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
-		return
-	}
-
-	if user == nil {
-		response.ErrorCode(w, http.StatusNotFound, errors.CodeNoBootstrapSession, "")
-		return
-	}
-
-	if !isBootstrapSessionUser(user) {
-		response.ErrorCode(w, http.StatusNotFound, errors.CodeNoBootstrapSession, "")
-		return
-	}
-
-	token, err := h.issueToken(user)
-	if err != nil {
-		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeFailedToIssueToken, "")
-		return
-	}
-
-	user = sanitizeUser(user)
-
-	response.Success(w, BootstrapSessionResponse{
-		Token:                  token,
-		AccessToken:            token,
-		TokenType:              "Bearer",
-		ExpiresIn:              h.tokenTTLSeconds(),
-		User:                   user,
-		PasswordChangeRequired: user.PasswordChangeRequired,
-	})
-}
-
 // ChangePasswordRequest holds the password change form data.
 type ChangePasswordRequest struct {
 	OldPassword string `json:"old_password"`
@@ -281,9 +194,7 @@ type UpdatePreferencesRequest struct {
 }
 
 // ChangePassword allows the authenticated user to change their password.
-//
-// For users with password_change_required=true, old_password is not required.
-// For regular users, old_password is mandatory.
+// The current (old) password is mandatory.
 func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	userID, _ := fyommiddleware.GetUserID(r).(string)
 	if userID == "" {
@@ -308,16 +219,14 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !user.PasswordChangeRequired {
-		if req.OldPassword == "" {
-			response.ErrorCode(w, http.StatusBadRequest, errors.CodeOldPasswordRequired, "")
-			return
-		}
+	if req.OldPassword == "" {
+		response.ErrorCode(w, http.StatusBadRequest, errors.CodeOldPasswordRequired, "")
+		return
+	}
 
-		if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.OldPassword)); err != nil {
-			response.ErrorCode(w, http.StatusUnauthorized, errors.CodeInvalidCredentials, "")
-			return
-		}
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.OldPassword)); err != nil {
+		response.ErrorCode(w, http.StatusUnauthorized, errors.CodeInvalidCredentials, "")
+		return
 	}
 
 	hashedBytes, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
@@ -326,7 +235,7 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.authService.UpdatePassword(r.Context(), userID, string(hashedBytes), true); err != nil {
+	if err := h.authService.UpdatePassword(r.Context(), userID, string(hashedBytes)); err != nil {
 		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
 		return
 	}
@@ -387,30 +296,6 @@ func (h *AuthHandler) UpdatePreferences(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-func (h *AuthHandler) issueToken(user *model.User) (string, error) {
-	if user == nil {
-		return "", fmt.Errorf("cannot issue token for nil user")
-	}
-
-	now := time.Now()
-	ttl := time.Duration(h.tokenTTLHours) * time.Hour
-	if ttl <= 0 {
-		ttl = 24 * time.Hour
-	}
-
-	claims := jwt.MapClaims{
-		"sub":      user.ID,
-		"username": user.Username,
-		"role":     user.Role,
-		"iat":      now.Unix(),
-		"exp":      now.Add(ttl).Unix(),
-	}
-
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-
-	return token.SignedString([]byte(h.jwtSecret))
-}
-
 func (h *AuthHandler) tokenTTLSeconds() int {
 	if h.tokenTTLHours <= 0 {
 		return 24 * 3600
@@ -428,18 +313,4 @@ func sanitizeUser(user *model.User) *model.User {
 	sanitized.Password = ""
 
 	return &sanitized
-}
-
-func isBootstrapSessionUser(user *model.User) bool {
-	if user == nil {
-		return false
-	}
-
-	if !user.PasswordChangeRequired {
-		return false
-	}
-
-	role := strings.ToLower(strings.TrimSpace(user.Role))
-
-	return role == "admin" || role == "owner"
 }

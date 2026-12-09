@@ -23,7 +23,7 @@ func TestCode_DefaultMessage_KnownCodes(t *testing.T) {
 		CodeMissingAuthHeader, CodeInvalidAuthHeader, CodeTokenMissingSubject,
 		CodeFailedToIssueToken,
 		// Bootstrap
-		CodeNoBootstrapToken, CodeNoBootstrapSession, CodeAlreadyInitialized,
+		CodeAlreadyInitialized,
 		// Resource lookup
 		CodeNotFound, CodeResourceNotFound, CodeLibraryNotFound,
 		CodeProviderNotFound, CodeMissingID,
@@ -124,7 +124,7 @@ func TestCode_NamingConvention(t *testing.T) {
 		CodeUnauthorized, CodeForbidden, CodeInvalidCredentials,
 		CodeRegistrationDisabled, CodeAdminRoleRequired, CodeLocalhostOnly,
 		CodeMissingAuthHeader, CodeInvalidAuthHeader, CodeTokenMissingSubject,
-		CodeFailedToIssueToken, CodeNoBootstrapToken, CodeNoBootstrapSession,
+		CodeFailedToIssueToken,
 		CodeAlreadyInitialized, CodeNotFound, CodeResourceNotFound,
 		CodeLibraryNotFound, CodeProviderNotFound, CodeMissingID,
 		CodeNameRequired, CodeDisplayNameRequired, CodeDisplayNameTooLong,

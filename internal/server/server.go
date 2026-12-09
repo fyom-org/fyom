@@ -36,7 +36,6 @@ type Server struct {
 	settingRepo        *repository.SystemSettingRepository
 	mediaRepo          *repository.MediaRepository
 	refreshCoordinator *RefreshCoordinator
-	bootstrapSvc       *service.BootstrapService
 	importWG           sync.WaitGroup
 	shutdownOnce       sync.Once
 	shutdownCh         chan struct{}
@@ -57,10 +56,7 @@ func New(
 	gitCommit string,
 	buildTime string,
 	goVer string,
-	runMode service.BootstrapMode,
 ) *Server {
-	_ = runMode
-
 	r := chi.NewRouter()
 	r.Use(middleware.Logger(logger))
 	r.Use(corsMiddleware)
@@ -125,11 +121,10 @@ func New(
 		cfg.Auth.JWTSecret,
 		cfg.Auth.TokenExpiry,
 	)
-	systemHandler := handler.NewSystemHandler(settingRepo, authHandler.GetAuthService())
+	systemHandler := handler.NewSystemHandler(settingRepo, authHandler.GetAuthService(), userRepo)
 	adminProviderHandler := handler.NewAdminProviderHandler(providerRepo, logger)
 	adminHandler := handler.NewAdminHandler(adminRepo, mediaRepo, settingRepo, libPermRepo, db)
 	adminLibHandler := handler.NewAdminLibraryHandler(libRepo, providerRepo, libPermRepo)
-	bootstrapSvc := service.NewBootstrapService(authHandler.GetAuthService(), userRepo, settingRepo)
 	diagHandler := handler.NewDiagHandler(db, FrontendAssetHash(web.Dist))
 
 	registerPublicRoutes(r, healthHandler, systemHandler, authHandler, diagHandler)
@@ -170,7 +165,6 @@ func New(
 		settingRepo:        settingRepo,
 		mediaRepo:          mediaRepo,
 		refreshCoordinator: refreshCoordinator,
-		bootstrapSvc:       bootstrapSvc,
 		shutdownCh:         make(chan struct{}),
 	}
 }
@@ -190,12 +184,6 @@ func registerPublicRoutes(
 
 	r.Post("/api/v1/auth/register", authHandler.Register)
 	r.Post("/api/v1/auth/login", authHandler.Login)
-	r.Get("/api/v1/auth/desktop-bootstrap", authHandler.DesktopBootstrap)
-
-	r.Group(func(r chi.Router) {
-		r.Use(middleware.AllowLocalOnly)
-		r.Get("/api/v1/internal/bootstrap-session", authHandler.InternalBootstrapSession)
-	})
 
 	r.Get("/healthz", diagHandler.Healthz)
 	r.Get("/readyz", diagHandler.Readyz)
@@ -305,12 +293,6 @@ func registerPresignedMediaRoutes(
 func registerStaticRoutes(r chi.Router, logger *slog.Logger) {
 	r.Get("/*", staticFileHandler(logger, web.Dist))
 	r.Head("/*", staticFileHandler(logger, web.Dist))
-}
-
-// RunBootstrap executes the initial bootstrap if needed.
-// It should be called once after the server is created but before it starts listening.
-func (s *Server) RunBootstrap(ctx context.Context, mode service.BootstrapMode) (*service.BootstrapResult, error) {
-	return s.bootstrapSvc.EnsureInitialBootstrap(ctx, mode)
 }
 
 func staticFileHandler(logger *slog.Logger, fsys fs.FS) http.HandlerFunc {

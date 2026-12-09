@@ -12,7 +12,6 @@ import (
 	"github.com/fyom/fyom/internal/config"
 	"github.com/fyom/fyom/internal/repository"
 	fyomserver "github.com/fyom/fyom/internal/server"
-	"github.com/fyom/fyom/internal/service"
 	"github.com/fyom/fyom/internal/version"
 	"github.com/fyom/fyom/pkg/logger"
 )
@@ -120,38 +119,12 @@ func Run(opts RunOptions) error {
 	// Initialize structured logger.
 	log := logger.New(cfg.Log.Level, cfg.Log.Format)
 
-	// Create and run server.
-	_svc := service.BootstrapMode(opts.Mode)
-	srv := fyomserver.New(cfg, log, db, version.Version, version.Commit, version.BuildTime, runtime.Version(), _svc)
+	// Create and run server. First run has zero users by design:
+	// the first account is created via /auth/register (and becomes
+	// admin), so no bootstrap admin is generated here.
+	srv := fyomserver.New(cfg, log, db, version.Version, version.Commit, version.BuildTime, runtime.Version())
 	addr := cfg.Server.Address()
 	slog.Info("server listening", "addr", addr)
-
-	// Run bootstrap: auto-create initial admin if zero users.
-	bootstrapResult, err := srv.RunBootstrap(context.Background(), _svc)
-	if err != nil {
-		slog.Error("bootstrap failed", "error", err)
-		return fmt.Errorf("bootstrap: %w", err)
-	}
-	if bootstrapResult.Created {
-		switch _svc {
-		case service.BootstrapModeServer:
-			slog.Info("fyom first run — admin credentials",
-				"username", bootstrapResult.Username,
-				"password", bootstrapResult.GeneratedPassword,
-			)
-			fmt.Fprintf(os.Stderr, "\n========================================\n")       //nolint:errcheck
-			fmt.Fprintf(os.Stderr, " fyom first run — admin credentials\n")              //nolint:errcheck
-			fmt.Fprintf(os.Stderr, " username: %s\n", bootstrapResult.Username)          //nolint:errcheck
-			fmt.Fprintf(os.Stderr, " password: %s\n", bootstrapResult.GeneratedPassword) //nolint:errcheck
-			fmt.Fprintf(os.Stderr, " change this after first login\n")                   //nolint:errcheck
-			fmt.Fprintf(os.Stderr, "========================================\n\n")       //nolint:errcheck
-		case service.BootstrapModeDesktop:
-			slog.Info("fyom desktop first run — auto-created admin",
-				"username", bootstrapResult.Username,
-				"user_id", bootstrapResult.UserID,
-			)
-		}
-	}
 
 	if opts.Mode == RunModeSidecar {
 		time.Sleep(100 * time.Millisecond)

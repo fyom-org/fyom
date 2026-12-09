@@ -15,13 +15,15 @@ import (
 type SystemHandler struct {
 	settingRepo *repository.SystemSettingRepository
 	authService *service.AuthService
+	userRepo    *repository.UserRepository
 }
 
 // NewSystemHandler creates a new SystemHandler.
-func NewSystemHandler(settingRepo *repository.SystemSettingRepository, authService *service.AuthService) *SystemHandler {
+func NewSystemHandler(settingRepo *repository.SystemSettingRepository, authService *service.AuthService, userRepo *repository.UserRepository) *SystemHandler {
 	return &SystemHandler{
 		settingRepo: settingRepo,
 		authService: authService,
+		userRepo:    userRepo,
 	}
 }
 
@@ -44,7 +46,7 @@ type StatusResponse struct {
 // The frontend uses these to populate the admin Settings default-locale
 // dropdown and to validate user preferences.
 func (h *SystemHandler) Status(w http.ResponseWriter, r *http.Request) {
-	initialized, _ := h.settingRepo.GetSetting(r.Context(), "initialized")
+	initializedSetting, _ := h.settingRepo.GetSetting(r.Context(), "initialized")
 	allowReg, _ := h.settingRepo.GetSetting(r.Context(), "allow_registration")
 	defaultLocale, _ := h.settingRepo.GetSetting(r.Context(), "default_locale")
 
@@ -52,9 +54,21 @@ func (h *SystemHandler) Status(w http.ResponseWriter, r *http.Request) {
 		defaultLocale = locale.DefaultLocale
 	}
 
+	// Initialized is derived from user existence (or the legacy
+	// setting written by older first-run flows): the first account
+	// self-registers via /auth/register and becomes admin. While
+	// zero users exist, registration reports as open so the login
+	// page can offer account creation; after the first user it
+	// follows the allow_registration setting.
+	userCount, err := h.userRepo.Count(r.Context())
+	if err != nil {
+		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
+		return
+	}
+
 	response.Success(w, StatusResponse{
-		Initialized:       initialized == "true",
-		AllowRegistration: allowReg == "true",
+		Initialized:       initializedSetting == "true" || userCount > 0,
+		AllowRegistration: allowReg == "true" || userCount == 0,
 		DefaultLocale:     defaultLocale,
 		SupportedLocales:  locale.SupportedLocales,
 	})
@@ -67,7 +81,10 @@ type InitializeRequest struct {
 	AllowRegistration bool   `json:"allow_registration"`
 }
 
-// Initialize handles first-run setup: creates the admin user and marks system as initialized.
+// Initialize handles first-run setup: creates the first admin user
+// and marks system as initialized. Retained for legacy clients; the
+// normal first-run flow is self-registration via /auth/register,
+// which the zero-user state permits. Refuses once any user exists.
 func (h *SystemHandler) Initialize(w http.ResponseWriter, r *http.Request) {
 	// Check if already initialized
 	initialized, err := h.settingRepo.GetSetting(r.Context(), "initialized")
@@ -75,7 +92,12 @@ func (h *SystemHandler) Initialize(w http.ResponseWriter, r *http.Request) {
 		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
 		return
 	}
-	if initialized == "true" {
+	userCount, err := h.userRepo.Count(r.Context())
+	if err != nil {
+		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
+		return
+	}
+	if initialized == "true" || userCount > 0 {
 		response.ErrorCode(w, http.StatusBadRequest, errors.CodeAlreadyInitialized, "")
 		return
 	}

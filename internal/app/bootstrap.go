@@ -96,7 +96,6 @@ func Bootstrap(ctx context.Context, opts Options) (*Runtime, error) {
 		"unknown",
 		"unknown",
 		runtime.Version(),
-		"",
 	)
 
 	return &Runtime{

@@ -14,7 +14,6 @@ import (
 	"github.com/fyom/fyom/internal/desktop"
 	"github.com/fyom/fyom/internal/repository"
 	"github.com/fyom/fyom/internal/server"
-	"github.com/fyom/fyom/internal/service"
 	"github.com/fyom/fyom/internal/version"
 )
 
@@ -99,7 +98,6 @@ func NewDesktopRuntime(ctx context.Context, dbPath, logLevel, logFormat string) 
 		version.Commit,
 		version.BuildTime,
 		runtime.Version(),
-		service.BootstrapModeDesktop,
 	)
 
 	// Load desktop player config (optional, does not fail startup).
@@ -127,9 +125,11 @@ func NewDesktopRuntime(ctx context.Context, dbPath, logLevel, logFormat string) 
 	}, nil
 }
 
-// Startup performs post-initialization steps: runs bootstrap admin creation
-// and logs startup diagnostics. It is safe to call after NewDesktopRuntime
-// succeeds.
+// Startup performs post-initialization steps and logs startup
+// diagnostics. It is safe to call after NewDesktopRuntime succeeds.
+// First run has zero users by design: the first account is created
+// via /auth/register in the UI (and becomes admin); no bootstrap
+// admin is generated here.
 func (r *DesktopRuntime) Startup(ctx context.Context) error {
 	if r == nil {
 		return fmt.Errorf("desktop runtime is nil")
@@ -144,20 +144,6 @@ func (r *DesktopRuntime) Startup(ctx context.Context) error {
 		"commit", version.Commit,
 		"db_path", r.cfg.Database.DBPath,
 	)
-
-	// Run bootstrap: auto-create initial admin if zero users.
-	bootstrapResult, err := r.router.RunBootstrap(ctx, service.BootstrapModeDesktop)
-	if err != nil {
-		r.logger.Error("bootstrap failed", "error", err)
-		return fmt.Errorf("bootstrap: %w", err)
-	}
-
-	if bootstrapResult.Created {
-		r.logger.Info("desktop first run — auto-created admin",
-			"username", bootstrapResult.Username,
-			"user_id", bootstrapResult.UserID,
-		)
-	}
 
 	r.logger.Info("desktop runtime started")
 	return nil

@@ -76,11 +76,36 @@ func TestMigration_EmptyToLatest(t *testing.T) {
 	assert.True(t, columns["video_codec"], "video_codec column should exist")
 	assert.True(t, columns["logo_path"], "logo_path column should exist")
 
-	// Verify schema_migrations table has all 19 migrations applied
+	// Verify schema_migrations has every migration applied (counted
+	// dynamically from the migrations directory to avoid hardcoding).
 	var count int
 	err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations").Scan(&count)
 	require.NoError(t, err)
-	assert.Equal(t, 19, count, "all 19 migrations should be applied")
+	entries, err := os.ReadDir(findMigrationsDir())
+	require.NoError(t, err)
+	expected := 0
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), ".up.sql") {
+			expected++
+		}
+	}
+	assert.Equal(t, expected, count, "all migrations should be applied")
+
+	// The password_change_required column was dropped in 0020 (the
+	// forced-change flow was removed with first-run self-registration).
+	userRows, err := db.QueryContext(ctx, "PRAGMA table_info(users)")
+	require.NoError(t, err)
+	defer func() { _ = userRows.Close() }()
+	userColumns := make(map[string]bool)
+	for userRows.Next() {
+		var cid int
+		var name, typ string
+		var notnull, pk int
+		var dflt sql.NullString
+		require.NoError(t, userRows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk))
+		userColumns[name] = true
+	}
+	assert.False(t, userColumns["password_change_required"], "password_change_required column should be dropped")
 }
 
 // TestMigration_PrePhase8ToLatest simulates a database at schema version 0011
@@ -160,11 +185,36 @@ func TestMigration_PrePhase8ToLatest(t *testing.T) {
 	assert.Equal(t, "", language, "language should default to empty string")
 	assert.Equal(t, "", countryCode, "country_code should default to empty string")
 
-	// Verify schema_migrations has all 19 entries
+	// Verify schema_migrations has every migration applied (counted
+	// dynamically from the migrations directory to avoid hardcoding).
 	var count int
 	err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations").Scan(&count)
 	require.NoError(t, err)
-	assert.Equal(t, 19, count, "all 19 migrations should be applied")
+	entries, err := os.ReadDir(findMigrationsDir())
+	require.NoError(t, err)
+	expected := 0
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), ".up.sql") {
+			expected++
+		}
+	}
+	assert.Equal(t, expected, count, "all migrations should be applied")
+
+	// The password_change_required column was dropped in 0020 (the
+	// forced-change flow was removed with first-run self-registration).
+	userRows, err := db.QueryContext(ctx, "PRAGMA table_info(users)")
+	require.NoError(t, err)
+	defer func() { _ = userRows.Close() }()
+	userColumns := make(map[string]bool)
+	for userRows.Next() {
+		var cid int
+		var name, typ string
+		var notnull, pk int
+		var dflt sql.NullString
+		require.NoError(t, userRows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk))
+		userColumns[name] = true
+	}
+	assert.False(t, userColumns["password_change_required"], "password_change_required column should be dropped")
 }
 
 // padInt zero-pads an integer to 4 digits for migration filename matching.

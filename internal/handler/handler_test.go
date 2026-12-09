@@ -154,7 +154,7 @@ func setupAdminSecurityRouter(t *testing.T) (*repository.DB, *repository.UserRep
 	adminHandler := NewAdminHandler(adminRepo, mediaRepo, settingRepo, libPermRepo, db)
 	adminLibHandler := NewAdminLibraryHandler(libRepo, providerRepo, libPermRepo)
 	authService := service.NewAuthService(userRepo, libPermRepo, "test-secret", 24)
-	systemHandler := NewSystemHandler(settingRepo, authService)
+	systemHandler := NewSystemHandler(settingRepo, authService, userRepo)
 
 	r := chi.NewRouter()
 	r.Use(middleware.ErrorHandler())

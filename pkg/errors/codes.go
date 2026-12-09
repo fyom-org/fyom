@@ -67,14 +67,8 @@ const (
 	// CodeFailedToIssueToken is returned when JWT signing fails unexpectedly.
 	CodeFailedToIssueToken Code = "failed_to_issue_token"
 
-	// ----- Bootstrap / first-run -----
+	// ----- First-run setup -----
 
-	// CodeNoBootstrapToken is returned when a bootstrap token is requested
-	// but none is available.
-	CodeNoBootstrapToken Code = "no_bootstrap_token"
-	// CodeNoBootstrapSession is returned when a bootstrap session is requested
-	// but none is active.
-	CodeNoBootstrapSession Code = "no_bootstrap_session"
 	// CodeAlreadyInitialized is returned when a first-run setup is attempted
 	// on an already-provisioned server.
 	CodeAlreadyInitialized Code = "already_initialized"
@@ -199,8 +193,6 @@ var defaultMessages = map[Code]string{
 	CodeTokenMissingSubject:  "token missing subject claim",
 	CodeFailedToIssueToken:   "failed to issue token",
 
-	CodeNoBootstrapToken:   "no bootstrap token available",
-	CodeNoBootstrapSession: "no bootstrap session available",
 	CodeAlreadyInitialized: "already initialized",
 
 	CodeNotFound:         "not found",
