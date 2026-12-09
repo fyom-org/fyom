@@ -7,6 +7,12 @@ The server never transcodes and never proxies media traffic. It only manages
 metadata and issues time-limited, signed URLs (Presigned URLs) that allow
 clients to stream directly from the source (Local Disk, S3, or Remote fyom Node).
 
+**Source files are read-only.** Media files and their NFO sidecars are
+inputs fyom never modifies — at least through the alpha stage. Catalog
+metadata lives in fyom's own SQLite database (admin edits there are
+DB-only and are overwritten by the next import); there is no NFO
+write-back and no layered per-item override system, deliberately.
+
 ---
 
 # MVP: The Action-Oriented Media Center
@@ -691,6 +697,13 @@ Current client-side genre filtering is unaffected.
 >   a dedicated repair/backfill path (out of scope for this guardrail task).
 
 ### 9.8 First-Run Bootstrap & Entry Routing Simplification
+
+> **Superseded.** The generated-admin bootstrap, the blocking
+> password-change modal, and the desktop bootstrap session described
+> below were removed in favor of first-run self-registration: a
+> fresh install has zero users, registration is open while zero
+> users exist, and the first registered account becomes admin (see
+> `docs/ARCHITECTURE.md`). Retained as historical record.
 
 > The goal of this phase is to:
 > - remove `/setup` from normal frontend routing
@@ -1387,8 +1400,13 @@ More info about this Phase:
 
 ## Production Phase 4: Polish UI/UX & Metadata
 
-- [ ] Per-item metadata overrides (layered override: global → library → item)
-- [ ] NFO write-back (Jellyfin-style bidirectional sync)
+> **Removed from scope** (deliberate, see Design North Star):
+> per-item metadata overrides (layered global → library → item) and
+> NFO write-back (Jellyfin-style bidirectional sync). Media files and
+> NFO sidecars are read-only inputs at least through alpha; fyom
+> never writes back to them. Catalog metadata lives only in fyom's
+> database. Revisit only after alpha if the read-only stance changes.
+
 - [ ] Server-side genre filtering (query param, not client-side)
 - [ ] Show-level status aggregation
 - [ ] by-status pagination
