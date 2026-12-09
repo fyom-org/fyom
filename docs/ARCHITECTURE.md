@@ -1,185 +1,298 @@
 # fyom — Architecture
 
+> **Source of truth:** the code. Route registration in
+> `internal/server/server.go`, configuration structs in
+> `internal/config/config.go` and `internal/desktop/config.go`, domain
+> types in `internal/model/`, and schema in `migrations/` override this
+> document (and the README) when they disagree. Historical migration
+> records (`docs/move-tauri-to-wails.md`, `docs/move-wails-to-mygo.md`,
+> Production Phases 1–3 in `ROADMAP.md`) describe past states and are
+> not current architecture.
+
 ## 1. Project Identity
 
 **Name**: fyom (For Your Own Media)
-**Tagline**: A lightweight, self-hosted media catalog — no server-side transcoding, no metadata scraping. You bring the files, we bring the library.
+**Tagline**: A lightweight, self-hosted media catalog — no server-side
+transcoding, no metadata scraping. You bring the files, we bring the
+library.
+
+fyom is a **media catalog and resource dispatcher**, not a media
+server: it imports pre-organized libraries (NFO sidecars), manages
+catalog/permissions/watch state, and issues time-limited signed URLs
+so clients stream directly from the source (local disk, S3, or CDN).
+The server never transcodes and never proxies media traffic.
 
 ## 2. Design Principles
 
-1. **No server-side transcoding** — the server only serves files; playback is entirely client-decoded.
-2. **No media scanning / metadata scraping** — assumes files are already organized and tagged by tools like tinyMediaManager. fyom is a pure *importer*.
-3. **Dual-mode access** — C/S via web UI (browser) AND a local Wails desktop client. Both talk to the same REST API.
-4. **Single-binary deployment** — Go backend embeds the built Vue frontend; one binary, one SQLite file.
-5. **Batteries included, but removable** — sensible defaults, minimal config, but every component is replaceable.
+1. **No server-side transcoding** — playback is entirely client-decoded.
+2. **No metadata scraping** — assumes files are already organized and
+   tagged by tools like tinyMediaManager/Kodi. fyom is a pure *importer*
+   of NFO metadata.
+3. **Dual-mode, one binary** — `--mode serve` (default) listens on TCP;
+   `--mode desktop` opens a MyGo window and serves the same Chi router
+   in-process via the `mygo://` protocol. No sidecar process, no extra
+   local port in desktop mode.
+4. **Single-binary deployment** — the Go binary embeds the built Vue
+   frontend (`frontend/embed.go`); one binary, one SQLite file.
+5. **Batteries included, but removable** — sensible defaults, minimal
+   config; libraries and providers are managed in the database via the
+   admin API, not in `fyom.yaml`.
 
-## 3. Technology Layer
+## 3. Runtime Modes
 
-| Layer          | Choice                    | Rationale                                      |
-|----------------|---------------------------|------------------------------------------------|
-| Language       | Go 1.26+                  | Single binary, fast, great stdlib              |
-| HTTP Framework | Chi                       | Lightweight, stdlib-compatible, composable     |
-| Frontend       | Vue 3 + Vite              | Lightweight, great DX, easy to embed           |
-| Desktop Shell  | Wails 3                   | Go lang native, tiny bundle, native feel       |
-| Database       | SQLite (via modernc.org)  | Zero-config, file-based, no CGO dependency     |
-| Migrations     | Internal embedded SQL runner | Simple, no external tooling required        |
-| Config         | Koanf (YAML/ENV/flags)    | Multi-source, struct-mapped                    |
-| Logging        | slog (stdlib)             | Structured, performant, Go 1.21+ native        |
-| Linting        | golangci-lint             | Comprehensive, configurable                    |
-| Build          | Taskfile                  | YAML-based, cross-platform task runner         |
+Entry point: `cmd/fyom/main.go`. Flags only: `--mode` (`serve` |
+`desktop`, default `serve`), `--db-path`, `--log-level`, `--log-format`.
+There is **no** `serve` subcommand, no `--config` flag, and no
+`--no-ui` flag.
 
-## 4. Project Boundaries
+| Mode | Command | Behavior |
+|------|---------|----------|
+| Server (default) | `./dist/fyom [--mode serve]` | Chi router + embedded SPA on `server.host:server.port` (`0.0.0.0:27402` by default); library auto-refresh scheduler; graceful shutdown on SIGINT/SIGTERM |
+| Desktop | `./dist/fyom --mode desktop` | MyGo window (1280×800, close-to-tray, tray Show/Quit); `internal/desktop.NewHandler` routes `/api/v1/*` to the in-process Chi router and everything else to embedded assets; playback delegated to an external player |
+
+`internal/app.RunModeSidecar` / `SidecarRunOptions` remain in
+`internal/app` as legacy plumbing (loopback `:27403`, `FYOM_READY`);
+the CLI cannot select them and desktop mode does not use them.
+
+## 4. Technology Layer
+
+| Layer          | Choice                              | Rationale                                      |
+|----------------|-------------------------------------|------------------------------------------------|
+| Language       | Go 1.27.3                           | Single binary, fast, great stdlib              |
+| HTTP Framework | Chi v5                              | Lightweight, stdlib-compatible, composable     |
+| Frontend       | Vue 3 + Vite 8 + TypeScript         | Lightweight, great DX, easy to embed           |
+| Desktop Shell  | MyGo v1.0.0-beta.9 (pure Go, no cgo) | System WebView via `mygo://` protocol, window/tray |
+| Database       | SQLite via modernc.org/sqlite       | Zero-config, file-based, no CGO dependency     |
+| Migrations     | Embedded SQL runner (`migrations/`) | `0001`–`0019`, no external tooling required   |
+| Config         | Koanf (defaults < YAML < env < flags) | Multi-source, struct-mapped; see §9           |
+| Object storage | AWS SDK Go v2 (S3)                  | Presigned URLs, CDN host replacement           |
+| Logging        | slog (stdlib)                       | Structured, performant                         |
+| Linting        | golangci-lint + ESLint              | Comprehensive, configurable                    |
+| Build          | Taskfile (`task build:backend` etc.) | YAML-based, cross-platform task runner        |
+
+## 5. Project Boundaries
 
 ### What fyom DOES:
-- Import pre-organized media libraries (user points at a directory, fyom reads NFO/XML metadata files).
-- Catalog media items (movies, TV shows, episodes) with metadata from sidecar files.
-- Serve media files via HTTP (range-request support for seeking).
-- Provide a REST API for library management.
-- Provide a Vue 3 web UI for browsing and playback.
-- Provide a Wails desktop client wrapping the same API.
-- User management (simple username/password, JWT auth).
+
+- Import pre-organized media libraries (user points at a directory or
+  S3 bucket, fyom reads NFO/XML sidecar files) via a context-driven
+  pipeline: filesystem snapshot → classify → parse → reconcile.
+- Catalog media items (movies, TV shows, episodes) with rich metadata
+  from sidecar files (Jellyfin/Kodi-compliant NFO, incl. ratings,
+  unique IDs, sets, cast/guest stars, technical stream info, logos).
+- Issue time-limited signed URLs for direct streaming from the source.
+  `LocalProvider` serves them through presigned `/media/{id}/…`
+  routes (Range support); `S3Provider` returns direct S3 presigned
+  URLs. Media bytes are never proxied for S3/CDN sources.
+- Provide a REST API (`/api/v1/`, see §6) and a Vue 3 web UI.
+- Provide a MyGo desktop client wrapping the same UI/router, with
+  fire-and-forget external-player playback.
+- User management: JWT auth (bcrypt), server-verified RBAC
+  (admin/user), per-library permissions, watch progress/status.
 
 ### What fyom DOES NOT do:
+
 - Real-time transcoding (no FFmpeg on server).
 - Metadata scraping / agent lookups (no TMDB/TVDB API calls).
-- Media file scanning / probing (no ffprobe).
+- Media file probing (no ffprobe).
 - Live TV / DVR.
-- Plugin system (v1).
+- Plugin system.
 
-## 5. API Contract (v1)
+## 6. API Contract
 
-All endpoints under `/api/v1/`. JSON request/response. JWT Bearer <REDACTED>
+All endpoints under `/api/v1/` unless noted. JSON request/response
+(unified envelope in `pkg/response`, with a stable `error_code` from
+`pkg/errors`). Route registration: `internal/server/server.go` is
+authoritative; this table is a summary.
 
-### Auth
-| Method | Path           | Description          |
-|--------|----------------|----------------------|
-| POST   | /auth/login    | Returns access token |
-| POST   | /auth/refresh  | Refresh token        |
-| GET    | /auth/me       | Current user info    |
+### Public
 
-### Library
-| Method | Path                     | Description              |
-|--------|--------------------------|--------------------------|
-| GET    | /library                 | List all media items     |
-| GET    | /library/:id             | Get single item          |
-| POST   | /library/import          | Trigger import from path |
-| DELETE | /library/:id             | Remove item from catalog |
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/health`, `/api/v1/version` | Health / build version |
+| GET | `/healthz`, `/readyz`, `/version` | Diagnostics (no prefix) |
+| GET | `/api/v1/system/status` | System status (`supported_locales`, …) |
+| POST | `/api/v1/system/initialize` | Legacy bootstrap endpoint; not part of the normal first-run flow (see bootstrap below) |
+| POST | `/api/v1/auth/register`, `/api/v1/auth/login` | Register / login (JWT) |
+| GET | `/api/v1/auth/desktop-bootstrap` | Desktop bootstrap session |
+| GET | `/api/v1/internal/bootstrap-session` | Local-only (`AllowLocalOnly`) |
 
-### Media Playback
-| Method | Path                | Description                    |
-|--------|---------------------|--------------------------------|
-| GET    | /media/:id/stream   | Stream file (Range support)    |
-| GET    | /media/:id/poster   | Serve poster/thumbnail image   |
+First run is backend bootstrap, not a `/setup` route: with zero
+users the backend creates an `admin` user (serve mode prints a random
+password once; desktop mode issues a local bootstrap session), with
+`password_change_required` set.
 
-### System
-| Method | Path          | Description          |
-|--------|---------------|----------------------|
-| GET    | /health       | Health check         |
-| GET    | /version      | Build version info   |
+### Authenticated (JWT Bearer; user record re-checked against DB)
 
-## 6. Data Model (v1)
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/auth/me` | Current user info |
+| PUT | `/api/v1/auth/me/password` | Change password |
+| PUT | `/api/v1/auth/me/preferences` | Locale preferences |
+| GET | `/api/v1/libraries` | Accessible libraries |
+| GET | `/api/v1/library` | List media (paginated, filterable) |
+| GET | `/api/v1/library/continue` | Continue-watching list |
+| GET | `/api/v1/library/by-status` | Media by user status |
+| GET | `/api/v1/library/jobs/{id}` | Import job status |
+| GET | `/api/v1/library/{id}/episodes` | Episodes of a show |
+| GET | `/api/v1/library/{id}` | Single item detail |
+| GET/PUT | `/api/v1/media/{id}/progress` | Watch progress (`{position,duration,finished}` or `{played:true}`) |
+| GET/PUT | `/api/v1/media/{id}/status` | User status (watching/want_to_watch/watched/dropped/none) |
+| POST | `/api/v1/library/import` | Trigger import (admin only) |
+| DELETE | `/api/v1/library/{id}` | Remove item from catalog (admin only) |
 
-### users
-```sql
-CREATE TABLE users (
-    id         TEXT PRIMARY KEY,   -- UUID
-    username   TEXT NOT NULL UNIQUE,
-    password   TEXT NOT NULL,      -- bcrypt hash
-    role       TEXT NOT NULL DEFAULT 'user',  -- admin | user
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-```
+There is no `/auth/refresh` endpoint.
 
-### media_items
-```sql
-CREATE TABLE media_items (
-    id          TEXT PRIMARY KEY,   -- UUID
-    type        TEXT NOT NULL,      -- movie | episode | show
-    title       TEXT NOT NULL,
-    sort_title  TEXT,
-    year        INTEGER,
-    overview    TEXT,
-    rating      REAL,
-    duration    INTEGER,            -- seconds
-    file_path   TEXT NOT NULL UNIQUE,
-    poster_path TEXT,
-    backdrop_path TEXT,
-    parent_id   TEXT,               -- episode -> show
-    season      INTEGER,            -- episode only
-    episode     INTEGER,            -- episode only
-    metadata_source TEXT,           -- e.g. "nfo", "xml"
-    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
-    FOREIGN KEY (parent_id) REFERENCES media_items(id)
-);
-```
+### Admin (JWT + `RequireAdmin`, under `/api/v1/admin`)
 
-### import_jobs
-```sql
-CREATE TABLE import_jobs (
-    id          TEXT PRIMARY KEY,
-    source_path TEXT NOT NULL,
-    status      TEXT NOT NULL DEFAULT 'pending',  -- pending | running | done | error
-    total_items INTEGER DEFAULT 0,
-    done_items  INTEGER DEFAULT 0,
-    error_msg   TEXT,
-    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
-);
-```
+Stats, import jobs, settings (GET/PUT), media list/delete,
+missing-item list/delete, libraries CRUD + `DELETE /libraries/{id}/items`
++ `POST /libraries/{id}/refresh` + `POST /libraries/{id}/check-missing`,
+permissions (GET/PUT), providers CRUD. See `registerAdminRoutes`.
 
-## 7. Directory Structure
+### Presigned media (signed URL required, not JWT)
+
+`RequireValidPresign` (HMAC-SHA256, path-bound) authorizes:
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/media/{id}/stream` | Media file (Range support) |
+| GET | `/api/v1/media/{id}/poster` | Poster/thumbnail image |
+| GET | `/api/v1/media/{id}/backdrop` | Backdrop image |
+| GET | `/api/v1/media/{id}/logo` | Logo image |
+
+## 7. Data Model
+
+Authoritative schema: `migrations/0001`–`0019` (embedded, applied by
+`internal/repository`); Go types in `internal/model/models.go`. Core
+tables:
+
+- `users` — UUID, username (unique), bcrypt password, `role`
+  (admin/user), `password_change_required`, `preferred_language`.
+- `media_items` — movie/show/episode catalog: title/year/rating,
+  `file_path` (legacy) plus `root_path`/`primary_path`/`nfo_path`,
+  poster/backdrop/logo paths, `parent_id` (episode → show),
+  season/episode, `provider_id`, `library_id`, status, rich NFO
+  fields (genres, studios, actors, unique IDs, set, technical stream
+  info, and the 0015 Jellyfin-extension columns). Variable-length
+  fields (genres/actors/unique IDs/…) are stored as JSON strings in
+  SQLite — a deliberate MVP trade-off; server-side filtering on them
+  is deferred (see ROADMAP "JSON Storage & the Query Debt").
+- `libraries` + `library_permissions` — DB-managed libraries and
+  per-library access control.
+- `providers` — storage providers (`local` seeded; S3 etc. via admin API).
+- `user_media_status` — per-user intent state; `watch_progress` —
+  per-user playback position.
+- `import_jobs` — import tracking incl. the 0017 summary fields
+  (scanned/imported/updated/skipped/warnings/duration).
+- `system_settings` — key/value settings (registration toggle,
+  `default_locale`, per-library refresh intervals).
+
+## 8. Directory Structure
 
 ```
 fyom/
-├── cmd/
-│   └── fyom/           # Main entry point
-│       └── main.go
+├── cmd/fyom/            # main.go (--mode dispatch), desktop.go (MyGo shell)
 ├── internal/
-│   ├── config/         # Configuration loading (koanf)
-│   ├── handler/        # HTTP handlers (Chi)
-│   ├── middleware/     # Chi middleware (auth, logging, recovery)
-│   ├── model/          # Data models
-│   ├── repository/     # Database access layer
-│   ├── service/        # Business logic
-│   └── server/         # HTTP server setup & graceful shutdown
+│   ├── app/             # Runtime orchestration: serve Run, DesktopRuntime, bootstrap
+│   ├── config/          # Server config loading (koanf)
+│   ├── desktop/         # In-process handler, static serving, fyom-desktop.json config
+│   ├── handler/         # HTTP handlers (auth, media, admin, system, health)
+│   ├── middleware/      # Auth (DB-backed), RBAC/permissions, presign, error, logging
+│   ├── model/           # Domain types (MediaItem, User, ImportJob, NFO)
+│   ├── playback/        # Lean external-player invoker (fire-and-forget)
+│   ├── provider/        # MediaProvider interface + Registry (Local, S3)
+│   ├── repository/      # Database access layer + migration runner
+│   ├── service/         # Business logic (auth, bootstrap, importer pipeline, NFO parser)
+│   ├── server/          # HTTP wiring, route registration, static embed serving, scheduler
+│   └── version/         # Build-time version variables (ldflags)
 ├── pkg/
-│   ├── logger/         # Structured logger setup
-│   ├── errors/         # Unified error types
-│   └── response/       # Standard API response helpers
-├── frontend/                 # Vue 3 frontend
-│   ├── src/
-│   ├── embed.go         # Embeds compiled dist/ via //go:embed
-│   ├── package.json
-│   └── vite.config.ts
-├── migrations/          # SQL migration files (embedded)
-├── configs/             # Default config files
-├── Taskfile.yml         # Build/dev tasks
-├── .air.toml            # Air hot-reload config
-├── go.mod / go.sum
-├── .golangci.yml
-└── README.md
+│   ├── errors/          # Error taxonomy (51 codes / 7 domains)
+│   ├── locale/          # SupportedLocales single source of truth
+│   ├── logger/          # slog setup
+│   ├── presign/         # HMAC-SHA256 path-bound URL signer
+│   └── response/        # Standard API response envelope (error_code + message)
+├── frontend/            # Vue 3 frontend (embed.go embeds dist/)
+├── migrations/          # Embedded SQL migrations 0001–0019
+├── configs/             # fyom.yaml ONLY (see §9)
+├── docs/                # This file, i18n, desktop-config, migration records
+├── test/integration/    # Integration tests
+├── docker/ scripts/ nix/ build/
+├── Taskfile.yml         # Build/dev/test/lint/CI tasks
+└── go.mod / go.sum
 ```
 
-## 8. Deployment
+## 9. Configuration
 
-### Single Binary (default)
+### Server config — `configs/fyom.yaml`
 
+The only config file committed to the repo. Loaded (when `<cfgPath>`
+is empty, as in both entry points) from `configs/fyom.yaml`, falling
+back to `./fyom.yaml`. Keys (struct: `internal/config/config.go`):
+
+```yaml
+server:   { host: "0.0.0.0", port: 27402, mode: "release" }
+database: { db_path: "./data/fyom.db", max_open_conns: 25, max_idle_conns: 5,
+            conn_max_lifetime_seconds: 300 }
+auth:     { jwt_secret: "change-me-in-production",
+            token_expiry_hours: 24, refresh_expiry_hours: 168 }
+log:      { level: "info", format: "json" }
 ```
-./fyom serve --config fyom.yaml
-  -> Starts HTTP server on :27402
-  -> Serves embedded Vue frontend at /
-  -> Serves REST API at /api/v1/
-  -> Browser accesses http://server:27402
+
+- Precedence implemented in code: defaults < config file < `FYOM_*`
+  env (plus the special-cased `FYOM_DB_PATH`) < CLI flags
+  (`--db-path`, `--log-level`, `--log-format`) applied in `app.Run`.
+- Empty `database.db_path` ⇒ `<binary-dir>/fyom.db`.
+- Libraries and providers are **not** in YAML; they are DB-managed
+  via `/api/v1/admin/libraries` and `/api/v1/admin/providers`.
+
+### Desktop config — `fyom-desktop.json` (NOT in this repo)
+
+Desktop player settings live outside the repo and outside
+`fyom.yaml`. `internal/desktop.LoadConfig("")` reads only the
+platform user config path (`PlatformConfigPath()`); there is no
+repo-local `configs/fyom-desktop.json` fallback in the current code.
+
+- Windows: `%APPDATA%\fyom\fyom-desktop.json`
+- macOS: `~/Library/Application Support/fyom/fyom-desktop.json`
+- Linux: `${XDG_CONFIG_HOME:-~/.config}/fyom/fyom-desktop.json`
+
+Schema (`internal/desktop.Config`):
+
+```json
+{
+  "player": {
+    "command": "mpv",
+    "args": [],
+    "allowedRoots": ["/media"]
+  }
+}
 ```
 
-The Go binary embeds the built Vue frontend via `//go:embed`. One binary, one SQLite file — no separate frontend deployment needed.
+Missing file ⇒ defaults (no error). Env overrides applied after the
+file, and empty values never overwrite file config:
+`FYOM_EXTERNAL_PLAYER`, `FYOM_EXTERNAL_PLAYER_ARGS` (comma-separated),
+`FYOM_ALLOWED_ROOTS` (OS path-list separator). There is no
+`FYOM_DESKTOP_CONFIG` or `FYOM_MPV_BIN` handling in the current code.
+See `docs/desktop-config.md`.
 
-### Headless (API only)
+## 10. Deployment
 
+### Single binary (default)
+
+```bash
+task build:backend                 # → dist/fyom (frontend embedded)
+./dist/fyom                        # serve mode (default): :27402 + embedded UI
+./dist/fyom --mode desktop         # MyGo desktop window, same binary
 ```
-./fyom serve --no-ui
-  -> API only, no embedded frontend served
-  -> Wails client or any HTTP client connects
-```
+
+The Go binary embeds the built Vue frontend via `//go:embed` in
+`frontend/embed.go`. One binary, one SQLite file — no separate
+frontend deployment needed. There is no API-only/`--no-ui` mode:
+serve mode always registers the embedded static routes.
+
+### Docker / packaging
+
+See `docker/Dockerfile` and `task build:docker`. Native desktop
+installers (`.app`/`.exe`/`.deb`, signing/notarization) are deferred
+(tracked in ROADMAP Production Phase 4/5 notes).

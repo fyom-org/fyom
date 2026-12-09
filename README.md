@@ -37,7 +37,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 
 **Two modes, one binary:**
 
-- **Server/Headless** — `./fyom serve`, browser opens `http://your-server:27402`, done.
+- **Server/Headless** — `./dist/fyom` (default `--mode serve`), browser opens `http://your-server:27402`, done.
 - **Desktop** — MyGo shell wraps the same UI, launches your favorite external player (mpv, IINA, VLC, PotPlayer — pick your weapon).
 
 ---
@@ -71,7 +71,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 | Frontend | Vue   + Vite | Reactive, great DX, trivially embeddable |
 | Desktop | MyGo   | Pure Go (no cgo), system webview, native window/tray lifecycle |
 | Database | SQLite (modernc) | Zero-config, file-based, no CGO dependency |
-| Auth | JWT | Stateless, sidecar-friendly, works in both modes |
+| Auth | JWT | Stateless, user re-checked against DB, works in both modes |
 | Build | Taskfile | Easy to use, one `task` to rule them all |
 | i18n | vue-i18n | en, zh, ja — hot-swap without refresh |
 
@@ -196,78 +196,109 @@ task test
 cd frontend && pnpm exec vitest run
 
 # Smoke test (production bundle)
-task smoke
+task test:smoke
 ```
 
 ---
 
 ## Configuration
 
+> Authoritative structs: `internal/config/config.go` (server) and
+> `internal/desktop/config.go` (desktop). See
+> [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §9 for precedence
+> (defaults < file < env < flags).
+
 ### Server [fyom.yaml](configs/fyom.yaml)
+
+The only config file committed to the repo. Loaded from
+`configs/fyom.yaml` (fallback `./fyom.yaml`) when present.
 
 ```yaml
 server:
-  addr: ":27402"
+  host: "0.0.0.0"
+  port: 27402
+  mode: "release"
 
 database:
-  path: "./fyom.db"
+  db_path: "./data/fyom.db" # empty = <binary-dir>/fyom.db; override with --db-path or FYOM_DB_PATH
+  max_open_conns: 25
+  max_idle_conns: 5
+  conn_max_lifetime_seconds: 300
 
 auth:
   jwt_secret: "change-me-in-production"
-  token_ttl: 24h
+  token_expiry_hours: 24
+  refresh_expiry_hours: 168
 
-libraries:
-  - name: "Movies"
-    type: "movie"
-    path: "/media/movies"
-    provider: "local"
-  - name: "TV Shows"
-    type: "show"
-    path: "/media/tv"
-    provider: "local"
+log:
+  level: "info"
+  format: "json"
 ```
 
-### Desktop [fyom-desktop.json](configs/fyom-desktop.json)
+Libraries and storage providers are **not** declared in YAML — they
+are DB-managed via the admin UI/API (`/api/v1/admin/libraries`,
+`/api/v1/admin/providers`).
+
+### Desktop `fyom-desktop.json` (per-user, not in this repo)
+
+Desktop player settings live in the platform user config directory
+(not `configs/`), separate from `fyom.yaml`. Create the file
+manually if needed; a missing file means defaults.
+
+- Windows: `%APPDATA%\fyom\fyom-desktop.json`
+- macOS: `~/Library/Application Support/fyom/fyom-desktop.json`
+- Linux: `${XDG_CONFIG_HOME:-~/.config}/fyom/fyom-desktop.json`
 
 ```json
 {
-  "externalPlayer": {
-    "kind": "mpv",
-    "program": "mpv",
+  "player": {
+    "command": "mpv",
     "args": [],
-    "appendDefaultMpvArgs": true
+    "allowedRoots": ["/media"]
   }
 }
 ```
 
-Environment overrides (highest priority):
-- `FYOM_EXTERNAL_PLAYER` — explicit player binary path
-- `FYOM_EXTERNAL_PLAYER_ARGS` — args template
-- `FYOM_MPV_BIN` — mpv binary path
-- `FYOM_DESKTOP_CONFIG` — explicit config file path
+Environment overrides (applied on top of the file; empty values are
+ignored):
+
+- `FYOM_EXTERNAL_PLAYER` — overrides `player.command`
+- `FYOM_EXTERNAL_PLAYER_ARGS` — comma-separated `player.args`
+- `FYOM_ALLOWED_ROOTS` — `player.allowedRoots` (OS path-list separator)
+
+See [docs/desktop-config.md](docs/desktop-config.md).
 
 ---
 
 ## API Contract
 
-All endpoints live under `/api/v1/`. JWT Bearer token required for protected routes.
+All endpoints live under `/api/v1/` (plus unprefixed `/healthz`,
+`/readyz`, `/version` diagnostics). JWT Bearer token is required for
+protected routes and re-checked against the DB on each request;
+presigned media routes below instead require a valid signed URL.
+Route registration in `internal/server/server.go` is authoritative,
+and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §6 lists the full
+contract (auth, admin, system). Highlights:
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/auth/login` | Returns access token |
+| `POST` | `/auth/register` / `/auth/login` | Register / returns access token |
 | `GET` | `/auth/me` | Current user info |
+| `PUT` | `/auth/me/password` / `/auth/me/preferences` | Change password / locale preferences |
+| `GET` | `/system/status` | System status (incl. `supported_locales`) |
+| `GET` | `/libraries` | Accessible libraries |
 | `GET` | `/library` | List media (paginated, filterable) |
+| `GET` | `/library/continue` / `/library/by-status` | Continue watching / by user status |
 | `GET` | `/library/:id` | Single item detail |
-| `GET` | `/media/:id/stream` | Presigned stream URL (Range supported) |
-| `GET` | `/media/:id/poster` | Poster/thumbnail image |
-| `GET` | `/media/:id/backdrop` | Backdrop image |
-| `GET` | `/media/:id/progress` | Get watch progress |
-| `PUT` | `/media/:id/progress` | Record progress (`{position,duration,finished}` or `{played:true}`) |
-| `PUT` | `/media/:id/status` | Set user status (watching/want_to_watch/watched/dropped/none) |
-| `POST` | `/library/import` | Trigger NFO import |
 | `GET` | `/library/:id/episodes` | List episodes for a show |
-| `GET` | `/health` | Health check |
-| `GET` | `/version` | Build info |
+| `GET` | `/library/jobs/:id` | Import job status |
+| `POST` | `/library/import` | Trigger NFO import (admin only) |
+| `GET`/`PUT` | `/media/:id/progress` | Watch progress (`{position,duration,finished}` or `{played:true}`) |
+| `GET`/`PUT` | `/media/:id/status` | User status (watching/want_to_watch/watched/dropped/none) |
+| `GET` | `/media/:id/stream` | Presigned stream (Range supported; signed URL, not JWT) |
+| `GET` | `/media/:id/poster` · `/backdrop` · `/logo` | Poster / backdrop / logo (signed URL) |
+| `GET` | `/admin/*` | Stats, settings, libraries, permissions, providers (admin only) |
+| `GET` | `/health` · `/version` (also `/healthz`, `/readyz`) | Health check / build info |
 
 ---
 
@@ -275,8 +306,8 @@ All endpoints live under `/api/v1/`. JWT Bearer token required for protected rou
 
 ```
 fyom/
-├── cmd/fyom/              # Main entry point
-├── configs/               # Default config files
+├── cmd/fyom/              # Main entry point (--mode serve|desktop)
+├── configs/               # fyom.yaml only (desktop fyom-desktop.json is per-user, not committed)
 ├── build/                 # App icon source asset (packaging TBD)
 ├── frontend/              # Vue 3 frontend
 │   ├── src/
@@ -289,15 +320,23 @@ fyom/
 │   │   └── locales/       # json files of locales
 │   └── tests/             # Vitest unit tests
 ├── internal/
+│   ├── app/               # Runtime orchestration (serve Run, desktop runtime, bootstrap)
+│   ├── config/            # Server config loading (koanf)
+│   ├── desktop/           # In-process desktop handler + fyom-desktop.json config
 │   ├── handler/           # HTTP handlers (Chi)
 │   ├── middleware/        # Auth, CORS, error, permissions
 │   ├── model/             # Data models
+│   ├── playback/          # External-player invoker (fire-and-forget)
+│   ├── provider/          # MediaProvider interface + registry (Local, S3)
 │   ├── repository/        # Database access layer
 │   ├── service/           # Business logic (auth, import, bootstrap)
+│   ├── version/           # Build-time version variables
 │   └── server/            # HTTP server setup & graceful shutdown
 ├── pkg/
 │   ├── errors/            # Taxonomy of 51 error codes across 7 domains
 │   ├── locale/            # Supported locales validation
+│   ├── logger/            # slog setup
+│   ├── presign/           # HMAC-SHA256 path-bound URL signer
 │   └── response/          # Standard API response envelope (error_code + message)
 ├── migrations/            # Embedded SQL migrations
 └── Taskfile.yml           # Build, dev, test, lint, CI tasks

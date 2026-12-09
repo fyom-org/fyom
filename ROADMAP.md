@@ -1138,6 +1138,23 @@ errors), `web/src/main.ts`, `web/index.html`, `pkg/response/response.go`,
 
 # Production: Scaling & Ecosystem
 
+> **⚠️ Historical snapshots — read before citing.** Production
+> Phases 1–3 below describe the desktop shell *as it was at the
+> time* (Tauri 2 + Go sidecar on `:27403`, then the Wails migration)
+> and are retained for traceability only. They were superseded by
+> **Production Phase 5 (Wails3 → MyGo ✅)**: the current desktop is a
+> single pure-Go binary serving the Chi router in-process via the
+> `mygo://` protocol (`internal/desktop.NewHandler`), with no
+> sidecar, no local TCP port, and no Rust/Wails code in the tree.
+> In particular, the following Phase 1–3 claims no longer describe
+> the code: the `:27403` sidecar and `FYOM_READY` flow as the
+> desktop entry path, repo-local `configs/fyom-desktop.json` as a
+> dev fallback, and `FYOM_DESKTOP_CONFIG` / `FYOM_MPV_BIN` env
+> overrides (none of these are read by the current Go code — see
+> `docs/ARCHITECTURE.md` §9 and `docs/desktop-config.md`). Where any
+> section below conflicts with the code, **the code wins**; the
+> living architecture doc is `docs/ARCHITECTURE.md`.
+
 ## Production Phase 1: Desktop Shell & Tauri & fyom-desktop config ✅
 
 > Phase 1 desktop runtime is now functionally in place.
@@ -1263,16 +1280,33 @@ errors), `web/src/main.ts`, `web/index.html`, `pkg/response/response.go`,
 
 ---
 
-## Production Phase 3: Architecture Migration: Tauri to Wails ✅
+## Production Phase 3: Architecture Migration: Tauri to Wails ✅ (superseded by Phase 5)
+
+> **Superseded.** This phase completed the Tauri → Wails jump, but
+> the Wails shell itself was then replaced by MyGo in
+> **Production Phase 5** below; Wails dependencies, `wails.json`,
+> generated bindings, and AssetServer routing no longer exist in
+> the tree. Every "Wails …" statement and every unchecked box in
+> this section is a historical plan snapshot, not current status:
+> the tray, in-process API routing, and embedded-asset serving it
+> planned were ultimately delivered through MyGo
+> (`cmd/fyom/desktop.go`, `internal/desktop.NewHandler`), dual-mode
+> is `--mode serve|desktop` (there is no `./fyom serve` subcommand),
+> and desktop player config moved to Go-native structs in
+> `internal/desktop/config.go` reading the platform user config
+> path (see `docs/desktop-config.md`). Do not track remaining work
+> from the checkboxes below — see Phase 4/5 and
+> `docs/move-wails-to-mygo.md` for current state.
 
 More info about this Phase:
 
 - [docs/move-tauri-to-wails.md](docs/move-tauri-to-wails.md)
 - [docs/local-provider-implement.md](docs/local-provider-implement.md)
-- [docs/local-provider-implement.md](docs/local-provider-implement-full-workload.md)
+- [docs/local-provider-implement-full-workload.md](docs/local-provider-implement-full-workload.md)
 
 
-> **Production Phase 3 is in progress.**
+> **Production Phase 3 is in progress.** *(historical — see
+> superseded notice above; completed via Phase 5)*
 >After this phase complete, the desktop application is a pure Go+Wails build
 >
 >perfectly aligned with the project's "media scheduler, not media proxy/monitor" philosophy. 
