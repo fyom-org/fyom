@@ -110,13 +110,14 @@ func TestImporter_FullImport_Regression(t *testing.T) {
 		}
 	}
 
-	// 6. show primary_path is empty
+	// 6. show primary_path mirrors the show directory identity path
+	// (file_path is UNIQUE NOT NULL, so "" cannot be used for shows)
 	var showPrimaryPath string
 	if err := db.QueryRow("SELECT primary_path FROM media_items WHERE library_id = ? AND type='show'", lib.ID).Scan(&showPrimaryPath); err != nil && err != sql.ErrNoRows {
 		t.Fatal(err)
 	}
-	if showPrimaryPath != "" {
-		t.Errorf("show primary_path = %q, expected empty", showPrimaryPath)
+	if showPrimaryPath != showDir {
+		t.Errorf("show primary_path = %q, expected show dir %q", showPrimaryPath, showDir)
 	}
 
 	// 7. show root_path is the show directory

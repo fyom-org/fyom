@@ -258,3 +258,44 @@ func TestImport_Idempotent(t *testing.T) {
 
 	_ = summary1
 }
+
+// TestImport_MultipleShows verifies that importing two distinct shows
+// in one library succeeds. Regression: reconcileShow wrote
+// file_path="" for shows, which violates the file_path UNIQUE
+// constraint for every show after the first.
+func TestImport_MultipleShows(t *testing.T) {
+	root := t.TempDir()
+	for _, show := range []string{"Show One (2021)", "Show Two (2022)"} {
+		showDir := filepath.Join(root, show)
+		writeFileHelper(t, filepath.Join(showDir, "tvshow.nfo"), showNFOFixture)
+		writeFileHelper(t, filepath.Join(showDir, "Season 01", "S1E1.nfo"), episodeNFOFixture)
+		writeFileHelper(t, filepath.Join(showDir, "Season 01", "S1E1.mkv"), "")
+	}
+
+	db := openImporterTestDB(t)
+	lib := createImporterTestLibrary(t, db, root)
+	mediaRepo := repository.NewMediaRepository(db)
+	jobRepo := repository.NewImportJobRepository(db)
+	importer := NewImporter(NewLocalImportFS(), "local", db, mediaRepo, jobRepo)
+
+	summary, err := importer.ImportLibrary(context.Background(), lib.ID)
+	if err != nil {
+		t.Fatalf("ImportLibrary with two shows failed: %v", err)
+	}
+	if len(summary.ParseWarnings) != 0 {
+		t.Fatalf("unexpected import warnings: %v", summary.ParseWarnings)
+	}
+
+	shows, err := mediaRepo.List(context.Background(), "show")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(shows) != 2 {
+		t.Fatalf("expected 2 shows, got %d", len(shows))
+	}
+	for _, show := range shows {
+		if show.FilePath == "" {
+			t.Errorf("show %q has empty file_path (must be its directory for the UNIQUE constraint)", show.Title)
+		}
+	}
+}

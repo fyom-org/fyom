@@ -138,14 +138,18 @@ func (imp *Importer) reconcileShow(ctx context.Context, c *ImportCandidate) (*Re
 	}
 
 	showItem := &model.MediaItem{
-		ID:             showID,
-		Type:           "show",
-		Title:          title,
-		Year:           year,
-		Overview:       overview,
-		Rating:         rating,
-		Duration:       runtime * 60,
-		FilePath:       "",
+		ID:       showID,
+		Type:     "show",
+		Title:    title,
+		Year:     year,
+		Overview: overview,
+		Rating:   rating,
+		Duration: runtime * 60,
+		// file_path is UNIQUE NOT NULL: a show's identity path is its
+		// directory, so store it there ("" would collide for the
+		// second show). primary_path is aligned by the repository's
+		// write normalization.
+		FilePath:       c.RootPath,
 		RootPath:       c.RootPath,
 		NFOPath:        c.NFOPath,
 		PosterPath:     posterPath,
@@ -159,7 +163,7 @@ func (imp *Importer) reconcileShow(ctx context.Context, c *ImportCandidate) (*Re
 
 	if showNFO != nil {
 		applyShowNFOFields(showItem, showNFO)
-		showItem.FilePath = ""
+		showItem.FilePath = c.RootPath
 		showItem.RootPath = c.RootPath
 		showItem.NFOPath = c.NFOPath
 		showItem.MetadataSource = "nfo"

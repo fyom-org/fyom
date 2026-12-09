@@ -144,9 +144,12 @@ func TestImporter_ShowPaths_UseRootPathAndNFOPath_NotDirectoryAsFilePath(t *test
 		t.Errorf("root_path = %s, expected %s", rootPath, showDir)
 	}
 
-	// primary_path must be empty (show has no playable file)
-	if primaryPath != "" {
-		t.Errorf("primary_path = %q, expected empty", primaryPath)
+	// primary_path mirrors file_path via write normalization. A show
+	// has no playable file, but file_path is UNIQUE NOT NULL, so the
+	// show directory itself is the stored identity path in both
+	// columns ("" would collide for the second show in a library).
+	if primaryPath != showDir {
+		t.Errorf("primary_path = %q, expected show dir %s", primaryPath, showDir)
 	}
 
 	// nfo_path must point to tvshow.nfo
@@ -155,8 +158,8 @@ func TestImporter_ShowPaths_UseRootPathAndNFOPath_NotDirectoryAsFilePath(t *test
 		t.Errorf("nfo_path = %s, expected %s", nfoPath, expectedNFO)
 	}
 
-	// file_path must be empty (show is not a playable file)
-	if filePath != "" {
-		t.Errorf("file_path = %q, expected empty", filePath)
+	// file_path is the show directory (unique identity path)
+	if filePath != showDir {
+		t.Errorf("file_path = %q, expected show dir %s", filePath, showDir)
 	}
 }
