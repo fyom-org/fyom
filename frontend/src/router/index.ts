@@ -322,12 +322,10 @@ async function bootstrapNavigationState(): Promise<void> {
     }
 
     if (userStore.status === 'unknown') {
-      const bootstrapped = await userStore.bootstrapDesktopAuth();
-
-      if (!bootstrapped) {
-        userStore.setAnonymous();
-      }
-
+      // No persisted token and no desktop auto-auth: anonymous.
+      // First-run users land on /login and can register there (the
+      // first registered account becomes admin while zero users exist).
+      userStore.setAnonymous();
       return;
     }
 

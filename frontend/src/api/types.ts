@@ -12,7 +12,6 @@ export interface User {
   user_id: string;
   username: string;
   role: string;
-  password_change_required: boolean;
   preferred_language: string;
 }
 

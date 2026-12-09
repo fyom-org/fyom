@@ -80,20 +80,15 @@ export const useSystemStore = defineStore('system', () => {
         setSupportedLocales(normalized.supportedLocales);
       }
 
-      if (normalized.initialized) {
-        status.value = 'initialized';
-        checkedOnce.value = true;
-        lastError.value = '';
-        return;
-      }
-
-      /**
-       * Historical setup-required flow has been deprecated.
-       * If the backend reports initialized=false, treat it as a system error.
-       */
-      status.value = 'error';
+      // initialized=false is the normal zero-user first-run state:
+      // registration is open (allow_registration reports true) and
+      // the first registered account becomes admin. It is a ready
+      // state, not a system error — the router still gates
+      // protected routes on auth, and anonymous users land on
+      // /login where they can register.
+      status.value = 'initialized';
       checkedOnce.value = true;
-      lastError.value = 'System is not initialized.';
+      lastError.value = '';
     } catch (unknownError) {
       status.value = 'error';
       checkedOnce.value = true;

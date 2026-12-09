@@ -1,16 +1,9 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { login, getMe, changePassword, updatePreferences, type User } from '@/api/auth';
-import { apiRequest } from '@/api/request';
-import type { ApiEnvelope } from '@/api/types';
 import { setGlobalLocale, isSupportedLocale } from '@/composables/useLocale';
 
 export type AuthStatus = 'unknown' | 'rehydrating' | 'authenticated' | 'anonymous' | 'error';
-
-interface BootstrapSessionData {
-  token: string;
-  user: User;
-}
 
 interface AuthEventDetail {
   status?: number;
@@ -41,10 +34,6 @@ function isBrowser(): boolean {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
 }
 
-function isDesktopRuntime(): boolean {
-  return typeof window !== 'undefined' && 'mygo' in window;
-}
-
 function getHttpStatus(error: unknown): number | undefined {
   if (!isRecord(error)) return undefined;
 
@@ -63,18 +52,6 @@ function isAuthInvalidStatus(status: number | undefined): boolean {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
-}
-
-function normalizeBootstrapResponse(
-  response: ApiEnvelope<BootstrapSessionData> | undefined
-): BootstrapSessionData | null {
-  const data = response?.data;
-
-  if (!data?.token || !data?.user) {
-    return null;
-  }
-
-  return data;
 }
 
 export const useUserStore = defineStore('user', () => {
@@ -99,10 +76,6 @@ export const useUserStore = defineStore('user', () => {
     const role = user.value?.role?.toLowerCase();
 
     return role === 'admin' || role === 'owner';
-  });
-
-  const requiresPasswordChange = computed(() => {
-    return status.value === 'authenticated' && user.value?.password_change_required === true;
   });
 
   let rehydrationPromise: Promise<void> | null = null;
@@ -317,42 +290,6 @@ export const useUserStore = defineStore('user', () => {
   }
 
   /**
-   * Bootstrap desktop authentication from backend-issued bootstrap token.
-   *
-   * Called on Tauri startup if no local token exists.
-   * Returns true if bootstrap succeeded and user is now authenticated.
-   */
-  async function bootstrapDesktopAuth(): Promise<boolean> {
-    if (status.value === 'authenticated' && token.value && user.value) {
-      return true;
-    }
-
-    if (!isDesktopRuntime()) {
-      return false;
-    }
-
-    try {
-      const response = await apiRequest.get<ApiEnvelope<BootstrapSessionData>>(
-        '/internal/bootstrap-session',
-        {
-          authFailureMode: 'silent',
-        }
-      );
-
-      const bootstrap = normalizeBootstrapResponse(response.data);
-
-      if (!bootstrap) {
-        return false;
-      }
-
-      setAuthenticatedSession(bootstrap.token, bootstrap.user);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /**
    * Login using username/password and persist the resulting session.
    *
    * Navigation is intentionally not handled here. The caller should decide
@@ -400,7 +337,7 @@ export const useUserStore = defineStore('user', () => {
 
   /**
    * Update the current user's password and refresh the in-memory user.
-   * The backend decides whether old_password is required based on user state.
+   * The backend always requires the current (old) password.
    */
   async function updatePassword(oldPassword: string, newPassword: string): Promise<void> {
     const updatedUser = await changePassword(oldPassword, newPassword);
@@ -456,10 +393,8 @@ export const useUserStore = defineStore('user', () => {
     isAuthenticated,
     isAuthReady,
     isAdmin,
-    requiresPasswordChange,
     rehydrateSession,
     verifySession,
-    bootstrapDesktopAuth,
     setAuthenticatedSession,
     setAuthenticatedUser,
     setAnonymous,

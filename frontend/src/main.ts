@@ -3,7 +3,7 @@ import { createPinia } from 'pinia';
 import App from './App.vue';
 import router from './router';
 import './style.css';
-import { initDesktopListeners, isDesktopEnvironment } from './lib/runtime/desktop';
+import { initDesktopListeners } from './lib/runtime/desktop';
 import { useUserStore } from '@/stores/user';
 import { useSystemStore } from '@/stores/system';
 import i18n from '@/plugins/i18n';
@@ -40,16 +40,10 @@ async function bootstrapApplicationState(): Promise<void> {
     console.error('[main] fetchSystemStatus failed:', err);
   }
 
-  // 2. In desktop mode, try backend bootstrap auth only when there is no local token.
-  try {
-    if (isDesktopEnvironment() && !localStorage.getItem('token')) {
-      await userStore.bootstrapDesktopAuth();
-    }
-  } catch (err) {
-    console.error('[main] bootstrapDesktopAuth failed:', err);
-  }
-
-  // 3. Resolve auth state explicitly before router installation.
+  // 2. Resolve auth state explicitly before router installation.
+  // There is no desktop auto-auth: without a persisted token the
+  // user is anonymous and the router sends them to /login (first-run
+  // users register there; the first account becomes admin).
   //
   // If a token exists, rehydrate the session so user + role are available
   // before the first protected/admin navigation runs.

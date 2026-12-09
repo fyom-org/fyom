@@ -45,10 +45,6 @@
         </span>
       </div>
 
-      <div v-if="currentUser.password_change_required" class="info-row">
-        <span class="label">{{ $t('profile.passwordStatus') }}</span>
-        <span class="warning-text">{{ $t('profile.passwordChangeRequired') }}</span>
-      </div>
     </section>
 
     <section class="card">
@@ -91,10 +87,6 @@
 
     <section class="card">
       <h3>{{ $t('profile.changePassword') }}</h3>
-
-      <p v-if="currentUser?.password_change_required" class="warning-box">
-        {{ $t('profile.passwordChangeWarning') }}
-      </p>
 
       <form class="password-form" novalidate @submit.prevent="submitPasswordChange">
         <div class="field">
@@ -373,9 +365,7 @@ async function submitPasswordChange(): Promise<void> {
 function validatePasswordForm(): boolean {
   let valid = true;
 
-  const passwordChangeRequired = currentUser.value?.password_change_required === true;
-
-  if (!passwordChangeRequired && !oldPassword.value) {
+  if (!oldPassword.value) {
     fieldErrors.oldPassword = t('profile.currentPasswordRequired');
     valid = false;
   }

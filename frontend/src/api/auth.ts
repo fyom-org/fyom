@@ -128,7 +128,7 @@ export async function register(payload: RegisterPayload): Promise<User> {
 /**
  * Change the current user's password.
  *
- * The backend decides whether old_password is required based on user state.
+ * The backend always requires the current (old) password.
  * 401 responses should ask the store to verify session rather than causing
  * request-layer logout.
  */
