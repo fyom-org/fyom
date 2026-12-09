@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -95,9 +96,24 @@ func sqliteDSN(dbPath string) string {
 		return dbPath
 	}
 
-	u := &url.URL{
-		Scheme: "file",
-		Path:   dbPath,
+	u := &url.URL{Scheme: "file"}
+	if dbPath == ":memory:" {
+		u.Opaque = ":memory:"
+	} else {
+		// Absolutize plain filesystem paths before building the URI:
+		// url.URL{Path: "./data/fyom.db"} renders as
+		// "file:./data/fyom.db", which SQLite parses with authority
+		// "." and rejects ("invalid uri authority: ."). The same
+		// applies to any relative path without a leading slash.
+		abs, err := filepath.Abs(dbPath)
+		if err != nil {
+			abs = dbPath
+		}
+		p := filepath.ToSlash(abs)
+		if runtime.GOOS == "windows" && !strings.HasPrefix(p, "/") {
+			p = "/" + p
+		}
+		u.Path = p
 	}
 
 	q := u.Query()

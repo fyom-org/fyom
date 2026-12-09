@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -104,6 +106,64 @@ func TestIsMigrationAppliedHandlesErrNoRows(t *testing.T) {
 
 	if applied {
 		t.Fatalf("isMigrationApplied() = true, want false")
+	}
+}
+
+func TestSQLiteDSNRelativePathsAreAbsolutized(t *testing.T) {
+	t.Parallel()
+
+	for _, dbPath := range []string{
+		"./data/fyom.db",
+		"data/fyom.db",
+		"fyom.db",
+		filepath.Join("tmp", "fyom.db"),
+	} {
+		dsn := sqliteDSN(dbPath)
+
+		if strings.Contains(dsn, "file:.") {
+			t.Fatalf("sqliteDSN(%q) = %q, must not embed a relative path as URI authority", dbPath, dsn)
+		}
+
+		u, err := url.Parse(dsn)
+		if err != nil {
+			t.Fatalf("sqliteDSN(%q) = %q does not parse: %v", dbPath, dsn, err)
+		}
+		if u.Scheme != "file" {
+			t.Fatalf("sqliteDSN(%q) scheme = %q, want file", dbPath, u.Scheme)
+		}
+		if !filepath.IsAbs(filepath.FromSlash(u.Path)) {
+			t.Fatalf("sqliteDSN(%q) path = %q, want absolute", dbPath, u.Path)
+		}
+		if filepath.Base(u.Path) != "fyom.db" {
+			t.Fatalf("sqliteDSN(%q) path base = %q, want fyom.db", dbPath, filepath.Base(u.Path))
+		}
+	}
+}
+
+func TestSQLiteDSNMemory(t *testing.T) {
+	t.Parallel()
+
+	dsn := sqliteDSN(":memory:")
+	if !strings.HasPrefix(dsn, "file::memory:") {
+		t.Fatalf("sqliteDSN(\":memory:\") = %q, want file::memory: DSN", dsn)
+	}
+}
+
+func TestOpenWithDotRelativePath(t *testing.T) {
+	// Regression: configs/fyom.yaml (db_path: ./data/fyom.db),
+	// --db-path ./dist/fyom.db and FYOM_DB_PATH=./tmp/fyom.db all use
+	// ./-prefixed paths, which previously produced
+	// "SQL logic error: invalid uri authority: ." at ping time.
+	t.Chdir(t.TempDir())
+
+	db, err := Open("./data/fyom.db", 0, 0, 0)
+	if err != nil {
+		t.Fatalf("Open() with ./-relative path error = %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	if _, err := os.Stat(filepath.Join("data", "fyom.db")); err != nil {
+		t.Fatalf("expected database file to exist: %v", err)
 	}
 }
 
