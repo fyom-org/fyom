@@ -120,6 +120,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 - Provider management (CRUD, enable/disable)
 - User management (list, promote/demote, delete, last-admin protection)
 - Library CRUD with missing-item detection
+- Legacy data repair (`./dist/fyom --mode repair`, dry-run by default; `--apply` to write) — fixes duplicate shows, stale paths, and bad NFO-derived IDs from older importer bugs
 - Settings page (registration toggle, system default language, per-library auto-refresh)
 
 **Internationalization**

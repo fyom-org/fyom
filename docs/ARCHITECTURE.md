@@ -41,7 +41,8 @@ The server never transcodes and never proxies media traffic.
 ## 3. Runtime Modes
 
 Entry point: `cmd/fyom/main.go`. Flags only: `--mode` (`serve` |
-`desktop`, default `serve`), `--db-path`, `--log-level`, `--log-format`.
+`desktop` | `repair`, default `serve`), `--db-path`, `--log-level`,
+`--log-format`, plus repair-only `--apply` / `--library-id`.
 There is **no** `serve` subcommand, no `--config` flag, and no
 `--no-ui` flag.
 
@@ -49,6 +50,7 @@ There is **no** `serve` subcommand, no `--config` flag, and no
 |------|---------|----------|
 | Server (default) | `./dist/fyom [--mode serve]` | Chi router + embedded SPA on `server.host:server.port` (`0.0.0.0:27402` by default); library auto-refresh scheduler; graceful shutdown on SIGINT/SIGTERM |
 | Desktop | `./dist/fyom --mode desktop` | MyGo window (1280×800, close-to-tray, tray Show/Quit); `internal/desktop.NewHandler` routes `/api/v1/*` to the in-process Chi router and everything else to embedded assets; playback delegated to an external player |
+| Repair (one-shot) | `./dist/fyom --mode repair [--apply] [--library-id ID] [--db-path …]` | Legacy-corruption repair/backfill (`internal/service.RepairService`), **dry-run by default**; `--apply` writes fixes (path normalization, double-nested path correction verified against the filesystem, NFO sidecar backfill, duplicate-show merging with episode repointing and user-state merge, orphan-episode reassignment, title/unique-id refresh from the NFO on disk). Container-like rows are report-only. Same operation via `POST /api/v1/admin/repair`. Idempotent; re-running after apply reports zero fixable items |
 
 `internal/app.RunModeSidecar` / `SidecarRunOptions` remain in
 `internal/app` as legacy plumbing (loopback `:27403`, `FYOM_READY`);
@@ -153,7 +155,9 @@ There is no `/auth/refresh` endpoint.
 Stats, import jobs, settings (GET/PUT), media list/delete,
 missing-item list/delete, libraries CRUD + `DELETE /libraries/{id}/items`
 + `POST /libraries/{id}/refresh` + `POST /libraries/{id}/check-missing`,
-permissions (GET/PUT), providers CRUD. See `registerAdminRoutes`.
+permissions (GET/PUT), providers CRUD, and `POST /repair` (legacy
+corruption repair, dry-run unless `dry_run:false` / `--apply`).
+See `registerAdminRoutes`.
 
 ### Presigned media (signed URL required, not JWT)
 
