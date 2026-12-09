@@ -42,7 +42,7 @@ function isBrowser(): boolean {
 }
 
 function isDesktopRuntime(): boolean {
-  return typeof window !== 'undefined' && '__WAILS__' in window;
+  return typeof window !== 'undefined' && 'mygo' in window;
 }
 
 function getHttpStatus(error: unknown): number | undefined {

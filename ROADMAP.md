@@ -1360,6 +1360,33 @@ More info about this Phase:
 - [ ] by-status pagination
 - [ ] Code signing / notarization
 
+## Production Phase 5: Desktop Migration: Wails3 to MyGo ✅
+
+> The desktop shell moved from Wails v3 (`github.com/wailsapp/wails/v3`,
+> alpha) to MyGo (`github.com/egoist/mygo v1.0.0-beta.9`, pure Go, no cgo).
+> Same single-binary, single-process shape: the Vue frontend and the Chi
+> API are served in-process — now through MyGo's `mygo` protocol scheme
+> (`mygo.Protocol.Handle("mygo", handler)`) instead of Wails' AssetServer.
+> The existing `internal/desktop.NewHandler` (API + embedded assets + SPA
+> fallback) is reused unchanged; only `cmd/fyom/desktop.go` was rewritten.
+
+- [x] Replace Wails shell with MyGo: window (1280x800), close-to-tray, tray
+      Show/Quit menu, quit-time runtime shutdown after `App.Run` returns
+- [x] Frontend runtime detection: `window.mygo` replaces `__WAILS__`
+- [x] Delete Wails scaffolding (`build/{darwin,windows,linux,android,ios,docker}`,
+      `build/config.yml`, `cmd/fyom/wails.json`, `nix/wails3.nix`,
+      generated `frontend/bindings`); remove wails3 from Taskfile/flake/CI
+- [x] CI platform jobs build with `task build:desktop` on native runners
+      (Tauri/Rust leftovers removed); artifact is the plain `dist/fyom` binary
+- [x] Go baseline raised 1.26.3 → 1.27.3 (MyGo requires Go ≥ 1.27)
+
+> Trade-offs: Linux desktop requires GTK 4.14+ and WebKitGTK 6.0 at runtime
+> (the Nix dev shell provides them). HTML5 `<video>` cannot play from the
+> custom scheme on Linux (WebKitGTK limitation) — desktop playback stays
+> external-player-only, as before. Installer/packaging (`.app`/`.exe`/
+> `.deb`) is deferred; adopting the `mygo` CLI packaging is a follow-up.
+> See [docs/move-wails-to-mygo.md](docs/move-wails-to-mygo.md).
+
 ---
 
 # Future Plan

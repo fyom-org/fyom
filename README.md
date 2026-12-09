@@ -7,9 +7,9 @@
 
 [![License](https://img.shields.io/badge/LICENSE-GPL--3.0--only-blue.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/Status-Alpha-orange.svg)]()
-[![Go](https://img.shields.io/badge/Go-v1.26+-00add8.svg?logo=go)](https://go.dev)
+[![Go](https://img.shields.io/badge/Go-v1.27+-00add8.svg?logo=go)](https://go.dev)
 [![Vue](https://img.shields.io/badge/Vue-v3-42b883.svg?logo=vuedotjs)](https://vuejs.org)
-[![Wails](https://img.shields.io/badge/Wails-v3-CF2A2C?logo=wails&logoColor=CF2A2C)](https://v3.wails.io)
+[![MyGo](https://img.shields.io/badge/MyGo-v1.0.0--beta.9-blue)](https://github.com/egoist/mygo)
 
 </div>
 
@@ -38,7 +38,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 **Two modes, one binary:**
 
 - **Server/Headless** — `./fyom serve`, browser opens `http://your-server:27402`, done.
-- **Desktop** — Wails shell wraps the same UI, launches your favorite external player (mpv, IINA, VLC, PotPlayer — pick your weapon).
+- **Desktop** — MyGo shell wraps the same UI, launches your favorite external player (mpv, IINA, VLC, PotPlayer — pick your weapon).
 
 ---
 
@@ -69,7 +69,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 | Backend | Go | Single binary, fast, great stdlib |
 | HTTP | Chi | Lightweight, composable, stdlib-compatible |
 | Frontend | Vue   + Vite | Reactive, great DX, trivially embeddable |
-| Desktop | Wails   | Go lang native, tiny bundle, native window lifecycle |
+| Desktop | MyGo   | Pure Go (no cgo), system webview, native window/tray lifecycle |
 | Database | SQLite (modernc) | Zero-config, file-based, no CGO dependency |
 | Auth | JWT | Stateless, sidecar-friendly, works in both modes |
 | Build | Taskfile | Easy to use, one `task` to rule them all |
@@ -95,7 +95,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 
 **Playback**
 - HTML5 video player with Range request support (browser mode)
-- External player launcher via Wails (mpv, IINA, VLC, PotPlayer — whatever your OS defaults to)
+- External player launcher via MyGo desktop backend (mpv, IINA, VLC, PotPlayer — whatever your OS defaults to)
 - Presigned URLs (HMAC-SHA256, path-bound signatures) — works with S3, local disk, CDN
 - Watch progress tracking with auto-status transitions (none → watching → watched)
 
@@ -130,11 +130,9 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 - No page refresh needed — hot-swap via vue-i18n
 
 **Desktop Runtime**
-- Wails system tray with close-to-tray and real quit sequencing
-- Go sidecar with FYOM_READY readiness protocol and /readyz confirmation
-- Graceful sidecar shutdown on quit (no orphan processes)
-- `kill_on_drop(true)` defensive safeguard
-- Resource URL normalization for Wails mode (relative `/api/v1/...` → `http://127.0.0.1:27403/...`)
+- MyGo system tray with close-to-tray (window close hides) and real quit sequencing from the tray menu
+- In-process API serving via the `mygo` protocol scheme — no sidecar process, no local TCP port
+- Frontend requests stay same-origin at `mygo://localhost/`
 
 **Security**
 - Role removed from localStorage entirely — all admin checks use Pinia store populated server-side
@@ -152,9 +150,9 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 
 ### Prerequisites
 
-- **Go** 1.26+
+- **Go** 1.27+
 - **Node.js** + **pnpm**
-- **Wails** (For desktop builds)
+- **MyGo desktop prerequisites** (Linux only): GTK 4.14+ and WebKitGTK 6.0 (`nix develop` provides them)
 - **Task** — `go install github.com/go-task/task/v3/cmd/task@latest`
 - **Nix (Optional but recommended)** — <https://nixos.org> (Use `nix develop` to get into full development environment)
 
@@ -166,10 +164,10 @@ git clone https://github.com/fyom-org/fyom.git
 cd fyom
 
 # Build frontend + backend (one binary, embedded UI)
-task build
+task build:backend
 
 # Run — first boot creates admin user with random password printed to stdout
-./build/fyom --db-path ./build/fyom.db
+./dist/fyom --db-path ./dist/fyom.db
 
 # Open browser → http://localhost:27402/
 ```
@@ -177,18 +175,15 @@ task build
 ### Desktop Mode
 
 ```bash
-# Build sidecar binary first
-task sidecar
-
-# Launch Wails dev mode with mpv explicitly
-task dev:desktop
-
-# Or uses OS default player
-task dev:desktop-system-player
-
-
-# Build desktop bundle
+# Build the MyGo desktop binary (same binary; --mode desktop opens the window)
 task build:desktop
+
+# Run it
+./dist/fyom --mode desktop
+
+# Dev: embedded frontend, rebuild to refresh
+# (for frontend HMR use dev:frontend + dev:backend in browser mode)
+task dev:desktop
 ```
 
 ### Verify It Works
@@ -282,7 +277,7 @@ All endpoints live under `/api/v1/`. JWT Bearer token required for protected rou
 fyom/
 ├── cmd/fyom/              # Main entry point
 ├── configs/               # Default config files
-├── build/                 # Wails build for cross-platforms
+├── build/                 # App icon source asset (packaging TBD)
 ├── frontend/              # Vue 3 frontend
 │   ├── src/
 │   │   ├── views/         # PlayerView, LibraryView, DashboardView, admin views
@@ -317,7 +312,7 @@ fyom/
 - Catalog media items with metadata from those sidecar files
 - Serve presigned URLs for direct streaming from source (local disk, S3, CDN)
 - Provide a polished Vue 3 web UI for browsing, managing, and playing
-- Provide a Wails desktop client wrapping the same UI with external player delegation
+- Provide a MyGo desktop client wrapping the same UI with external player delegation
 - User management (JWT auth, RBAC, per-library access control)
 
 ### What fyom DOES NOT do (At least not in early access stage):

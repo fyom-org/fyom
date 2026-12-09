@@ -40,13 +40,10 @@
         libsoup = if pkgs ? libsoup_3 then pkgs.libsoup_3 else pkgs.libsoup;
 
         /*
-          Local Wails v3 package.
-
-          Important:
-          - ./nix/wails3.nix depends on Linux WebKitGTK.
-          - Keep it Linux-only unless you write a separate Darwin derivation.
+          Desktop shell is MyGo (pure Go, no cgo): it dlopens the system
+          WebKitGTK/WebView2/WKWebView at runtime, so no framework package
+          is needed here — the Linux runtime libraries below cover it.
         */
-        wails3 = pkgs.callPackage ./nix/wails3.nix { };
 
         /*
           Shared developer tools.
@@ -108,7 +105,7 @@
         );
 
         /*
-          Linux runtime libraries required by Wails/WebKitGTK and native playback.
+          Linux runtime libraries required by MyGo/WebKitGTK and native playback.
 
           This must stay Linux-only. macOS uses system frameworks from
           Xcode / Command Line Tools and does not use Nix-provided Apple SDK
@@ -158,12 +155,7 @@
           ]
         );
 
-        linuxPackages = lib.optionals isLinux (
-          linuxRuntimeLibs
-          ++ [
-            wails3
-          ]
-        );
+        linuxPackages = lib.optionals isLinux linuxRuntimeLibs;
 
         /*
           Do not add darwin.apple_sdk.frameworks.* here.
@@ -214,7 +206,7 @@
           echo "  platform: linux"
           echo "  node: $(node --version 2>/dev/null || true)"
           echo "  go: $(go version 2>/dev/null || true)"
-          echo "  wails3: $(wails3 version 2>&1 | sed -n '1p')"
+          echo "  webkitgtk: $(pkg-config --modversion webkitgtk-6.0 2>/dev/null || echo missing)"
         '';
 
         darwinShellHook = lib.optionalString isDarwin ''
@@ -235,10 +227,7 @@
         '';
       in
       {
-        packages = lib.optionalAttrs isLinux {
-          wails3 = wails3;
-          default = wails3;
-        };
+        packages = { };
 
         devShells.default = pkgs.mkShell {
           packages = commonPackages ++ linuxTooling ++ linuxPackages ++ darwinPackages;

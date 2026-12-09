@@ -18,7 +18,7 @@ import (
 )
 
 // DesktopRuntime holds the initialized application state for desktop mode.
-// It exposes Startup/Shutdown lifecycle hooks for the Wails desktop shell.
+// It exposes Startup/Shutdown lifecycle hooks for the desktop shell.
 type DesktopRuntime struct {
 	cfg    *config.Config
 	db     *repository.DB
@@ -172,7 +172,7 @@ func (r *DesktopRuntime) Shutdown(ctx context.Context) error {
 	return shutdownErr
 }
 
-// Router returns the Chi router for use with Wails asset server.
+// Router returns the Chi router for use by the desktop protocol handler.
 func (r *DesktopRuntime) Router() *server.Server {
 	if r == nil {
 		return nil
@@ -188,7 +188,7 @@ func (r *DesktopRuntime) DesktopConfig() desktop.Config {
 	return r.desktopCfg
 }
 // HTTPHandler returns the Chi router as an http.Handler for in-process
-// request dispatching via Wails AssetServer.
+// request dispatching via the desktop protocol handler.
 func (r *DesktopRuntime) HTTPHandler() http.Handler {
 	if r == nil {
 		return nil

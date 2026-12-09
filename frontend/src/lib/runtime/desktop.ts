@@ -1,11 +1,9 @@
 /**
  * Desktop/browser runtime integration.
  *
- * This module intentionally avoids Tauri naming.
- *
  * Runtime policy:
  * - Browser mode: normal web app behavior.
- * - Desktop mode: Wails desktop shell behavior.
+ * - Desktop mode: MyGo desktop shell behavior.
  *
  * API strategy:
  * - Browser/dev: resolved from static environment config.
@@ -16,23 +14,16 @@ import { getApiBaseUrl as resolveStaticApiBaseUrl } from './env';
 
 type DesktopRuntimeWindow = Window & {
   /**
-   * Legacy Wails global used by some Wails versions / runtime bundles.
+   * MyGo injects this runtime object into every page it hosts.
    */
-  __WAILS__?: unknown;
-
-  /**
-   * Wails v3 prebuilt runtime bundle may expose APIs on window.wails.
-   * Projects using @wailsio/runtime as an npm package may not expose this
-   * global, so this check is best-effort only.
-   */
-  wails?: unknown;
+  mygo?: unknown;
 };
 
 let initPromise: Promise<void> | null = null;
 
 function readDesktopRuntimeEnv(): boolean | undefined {
   const value =
-    import.meta.env.VITE_FYOM_DESKTOP ?? import.meta.env.VITE_DESKTOP ?? import.meta.env.VITE_WAILS;
+    import.meta.env.VITE_FYOM_DESKTOP ?? import.meta.env.VITE_DESKTOP ?? import.meta.env.VITE_MYGO;
 
   if (value === undefined) {
     return undefined;
@@ -40,7 +31,7 @@ function readDesktopRuntimeEnv(): boolean | undefined {
 
   const normalized = String(value).trim().toLowerCase();
 
-  if (['1', 'true', 'yes', 'desktop', 'wails'].includes(normalized)) {
+  if (['1', 'true', 'yes', 'desktop', 'mygo'].includes(normalized)) {
     return true;
   }
 
@@ -58,8 +49,7 @@ function readDesktopRuntimeEnv(): boolean | undefined {
  *
  *   VITE_FYOM_DESKTOP=true
  *
- * Runtime global checks are intentionally best-effort because Wails v3
- * projects using @wailsio/runtime may not always expose a stable global.
+ * Otherwise detect the `window.mygo` global MyGo injects into its pages.
  */
 export function isDesktopEnvironment(): boolean {
   if (typeof window === 'undefined') {
@@ -74,17 +64,13 @@ export function isDesktopEnvironment(): boolean {
 
   const runtimeWindow = window as DesktopRuntimeWindow;
 
-  if (runtimeWindow.__WAILS__ !== undefined) {
-    return true;
-  }
-
-  if (runtimeWindow.wails !== undefined) {
+  if (runtimeWindow.mygo !== undefined) {
     return true;
   }
 
   const userAgent = window.navigator?.userAgent ?? '';
 
-  return /\bwails\b/i.test(userAgent);
+  return /\bmygo\b/i.test(userAgent);
 }
 
 /**
@@ -113,7 +99,7 @@ export async function initDesktopListeners(): Promise<void> {
 /**
  * Return the API base URL used by the frontend.
  *
- * In Wails desktop builds, this should normally resolve to same-origin /api/v1.
+ * In MyGo desktop builds, this should normally resolve to same-origin /api/v1.
  * In browser/dev mode, the value may come from Vite env config.
  */
 export function getApiBaseUrl(): string {

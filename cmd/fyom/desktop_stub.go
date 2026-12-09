@@ -4,7 +4,7 @@ package main
 
 import "github.com/fyom/fyom/internal/app"
 
-// desktopRuntime holds the runtime reference for the Wails shutdown hook.
+// desktopRuntime holds the runtime reference for the MyGo shutdown path.
 // It is nil in non-desktop builds. Assigned by main.go, read by desktop.go.
 //
 //nolint:unused

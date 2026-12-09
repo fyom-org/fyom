@@ -1,8 +1,8 @@
 /**
  * Runtime environment detection and API base URL resolution.
  *
- * In desktop mode (Wails), the Go backend serves /api/v1/* directly via
- * in-process request interception — no TCP port needed.
+ * In desktop mode (MyGo), the Go backend serves /api/v1/* directly via
+ * the in-process "mygo" protocol handler — no TCP port needed.
  * In browser mode, requests go to the same origin.
  */
 
@@ -10,18 +10,20 @@ export type RuntimeEnv = 'desktop' | 'browser'
 
 /**
  * Detect the current runtime environment.
+ *
+ * MyGo injects `window.mygo` into every page it hosts.
  */
 export function detectRuntimeEnv(): RuntimeEnv {
   const isDesktop =
     typeof window !== 'undefined' &&
-    ('__TAURI_INTERNALS__' in window || '__WAILS__' in window)
+    ('mygo' in window)
   return isDesktop ? 'desktop' : 'browser'
 }
 
 /**
  * Resolve the API base URL.
  *
- * Desktop mode: /api/v1 (same origin, intercepted by Wails asset server)
+ * Desktop mode: /api/v1 (same origin, served by the MyGo protocol handler)
  * Browser mode: /api/v1 (same origin)
  */
 export function resolveApiBaseUrl(): string {

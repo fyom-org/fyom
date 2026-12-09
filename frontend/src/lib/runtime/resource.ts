@@ -1,7 +1,7 @@
 /**
  * Runtime-aware resource URL normalization.
  *
- * In both desktop (Wails) and browser mode, API calls use relative paths
+ * In both desktop (MyGo) and browser mode, API calls use relative paths
  * that are served by the same-origin backend.
  */
 

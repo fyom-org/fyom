@@ -1,8 +1,5 @@
 version: "3"
 
-includes:
-  common: ./build/Taskfile.yml
-
 vars:
   APP_NAME: fyom
   BINARY_NAME: fyom
@@ -10,7 +7,6 @@ vars:
   BUILD_DIR: ./dist
   CMD_PATH: ./cmd/fyom
   PACKAGE_MANAGER: pnpm
-  VITE_PORT: "{{.WAILS_VITE_PORT | default 9245}}"
 
   VERSION: '{{default "dev" .VERSION}}'
   COMMIT: '{{default "unknown" .COMMIT}}'
@@ -37,20 +33,16 @@ tasks:
       - task -a
 
   # ================================================
-  # Wails v3 entrypoints
+  # MyGo desktop entrypoints
   # ================================================
 
   build:
-    desc: "Build Wails v3 desktop application for current OS"
+    desc: "Build MyGo desktop application for current OS"
     deps:
-      - _ensure:wails3
+      - build:frontend:dist
     cmds:
-      - task: "{{OS}}:build"
-        vars:
-          DEV: '{{default "false" .DEV}}'
-          EXTRA_TAGS: '{{default "" .EXTRA_TAGS}}'
-          BUILD_FLAGS: '{{default "" .BUILD_FLAGS}}'
-          OBFUSCATED: '{{default "false" .OBFUSCATED}}'
+      - mkdir -p "{{.BIN_DIR}}"
+      - CGO_ENABLED=0 go build -ldflags "{{.LD_FLAGS}}" -o "{{.BIN_DIR}}/{{.APP_NAME}}" "{{.CMD_PATH}}"
 
   dev:
     desc: "Run Go backend with Air hot-reload (server mode)"
@@ -60,80 +52,38 @@ tasks:
   run:
     desc: "Run built desktop binary"
     cmds:
-      - ./{{.BIN_DIR}}/{{.APP_NAME}}
+      - ./{{.BIN_DIR}}/{{.APP_NAME}} --mode desktop
 
   package:
-    desc: "Package application for current OS"
+    desc: "Package desktop binary as Linux tar.gz"
     deps:
       - build
     cmds:
-      - task: "{{OS}}:package"
+      - task: build:tarball
 
   build:desktop:
-    desc: "Alias for Wails desktop build"
+    desc: "Alias for MyGo desktop build"
     cmds:
       - task: build
 
   dev:desktop:
-    desc: "Run Wails v3 desktop dev mode"
+    desc: "Run MyGo desktop (embedded frontend; rebuild frontend to refresh, or use dev:frontend+dev:backend for HMR)"
     deps:
-      - _ensure:wails3
+      - build:frontend:dist
     cmds:
-      - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
-
-  # ================================================
-  # Linux Wails hook
-  # ================================================
+      - CGO_ENABLED=0 go run "{{.CMD_PATH}}" --mode desktop
 
   linux:build:
-    desc: "Wails v3 hook: build Linux desktop binary"
-    deps:
-      - task: common:build:frontend
-        vars:
-          DEV: '{{default "false" .DEV}}'
-          PACKAGE_MANAGER: "{{.PACKAGE_MANAGER}}"
-          BUILD_FLAGS: '{{default "" .BUILD_FLAGS}}'
-          OBFUSCATED: '{{default "false" .OBFUSCATED}}'
+    desc: "Build Linux desktop binary"
     cmds:
-      - |
-        bash <<'EOF'
-        set -euo pipefail
-
-        mkdir -p "{{.BIN_DIR}}"
-
-        args=()
-
-        if [ -n "{{.EXTRA_TAGS}}" ]; then
-          args+=(-tags "{{.EXTRA_TAGS}}")
-          echo "Go build tags: {{.EXTRA_TAGS}}"
-        fi
-
-        if [ -n "{{.BUILD_FLAGS}}" ]; then
-          # shellcheck disable=SC2206
-          build_flags=( {{.BUILD_FLAGS}} )
-          args+=("${build_flags[@]}")
-        fi
-
-        echo "Building Linux Wails desktop binary..."
-        echo "  package: {{.CMD_PATH}}"
-        echo "  output:  {{.BIN_DIR}}/{{.APP_NAME}}"
-
-        CGO_ENABLED=1 go build \
-          "${args[@]}" \
-          -ldflags "{{.LD_FLAGS}}" \
-          -o "{{.BIN_DIR}}/{{.APP_NAME}}" \
-          "{{.CMD_PATH}}"
-
-        echo "Linux desktop build complete:"
-        echo "  {{.BIN_DIR}}/{{.APP_NAME}}"
-        EOF
+      - task: build
 
   linux:run:
     desc: "Run Linux desktop binary"
     deps:
       - linux:build
     cmds:
-      - ./{{.BIN_DIR}}/{{.APP_NAME}}
+      - ./{{.BIN_DIR}}/{{.APP_NAME}} --mode desktop
 
   linux:package:
     desc: "Create simple Linux tar.gz package"
@@ -146,35 +96,6 @@ tasks:
   # Internal helpers
   # ================================================
 
-  _ensure:wails3:
-    internal: true
-    desc: "Ensure wails3 CLI is available"
-    cmds:
-      - |
-        bash <<'EOF'
-        set -euo pipefail
-
-        if command -v wails3 >/dev/null 2>&1; then
-          echo "wails3 found: $(command -v wails3)"
-          wails3 --help >/dev/null
-          exit 0
-        fi
-
-        if [ -x "$HOME/go/bin/wails3" ]; then
-          export PATH="$HOME/go/bin:$PATH"
-          echo "wails3 found: $(command -v wails3)"
-          wails3 --help >/dev/null
-          exit 0
-        fi
-
-        echo "wails3 CLI not found."
-        echo
-        echo "Install with one of:"
-        echo "  nix develop"
-        echo "  go install github.com/wailsapp/wails/v3/cmd/wails3@latest"
-        echo
-        exit 1
-        EOF
 
   _build:backend:
     internal: true

@@ -13,30 +13,17 @@ permissions:
   contents: read
   actions: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
-
-env:
-  CARGO_TERM_COLOR: always
-  CARGO_INCREMENTAL: "0"
-
 jobs:
   preflight:
     name: preflight
     runs-on: ubuntu-latest
-
     outputs:
       should_build: ${{ steps.detect.outputs.should_build }}
-      release_tag_on_sha: ${{ steps.detect.outputs.release_tag_on_sha }}
-      matched_release_tags: ${{ steps.detect.outputs.matched_release_tags }}
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
       - name: Detect duplicate branch/tag trigger
         id: detect
         shell: bash
@@ -47,65 +34,28 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-
-          echo "EVENT_NAME=$EVENT_NAME"
-          echo "REF_TYPE=$REF_TYPE"
-          echo "REF_NAME=$REF_NAME"
-          echo "SHA=$SHA"
-
-          release_tag_on_sha="false"
-          matched_release_tags=""
-
           git fetch --force --tags origin '+refs/tags/v*:refs/tags/v*'
-
           matched_release_tags="$(git tag --points-at "$SHA" --list 'v*' | tr '\n' ' ' | sed 's/[[:space:]]*$//' || true)"
-
-          if [ -n "$matched_release_tags" ]; then
-            release_tag_on_sha="true"
-          fi
-
           should_build="true"
-
-          # Skip duplicate branch-side build when the same commit already has a release tag.
-          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ] && [ "$REF_NAME" = "main" ] && [ "$release_tag_on_sha" = "true" ]; then
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ] && [ "$REF_NAME" = "main" ] && [ -n "$matched_release_tags" ]; then
             should_build="false"
           fi
-
-          echo "release_tag_on_sha=$release_tag_on_sha"
-          echo "matched_release_tags=$matched_release_tags"
-          echo "should_build=$should_build"
-
-          {
-            echo "release_tag_on_sha=$release_tag_on_sha"
-            echo "matched_release_tags=$matched_release_tags"
-            echo "should_build=$should_build"
-          } >> "$GITHUB_OUTPUT"
+          echo "should_build=$should_build" >> "$GITHUB_OUTPUT"
 
   lint-test-nix:
     name: lint-test-nix
     runs-on: ubuntu-latest
-
-    needs:
-      - preflight
-
+    needs: preflight
     if: needs.preflight.outputs.should_build == 'true'
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v14
-
-      - name: Show Nix version
-        shell: bash
-        run: nix --version
-
       - name: Run lint and test gates in Nix dev shell
         shell: bash
         run: |
           set -euo pipefail
-
           nix develop --command bash -lc '
             set -euo pipefail
             pnpm --dir frontend install --frozen-lockfile
@@ -113,26 +63,17 @@ jobs:
           '
 
   build-linux-nix:
-    name: build-linux-nix
+    name: build-linux
     runs-on: ubuntu-latest
-    needs:
-      - preflight
-      - lint-test-nix
+    needs: [preflight, lint-test-nix]
     if: >
       needs.preflight.outputs.should_build == 'true' &&
       needs.lint-test-nix.result == 'success'
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v14
-
-      - name: Show Nix version
-        shell: bash
-        run: nix --version
-
       - name: Build desktop app in Nix dev shell
         shell: bash
         run: nix develop --command task build:desktop
@@ -140,38 +81,13 @@ jobs:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ github.run_id }}
-
       - name: Collect Linux assets
         shell: bash
         run: |
           set -euo pipefail
-
-          rm -rf release-assets
-          mkdir -p release-assets
-
-          if [ -d "src-tauri/target/release/bundle" ]; then
-            find src-tauri/target/release/bundle -type f \
-              \( \
-                -name "*.deb" \
-                -o -name "*.rpm" \
-                -o -name "*.AppImage" \
-                -o -name "*.tar.gz" \
-              \) \
-              -exec cp {} release-assets/ \;
-          fi
-
-          if [ -f "src-tauri/target/release/fyom" ] && [ -z "$(ls -A release-assets 2>/dev/null || true)" ]; then
-            cp src-tauri/target/release/fyom release-assets/
-          fi
-
-          echo "Collected Linux assets:"
-          ls -lah release-assets || true
-
-          if [ -z "$(ls -A release-assets 2>/dev/null || true)" ]; then
-            echo "No Linux release assets found"
-            exit 1
-          fi
-
+          rm -rf release-assets && mkdir -p release-assets
+          cp dist/fyom release-assets/
+          ls -lah release-assets
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -181,103 +97,50 @@ jobs:
           retention-days: 7
 
   build-macos:
-    name: build-macos-native
+    name: build-macos
     runs-on: macos-latest
-    needs:
-      - preflight
-      - lint-test-nix
+    needs: [preflight, lint-test-nix]
     if: >
       needs.preflight.outputs.should_build == 'true' &&
       needs.lint-test-nix.result == 'success'
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 11
           run_install: false
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-
       - name: Setup Task
         uses: go-task/setup-task@v1
-
-      - name: Install Tauri CLI to deterministic path
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          cargo install tauri-cli --version '^2' --locked --root "$RUNNER_TEMP/tauri-cli"
-          echo "$RUNNER_TEMP/tauri-cli/bin" >> "$GITHUB_PATH"
-
-      - name: Verify Tauri CLI
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          which cargo-tauri
-          cargo-tauri --version
-
       - name: Install frontend dependencies
         working-directory: frontend
         shell: bash
         run: pnpm install --frozen-lockfile
-
-      - name: Build desktop app on macOS runner
+      - name: Build desktop app
         shell: bash
         run: task build:desktop
         env:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ github.run_id }}
-
       - name: Collect macOS assets
         shell: bash
         run: |
           set -euo pipefail
-
-          rm -rf release-assets
-          mkdir -p release-assets
-
-          if [ -d "src-tauri/target/release/bundle" ]; then
-            find src-tauri/target/release/bundle -type f \
-              \( \
-                -name "*.dmg" \
-                -o -name "*.app.tar.gz" \
-                -o -name "*.tar.gz" \
-                -o -name "*.sig" \
-              \) \
-              -exec cp {} release-assets/ \;
-          fi
-
-          if [ -f "src-tauri/target/release/fyom" ] && [ -z "$(ls -A release-assets 2>/dev/null || true)" ]; then
-            cp src-tauri/target/release/fyom release-assets/
-          fi
-
-          echo "Collected macOS assets:"
-          ls -lah release-assets || true
-
-          if [ -z "$(ls -A release-assets 2>/dev/null || true)" ]; then
-            echo "No macOS release assets found"
-            exit 1
-          fi
-
+          rm -rf release-assets && mkdir -p release-assets
+          cp dist/fyom release-assets/
+          ls -lah release-assets
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -287,109 +150,52 @@ jobs:
           retention-days: 7
 
   build-windows:
-    name: build-windows-native
+    name: build-windows
     runs-on: windows-latest
-    needs:
-      - preflight
-      - lint-test-nix
+    needs: [preflight, lint-test-nix]
     if: >
       needs.preflight.outputs.should_build == 'true' &&
       needs.lint-test-nix.result == 'success'
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 11
           run_install: false
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-
       - name: Setup Task
         uses: go-task/setup-task@v1
-
-      - name: Install Tauri CLI to deterministic path
-        shell: pwsh
-        run: |
-          cargo install tauri-cli --version '^2' --locked --root "$env:RUNNER_TEMP\tauri-cli"
-          "$env:RUNNER_TEMP\tauri-cli\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-
-      - name: Verify Tauri CLI
-        shell: pwsh
-        run: |
-          Get-Command cargo-tauri
-          cargo-tauri --version
-
       - name: Install frontend dependencies
-        shell: pwsh
         working-directory: frontend
+        shell: bash
         run: pnpm install --frozen-lockfile
-
-      - name: Build desktop app on Windows runner
+      - name: Build desktop app
         shell: pwsh
         run: task build:desktop
         env:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ github.run_id }}
-
       - name: Collect Windows assets
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-
-          if (Test-Path "release-assets") {
-            Remove-Item -Recurse -Force "release-assets"
-          }
-
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
-
-          $bundleFiles = @()
-
-          if (Test-Path "src-tauri/target/release/bundle") {
-            $bundleFiles = Get-ChildItem -Path src-tauri/target/release/bundle -Recurse -File -ErrorAction SilentlyContinue |
-              Where-Object {
-                $_.Extension -in ".msi", ".exe"
-              }
-          }
-
-          if ($bundleFiles.Count -gt 0) {
-            $bundleFiles | Copy-Item -Destination release-assets
-            Write-Host "Collected bundled Windows artifacts."
-          }
-          elseif (Test-Path "src-tauri/target/release/fyom.exe") {
-            Copy-Item "src-tauri/target/release/fyom.exe" -Destination release-assets
-            Write-Host "No installer bundle found; collected raw fyom.exe as fallback artifact."
-          }
-          else {
-            Write-Error "No Windows desktop artifact found."
-            exit 1
-          }
-
-          Write-Host "Collected Windows assets:"
+          if (Test-Path "dist/fyom.exe") { Copy-Item "dist/fyom.exe" release-assets/ }
+          elseif (Test-Path "dist/fyom") { Copy-Item "dist/fyom" release-assets/ }
+          else { Write-Error "No Windows desktop artifact found (dist/fyom.exe or dist/fyom)"; exit 1 }
           Get-ChildItem release-assets
-
-          if (-not (Get-ChildItem release-assets -File -ErrorAction SilentlyContinue)) {
-            Write-Error "No Windows release assets found after collection."
-            exit 1
-          }
-
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -401,109 +207,42 @@ jobs:
   release:
     name: create-github-release
     runs-on: ubuntu-latest
-
-    needs:
-      - preflight
-      - lint-test-nix
-      - build-linux-nix
-      - build-macos
-      - build-windows
-
+    needs: [preflight, lint-test-nix, build-linux-nix, build-macos, build-windows]
     if: >
       startsWith(github.ref, 'refs/tags/v') &&
       needs.lint-test-nix.result == 'success' &&
       needs.build-linux-nix.result == 'success' &&
       needs.build-macos.result == 'success' &&
       needs.build-windows.result == 'success'
-
     permissions:
       contents: write
       actions: read
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Validate release context
-        shell: bash
-        env:
-          TAG_NAME: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-
-          echo "Repository: $GITHUB_REPOSITORY"
-          echo "Git ref: $GITHUB_REF"
-          echo "Git SHA: $GITHUB_SHA"
-          echo "Tag name: $TAG_NAME"
-
-          if [ -z "$TAG_NAME" ]; then
-            echo "TAG_NAME is empty"
-            exit 1
-          fi
-
-          if [[ "$TAG_NAME" != v* ]]; then
-            echo "TAG_NAME must start with v"
-            exit 1
-          fi
-
-          git status --short
-          git rev-parse --is-inside-work-tree
-          git rev-parse HEAD
-
-          if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
-            echo "Tag exists locally: $TAG_NAME"
-          else
-            echo "Tag does not exist locally after checkout: $TAG_NAME"
-            echo "Available tags around current ref:"
-            git tag --points-at HEAD || true
-            exit 1
-          fi
-
       - name: Download release artifacts
         uses: actions/download-artifact@v4
         with:
           pattern: release-assets-*
           path: downloaded-artifacts
           merge-multiple: false
-
       - name: Stage release assets
         shell: bash
         run: |
           set -euo pipefail
-
-          rm -rf staged
-          mkdir -p staged
-
-          if [ ! -d "downloaded-artifacts" ]; then
-            echo "downloaded-artifacts directory does not exist"
-            exit 1
-          fi
-
-          echo "Downloaded artifacts:"
-          find downloaded-artifacts -maxdepth 3 -type f -print | sort || true
-
+          rm -rf staged && mkdir -p staged
           while IFS= read -r -d '' file; do
             base_name="$(basename "$file")"
             parent_name="$(basename "$(dirname "$file")")"
             destination="staged/$base_name"
-
             if [ -e "$destination" ]; then
               destination="staged/${parent_name}-${base_name}"
             fi
-
             cp "$file" "$destination"
           done < <(find downloaded-artifacts -type f -print0)
-
-          echo "Staged release assets:"
-          ls -lah staged || true
-
-          if [ -z "$(ls -A staged 2>/dev/null || true)" ]; then
-            echo "No staged release assets found"
-            exit 1
-          fi
-
+          ls -lah staged
       - name: Create or update GitHub Release
         shell: bash
         env:
@@ -511,73 +250,17 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-
-          if [ -z "$TAG_NAME" ]; then
-            echo "TAG_NAME is empty"
-            exit 1
-          fi
-
-          if [ -z "$(ls -A staged 2>/dev/null || true)" ]; then
-            echo "No files found in staged/"
-            exit 1
-          fi
-
-          echo "Preparing release for tag: $TAG_NAME"
-          echo "Assets to upload:"
-          ls -lah staged
-
           release_flags=()
-
           if [[ "$TAG_NAME" == *-* ]]; then
             release_flags+=(--prerelease)
           fi
-
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            echo "Release already exists. Updating metadata and uploading assets with clobber enabled."
-
-            if [[ "$TAG_NAME" == *-* ]]; then
-              gh release edit "$TAG_NAME" --prerelease
-            fi
-
+            gh release edit "$TAG_NAME" --prerelease
             gh release upload "$TAG_NAME" staged/* --clobber
           else
-            echo "Release does not exist. Creating a new release."
-
-            create_args=(
-              release
-              create
-              "$TAG_NAME"
-              staged/*
-              --title
-              "$TAG_NAME"
-              --target
-              "$GITHUB_SHA"
-              --generate-notes
-            )
-
-            if [ "${#release_flags[@]}" -gt 0 ]; then
-              create_args+=("${release_flags[@]}")
-            fi
-
-            gh "${create_args[@]}"
+            gh release create "$TAG_NAME" staged/* \
+              --title "$TAG_NAME" \
+              --target "${{ github.sha }}" \
+              --generate-notes \
+              "${release_flags[@]}"
           fi
-
-      - name: Print release summary
-        shell: bash
-        env:
-          TAG_NAME: ${{ github.ref_name }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-
-          echo "Release completed for tag: $TAG_NAME"
-          gh release view "$TAG_NAME" --json tagName,name,isPrerelease,isDraft,url,assets --jq '
-            {
-              tagName,
-              name,
-              isPrerelease,
-              isDraft,
-              url,
-              assets: [.assets[].name]
-            }
-          '
