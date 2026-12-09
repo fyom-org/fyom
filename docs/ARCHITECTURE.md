@@ -37,6 +37,10 @@ The server never transcodes and never proxies media traffic.
 5. **Batteries included, but removable** — sensible defaults, minimal
    config; libraries and providers are managed in the database via the
    admin API, not in `fyom.yaml`.
+6. **Source files are read-only** — fyom never modifies media files or
+   NFO sidecars (at least through alpha). Catalog metadata lives only
+   in fyom's database; admin metadata edits are DB-only and are
+   overwritten by the next import. There is no NFO write-back.
 
 ## 3. Runtime Modes
 
@@ -65,7 +69,7 @@ the CLI cannot select them and desktop mode does not use them.
 | Frontend       | Vue 3 + Vite 8 + TypeScript         | Lightweight, great DX, easy to embed           |
 | Desktop Shell  | MyGo v1.0.0-beta.9 (pure Go, no cgo) | System WebView via `mygo://` protocol, window/tray |
 | Database       | SQLite via modernc.org/sqlite       | Zero-config, file-based, no CGO dependency     |
-| Migrations     | Embedded SQL runner (`migrations/`) | `0001`–`0019`, no external tooling required   |
+| Migrations     | Embedded SQL runner (`migrations/`) | `0001`–`0020`, no external tooling required   |
 | Config         | Koanf (defaults < YAML < env < flags) | Multi-source, struct-mapped; see §9           |
 | Object storage | AWS SDK Go v2 (S3)                  | Presigned URLs, CDN host replacement           |
 | Logging        | slog (stdlib)                       | Structured, performant                         |
@@ -97,6 +101,8 @@ the CLI cannot select them and desktop mode does not use them.
 - Real-time transcoding (no FFmpeg on server).
 - Metadata scraping / agent lookups (no TMDB/TVDB API calls).
 - Media file probing (no ffprobe).
+- Modify media files or NFO sidecars on disk (sources are read-only,
+  at least through alpha; no NFO write-back, no layered overrides).
 - Live TV / DVR.
 - Plugin system.
 

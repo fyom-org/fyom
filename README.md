@@ -372,6 +372,7 @@ fyom/
 - Media file probing (no ffprobe)
 - Live TV / DVR
 - Plugin system
+- Modify your media files or NFO sidecars — they are read-only inputs (at least through alpha); admin metadata edits change only the fyom catalog database and are overwritten on re-import
 
 ---
 
