@@ -151,7 +151,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 ### Prerequisites
 
 - **Go** 1.27+
-- **Bun** (package manager & script runner; provided by `nix develop`) + **Node.js 24** (some build scripts call `node` directly)
+- **Bun** (package manager & script runner; provided by `nix develop`) + **Node.js ≥26** (some build scripts call `node` directly)
 - **MyGo desktop prerequisites** (Linux only): GTK 4.14+ and WebKitGTK 6.0 (`nix develop` provides them)
 - **Task** — `go install github.com/go-task/task/v3/cmd/task@latest`
 - **Nix (Optional but recommended)** — <https://nixos.org> (Use `nix develop` to get into full development environment)

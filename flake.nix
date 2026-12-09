@@ -29,11 +29,12 @@
         isLinux = stdenv.hostPlatform.isLinux;
         isDarwin = stdenv.hostPlatform.isDarwin;
 
+        # Project baseline: Node >= 26 (see frontend/package.json engines).
         nodejs =
-          if pkgs ? nodejs_24 then
-            pkgs.nodejs_24
-          else if pkgs ? nodejs_26 then
+          if pkgs ? nodejs_26 then
             pkgs.nodejs_26
+          else if pkgs ? nodejs_24 then
+            pkgs.nodejs_24
           else
             pkgs.nodejs;
 
