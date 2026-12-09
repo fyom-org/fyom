@@ -325,28 +325,45 @@ tasks:
   build:docker:
     desc: "Build fyom production Docker image from repository root"
     cmds:
-      - >
-        docker build
-        --progress=plain
-        -f docker/Dockerfile
-        --build-arg VERSION={{.VERSION}}
-        --build-arg COMMIT={{.COMMIT}}
-        --build-arg BUILD_TIME={{.BUILD_TIME}}
-        -t fyom:{{.VERSION}}
-        .
+      - task: _docker:build
 
   build:docker:dev:
     desc: "Build fyom dev Docker image from repository root"
     cmds:
-      - >
-        docker build
-        --progress=plain
-        -f docker/Dockerfile
-        --build-arg VERSION={{.VERSION}}
-        --build-arg COMMIT={{.COMMIT}}
-        --build-arg BUILD_TIME={{.BUILD_TIME}}
-        -t fyom:{{.VERSION}}
-        .
+      - task: _docker:build
+
+  _docker:build:
+    internal: true
+    cmds:
+      - |
+        # The Dockerfile needs BuildKit (RUN --mount=type=cache).
+        # Prefer buildx when the plugin is present and supports
+        # --progress. Inside `nix develop` the plugin is always
+        # available (see flake.nix dockerPluginHook); outside Nix,
+        # auto-provision it from the Nix store if present, else
+        # fall back to DOCKER_BUILDKIT=1 with the classic CLI.
+        if ! docker buildx version >/dev/null 2>&1; then
+          plugin="$(ls -d /nix/store/*-docker-buildx-*/bin/docker-buildx 2>/dev/null | head -n 1 || true)"
+          if [ -n "$plugin" ] && [ -n "${HOME:-}" ]; then
+            mkdir -p "$HOME/.docker/cli-plugins"
+            ln -sf "$plugin" "$HOME/.docker/cli-plugins/docker-buildx"
+            echo "docker buildx plugin provisioned from $plugin"
+          fi
+        fi
+        if docker buildx build --help 2>&1 | grep -q -- '--progress'; then
+          docker buildx build --progress=plain -f docker/Dockerfile \
+            --build-arg VERSION={{.VERSION}} \
+            --build-arg COMMIT={{.COMMIT}} \
+            --build-arg BUILD_TIME={{.BUILD_TIME}} \
+            -t fyom:{{.VERSION}} .
+        else
+          echo "docker buildx --progress unavailable; falling back to DOCKER_BUILDKIT=1 docker build"
+          DOCKER_BUILDKIT=1 docker build -f docker/Dockerfile \
+            --build-arg VERSION={{.VERSION}} \
+            --build-arg COMMIT={{.COMMIT}} \
+            --build-arg BUILD_TIME={{.BUILD_TIME}} \
+            -t fyom:{{.VERSION}} .
+        fi
 
   # ================================================
   # Development and preview
