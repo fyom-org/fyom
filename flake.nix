@@ -2,7 +2,7 @@
   description = "fyom project development environment";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     flake-utils.url = "github:numtide/flake-utils";
   };
 
@@ -26,8 +26,8 @@
         lib = pkgs.lib;
         stdenv = pkgs.stdenv;
 
-        isLinux = stdenv.isLinux;
-        isDarwin = stdenv.isDarwin;
+        isLinux = stdenv.hostPlatform.isLinux;
+        isDarwin = stdenv.hostPlatform.isDarwin;
 
         nodejs =
           if pkgs ? nodejs_24 then
