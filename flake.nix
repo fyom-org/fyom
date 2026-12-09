@@ -78,6 +78,12 @@
           docker
           docker-buildx
 
+          # flock(1) for the Taskfile frontend lock (install/dist/build
+          # serialization); guaranteed present in the Nix dev shell and
+          # therefore in the nix CI job. Non-Nix environments without
+          # flock fall back to an atomic-mkdir lock in the Taskfile.
+          util-linux
+
           # Utilities
           curl
           git

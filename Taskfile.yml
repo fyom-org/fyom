@@ -276,20 +276,80 @@ tasks:
     cmds:
       - task: _build:backend
 
+  # Frontend node_modules/dist serialization discipline:
+  # Exactly one lock file ({{.ROOT_DIR}}/tmp/frontend.lock, absolute
+  # path so task working directories cannot split it) guards every
+  # critical section that writes node_modules or dist:
+  # build:frontend:install, the check-and-build in
+  # build:frontend:dist, and build:frontend itself. A task that
+  # already holds the lock exports FYOM_FRONTEND_LOCK_HELD=1 so
+  # nested subtasks (dist -> build:frontend -> install) reuse it
+  # instead of deadlocking. Reader tasks (lint/test/dev/playwright)
+  # must depend on build:frontend:install (or :dist) so their branch
+  # installs before reading node_modules; after the first install,
+  # later installs are no-ops and readers only read.
+  # flock(1) is preferred (guaranteed in the Nix dev shell via
+  # util-linux); environments without it (e.g. macOS CI) fall back
+  # to an atomic-mkdir spinlock — execution is never lock-free.
+  # FYOM_FRONTEND_LOCK_FALLBACK_MKDIR=1 forces the mkdir path (tests).
   build:frontend:
     desc: "Build frontend for production"
     deps:
       - build:frontend:install
     dir: frontend
     cmds:
-      - bun run build:full
-      - node ../scripts/delete-sourcemaps.js dist
+      - |
+        bash <<'EOF'
+        set -euo pipefail
+        lock_file="{{.ROOT_DIR}}/tmp/frontend.lock"
+        if [ -n "${FYOM_FRONTEND_LOCK_HELD:-}" ]; then
+          echo "[frontend-lock] already held by ancestor task; reusing"
+        else
+          mkdir -p "$(dirname "$lock_file")"
+          echo "[frontend-lock] waiting for $lock_file (pid $$) ..."
+          exec 9>"$lock_file"
+          if command -v flock >/dev/null 2>&1 && [ -z "${FYOM_FRONTEND_LOCK_FALLBACK_MKDIR:-}" ]; then
+            flock 9
+            trap 'echo "[frontend-lock] released"' EXIT
+          else
+            lockdir="$lock_file.dir"
+            while ! mkdir "$lockdir" 2>/dev/null; do sleep 0.5; done
+            trap 'rmdir "$lockdir" 2>/dev/null || true; echo "[frontend-lock] released"' EXIT
+          fi
+          export FYOM_FRONTEND_LOCK_HELD=1
+          echo "[frontend-lock] acquired (pid $$)"
+        fi
+        bun run build:full
+        node ../scripts/delete-sourcemaps.js dist
+        EOF
 
   build:frontend:install:
     desc: "Install frontend dependencies"
     dir: frontend
     cmds:
-      - bun install --frozen-lockfile
+      - |
+        bash <<'EOF'
+        set -euo pipefail
+        lock_file="{{.ROOT_DIR}}/tmp/frontend.lock"
+        if [ -n "${FYOM_FRONTEND_LOCK_HELD:-}" ]; then
+          echo "[frontend-lock] already held by ancestor task; reusing"
+        else
+          mkdir -p "$(dirname "$lock_file")"
+          echo "[frontend-lock] waiting for $lock_file (pid $$) ..."
+          exec 9>"$lock_file"
+          if command -v flock >/dev/null 2>&1 && [ -z "${FYOM_FRONTEND_LOCK_FALLBACK_MKDIR:-}" ]; then
+            flock 9
+            trap 'echo "[frontend-lock] released"' EXIT
+          else
+            lockdir="$lock_file.dir"
+            while ! mkdir "$lockdir" 2>/dev/null; do sleep 0.5; done
+            trap 'rmdir "$lockdir" 2>/dev/null || true; echo "[frontend-lock] released"' EXIT
+          fi
+          export FYOM_FRONTEND_LOCK_HELD=1
+          echo "[frontend-lock] acquired (pid $$)"
+        fi
+        bun install --frozen-lockfile
+        EOF
 
   build:frontend:dist:
     desc: "Ensure compiled frontend dist exists for Go embed"
@@ -299,13 +359,38 @@ tasks:
       - |
         bash <<'EOF'
         set -euo pipefail
-
-        if [ -f "frontend/dist/index.html" ]; then
-          echo "frontend/dist already exists."
-          exit 0
+        lock_file="{{.ROOT_DIR}}/tmp/frontend.lock"
+        if [ -n "${FYOM_FRONTEND_LOCK_HELD:-}" ]; then
+          echo "[frontend-lock] already held by ancestor task; reusing"
+        else
+          mkdir -p "$(dirname "$lock_file")"
+          echo "[frontend-lock] waiting for $lock_file (pid $$) ..."
+          exec 9>"$lock_file"
+          if command -v flock >/dev/null 2>&1 && [ -z "${FYOM_FRONTEND_LOCK_FALLBACK_MKDIR:-}" ]; then
+            flock 9
+            trap 'echo "[frontend-lock] released"' EXIT
+          else
+            lockdir="$lock_file.dir"
+            while ! mkdir "$lockdir" 2>/dev/null; do sleep 0.5; done
+            trap 'rmdir "$lockdir" 2>/dev/null || true; echo "[frontend-lock] released"' EXIT
+          fi
+          export FYOM_FRONTEND_LOCK_HELD=1
+          echo "[frontend-lock] acquired (pid $$)"
         fi
 
-        echo "frontend/dist is missing; building frontend for Go embed."
+        # Skip only when the existing artifact was built from the
+        # current sources/dependencies (no input newer than it);
+        # mere existence is not enough on incremental local trees.
+        if [ -f "frontend/dist/index.html" ]; then
+          stale="$(find frontend/src frontend/package.json frontend/bun.lock frontend/index.html frontend/vite.config.ts -newer frontend/dist/index.html -print -quit 2>/dev/null || true)"
+          if [ -z "$stale" ]; then
+            echo "[frontend-dist] dist is up to date with sources; skipping build"
+            exit 0
+          fi
+          echo "[frontend-dist] dist is stale (newer input: $stale); rebuilding"
+        else
+          echo "[frontend-dist] dist is missing; building frontend for Go embed."
+        fi
         task build:frontend
         EOF
 
@@ -393,6 +478,8 @@ tasks:
 
   dev:frontend:
     desc: "Run Vite dev server"
+    deps:
+      - build:frontend:install
     dir: frontend
     cmds:
       - bun run dev -- --host
@@ -406,6 +493,8 @@ tasks:
 
   preview:frontend:
     desc: "Run Vite preview server"
+    deps:
+      - build:frontend:dist
     dir: frontend
     cmds:
       - bun run preview
@@ -444,18 +533,24 @@ tasks:
 
   lint:frontend:
     desc: "Run ESLint for frontend"
+    deps:
+      - build:frontend:install
     dir: frontend
     cmds:
       - bun run lint
 
   lint:frontend:fix:
     desc: "Run ESLint auto-fix"
+    deps:
+      - build:frontend:install
     dir: frontend
     cmds:
       - bun run lint:fix
 
   lint:frontend:trace:
     desc: "Run ESLint with Node deprecation trace"
+    deps:
+      - build:frontend:install
     dir: frontend
     cmds:
       - bun run lint
@@ -496,6 +591,8 @@ tasks:
 
   test:playwright:
     desc: "Run frontend Vitest Browser Mode tests with Playwright"
+    deps:
+      - build:frontend:install
     cmds:
       - task: _test:playwright:run
         vars:
@@ -503,6 +600,8 @@ tasks:
 
   test:playwright-e2e:
     desc: "Run Playwright E2E tests"
+    deps:
+      - build:frontend:install
     cmds:
       - task: _test:playwright:run
         vars:
@@ -510,6 +609,8 @@ tasks:
 
   test:playwright-headless:
     desc: "Run frontend Vitest Browser Mode tests with Playwright headless"
+    deps:
+      - build:frontend:install
     cmds:
       - task: _test:playwright:run
         vars:
@@ -533,6 +634,8 @@ tasks:
 
   test:frontend:
     desc: "Run frontend tests"
+    deps:
+      - build:frontend:install
     dir: frontend
     cmds:
       - bun run test
