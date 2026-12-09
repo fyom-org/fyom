@@ -15,7 +15,7 @@ func TestDesktopRuntimeShutdownNil(t *testing.T) {
 
 func TestDesktopRuntimeShutdownIdempotent(t *testing.T) {
 	// Calling Shutdown twice must not panic.
-	rt, err := NewDesktopRuntime(context.Background(), t.TempDir()+"/test.db")
+	rt, err := NewDesktopRuntime(context.Background(), t.TempDir()+"/test.db", "", "")
 	if err != nil {
 		// If we can't create a runtime (e.g., no config), skip.
 		t.Skipf("could not create desktop runtime: %v", err)
@@ -33,7 +33,7 @@ func TestDesktopRuntimeShutdownIdempotent(t *testing.T) {
 
 func TestDesktopRuntimeShutdownPartialStartup(t *testing.T) {
 	// Shutdown after a failed startup must not panic.
-	rt, err := NewDesktopRuntime(context.Background(), t.TempDir()+"/partial.db")
+	rt, err := NewDesktopRuntime(context.Background(), t.TempDir()+"/partial.db", "", "")
 	if err != nil {
 		t.Skipf("could not create desktop runtime: %v", err)
 	}

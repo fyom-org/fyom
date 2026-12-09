@@ -80,6 +80,12 @@ func Bootstrap(ctx context.Context, opts Options) (*Runtime, error) {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 
+	secret, err := resolveJWTSecret(ctx, cfg, db)
+	if err != nil {
+		return nil, fmt.Errorf("resolve jwt secret: %w", err)
+	}
+	cfg.Auth.JWTSecret = secret
+
 	log := slog.Default()
 
 	srv := server.New(

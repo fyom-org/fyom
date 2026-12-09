@@ -28,7 +28,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "server stopped gracefully")
 
 	case "desktop":
-		if err := runDesktop(*dbPath); err != nil {
+		if err := runDesktop(*dbPath, *logLevel, *logFormat); err != nil {
 			slog.Error("desktop error", "error", err)
 			fmt.Fprintln(os.Stderr, "desktop stopped with error")
 			os.Exit(1)
@@ -54,10 +54,10 @@ func runServe(logLevel, logFormat, dbPath string) error {
 	return app.Run(opts)
 }
 
-func runDesktop(dbPath string) error {
+func runDesktop(dbPath, logLevel, logFormat string) error {
 	ctx := context.Background()
 
-	rt, err := app.NewDesktopRuntime(ctx, dbPath)
+	rt, err := app.NewDesktopRuntime(ctx, dbPath, logLevel, logFormat)
 	if err != nil {
 		return fmt.Errorf("new desktop runtime: %w", err)
 	}

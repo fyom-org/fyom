@@ -11,8 +11,8 @@ import (
 
 	"github.com/fyom/fyom/internal/config"
 	"github.com/fyom/fyom/internal/repository"
-	"github.com/fyom/fyom/internal/service"
 	fyomserver "github.com/fyom/fyom/internal/server"
+	"github.com/fyom/fyom/internal/service"
 	"github.com/fyom/fyom/internal/version"
 	"github.com/fyom/fyom/pkg/logger"
 )
@@ -109,11 +109,19 @@ func Run(opts RunOptions) error {
 
 	slog.Info("database connected", "db_path", dbPath)
 
+	// Resolve the effective JWT secret before constructing the server
+	// (signer and auth handler read it from cfg).
+	secret, err := resolveJWTSecret(context.Background(), cfg, db)
+	if err != nil {
+		return fmt.Errorf("resolve jwt secret: %w", err)
+	}
+	cfg.Auth.JWTSecret = secret
+
 	// Initialize structured logger.
 	log := logger.New(cfg.Log.Level, cfg.Log.Format)
 
 	// Create and run server.
-_svc := service.BootstrapMode(opts.Mode)
+	_svc := service.BootstrapMode(opts.Mode)
 	srv := fyomserver.New(cfg, log, db, version.Version, version.Commit, version.BuildTime, runtime.Version(), _svc)
 	addr := cfg.Server.Address()
 	slog.Info("server listening", "addr", addr)
@@ -131,12 +139,12 @@ _svc := service.BootstrapMode(opts.Mode)
 				"username", bootstrapResult.Username,
 				"password", bootstrapResult.GeneratedPassword,
 			)
-			fmt.Fprintf(os.Stderr, "\n========================================\n") //nolint:errcheck
-			fmt.Fprintf(os.Stderr, " fyom first run — admin credentials\n") //nolint:errcheck
-			fmt.Fprintf(os.Stderr, " username: %s\n", bootstrapResult.Username) //nolint:errcheck
+			fmt.Fprintf(os.Stderr, "\n========================================\n")       //nolint:errcheck
+			fmt.Fprintf(os.Stderr, " fyom first run — admin credentials\n")              //nolint:errcheck
+			fmt.Fprintf(os.Stderr, " username: %s\n", bootstrapResult.Username)          //nolint:errcheck
 			fmt.Fprintf(os.Stderr, " password: %s\n", bootstrapResult.GeneratedPassword) //nolint:errcheck
-			fmt.Fprintf(os.Stderr, " change this after first login\n") //nolint:errcheck
-			fmt.Fprintf(os.Stderr, "========================================\n\n") //nolint:errcheck
+			fmt.Fprintf(os.Stderr, " change this after first login\n")                   //nolint:errcheck
+			fmt.Fprintf(os.Stderr, "========================================\n\n")       //nolint:errcheck
 		case service.BootstrapModeDesktop:
 			slog.Info("fyom desktop first run — auto-created admin",
 				"username", bootstrapResult.Username,

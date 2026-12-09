@@ -10,7 +10,10 @@ database:
   conn_max_lifetime_seconds: 300
 
 auth:
-  jwt_secret: "change-me-in-production"
+  # Empty = auto-generated random secret persisted in the database on
+  # first startup. Set explicitly (or via FYOM_AUTH_JWT_SECRET) in
+  # production; changing it invalidates existing sessions.
+  jwt_secret: ""
   token_expiry_hours: 24
   refresh_expiry_hours: 168
 

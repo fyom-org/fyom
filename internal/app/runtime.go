@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/fyom/fyom/internal/config"
 	"github.com/fyom/fyom/internal/desktop"
@@ -20,16 +21,20 @@ import (
 // DesktopRuntime holds the initialized application state for desktop mode.
 // It exposes Startup/Shutdown lifecycle hooks for the desktop shell.
 type DesktopRuntime struct {
-	cfg    *config.Config
-	db     *repository.DB
-	router *server.Server
-	logger *slog.Logger
+	cfg        *config.Config
+	db         *repository.DB
+	router     *server.Server
+	logger     *slog.Logger
 	desktopCfg desktop.Config
 }
 
 // NewDesktopRuntime initializes backend services: config, database, router.
 // It does not start any HTTP listener. Call Startup after creation.
-func NewDesktopRuntime(ctx context.Context, dbPath string) (*DesktopRuntime, error) {
+//
+// logLevel and logFormat are CLI flag values ("" = unset); when
+// non-empty they override file/env configuration, matching the
+// precedence in serve mode (flags > env > file > defaults).
+func NewDesktopRuntime(ctx context.Context, dbPath, logLevel, logFormat string) (*DesktopRuntime, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("context canceled before init: %w", err)
 	}
@@ -37,6 +42,12 @@ func NewDesktopRuntime(ctx context.Context, dbPath string) (*DesktopRuntime, err
 	cfg, err := config.Load("")
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
+	}
+	if logLevel != "" {
+		cfg.Log.Level = logLevel
+	}
+	if logFormat != "" {
+		cfg.Log.Format = logFormat
 	}
 
 	// Resolve database path.
@@ -70,7 +81,14 @@ func NewDesktopRuntime(ctx context.Context, dbPath string) (*DesktopRuntime, err
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 
-	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	// Resolve the effective JWT secret before constructing the server.
+	secret, err := resolveJWTSecret(ctx, cfg, db)
+	if err != nil {
+		return nil, fmt.Errorf("resolve jwt secret: %w", err)
+	}
+	cfg.Auth.JWTSecret = secret
+
+	log := newStderrLogger(cfg.Log.Level, cfg.Log.Format)
 	slog.SetDefault(log)
 
 	srv := server.New(
@@ -101,10 +119,10 @@ func NewDesktopRuntime(ctx context.Context, dbPath string) (*DesktopRuntime, err
 	}
 
 	return &DesktopRuntime{
-		cfg:       cfg,
-		db:        db,
-		router:    srv,
-		logger:    log,
+		cfg:        cfg,
+		db:         db,
+		router:     srv,
+		logger:     log,
 		desktopCfg: desktopCfg,
 	}, nil
 }
@@ -187,6 +205,7 @@ func (r *DesktopRuntime) DesktopConfig() desktop.Config {
 	}
 	return r.desktopCfg
 }
+
 // HTTPHandler returns the Chi router as an http.Handler for in-process
 // request dispatching via the desktop protocol handler.
 func (r *DesktopRuntime) HTTPHandler() http.Handler {
@@ -197,4 +216,26 @@ func (r *DesktopRuntime) HTTPHandler() http.Handler {
 		return nil
 	}
 	return r.router.Router()
+}
+
+// newStderrLogger builds the desktop logger honoring the resolved
+// log level/format (flags > env > file > defaults), writing to
+// stderr like the rest of desktop startup logging.
+func newStderrLogger(level, format string) *slog.Logger {
+	var lvl slog.Level
+	switch strings.ToLower(level) {
+	case "debug":
+		lvl = slog.LevelDebug
+	case "warn":
+		lvl = slog.LevelWarn
+	case "error":
+		lvl = slog.LevelError
+	default:
+		lvl = slog.LevelInfo
+	}
+	opts := &slog.HandlerOptions{Level: lvl}
+	if strings.EqualFold(format, "text") {
+		return slog.New(slog.NewTextHandler(os.Stderr, opts))
+	}
+	return slog.New(slog.NewJSONHandler(os.Stderr, opts))
 }
