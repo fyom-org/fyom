@@ -188,7 +188,7 @@ currently pass `RequireAdmin`.
 
 No current code path should mint an `owner` role. Until an owner role is
 formally introduced, `owner` must be treated as reserved and must not be emitted
-by login, registration, bootstrap, or user-management flows.
+by login, registration, or user-management flows.
 
 ### Admin-only user routes
 
@@ -381,56 +381,19 @@ Never rely on hidden UI elements as an access-control mechanism.
 
 ***
 
-## 9. Desktop bootstrap session semantics
+## 9. Desktop bootstrap session (removed)
 
-Desktop bootstrap is separate from library access, but it is part of fyom's
-security model and must remain constrained.
-
-The endpoint is:
-
-```text
-GET /api/v1/internal/bootstrap-session
-```
-
-It is:
-
-* unauthenticated
-* localhost-only
-* used only by the Wails desktop frontend before it has a token
-* available only while a bootstrap admin has `password_change_required=true`
-
-It returns a normal JWT session:
-
-```json
-{
-  "token": "...",
-  "access_token": "...",
-  "token_type": "Bearer",
-  "expires_in": 86400,
-  "user": {
-    "password_change_required": true
-  },
-  "password_change_required": true
-}
-```
-
-After the user changes their password:
-
-```text
-password_change_required=false
-```
-
-The endpoint naturally returns:
-
-```text
-404 no bootstrap session available
-```
-
-Changing password does not rotate the current JWT. The current session remains
-valid and is rehydrated through `/api/v1/auth/me` on subsequent desktop starts.
-
-Server mode does not use this endpoint as a login bypass. Server mode still
-requires login with the generated bootstrap password.
+There is no desktop bootstrap session anymore. The former
+unauthenticated, localhost-only bootstrap endpoints
+(`/api/v1/internal/bootstrap-session` and
+`/api/v1/auth/desktop-bootstrap`) were removed together with the
+generated first-boot admin account and the forced-password-change
+flow. Desktop mode now follows the exact same entry semantics as
+the browser: anonymous users land on `/login`, and on a fresh
+install (zero users) they self-register — the first account
+becomes admin. No endpoint issues sessions without credentials,
+and that property is part of the security model: do not reintroduce
+unauthenticated session issuance.
 
 ***
 
@@ -506,22 +469,11 @@ Covers end-to-end behavior through the real chi route stack:
 * admin cross-library access
 * fail-closed behavior when `ResolvePermissions` is absent
 
-### Desktop bootstrap tests
+### Desktop first-run
 
-```text
-internal/handler/auth_bootstrap_test.go
-```
-
-Covers:
-
-* bootstrap session issuance for `password_change_required=true` admin/owner
-* no password hash leakage
-* token and `access_token` compatibility fields
-* JWT claims
-* endpoint returns `404` when no bootstrap user exists
-* regular users cannot receive bootstrap sessions
-* endpoint returns `404` after password change flag is cleared
-* non-local requests are rejected
+Covered indirectly by the auth lifecycle tests (invalid/expired
+sessions never mint credentials) and the removal of
+`internal/handler/auth_bootstrap_test.go` with the feature.
 
 ***
 

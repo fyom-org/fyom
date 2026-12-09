@@ -1,5 +1,9 @@
 # Architecture Migration: Tauri to Wails for fyom
 
+> **Historical migration record.** The Wails shell this document
+> introduced was itself replaced by MyGo (ROADMAP Production Phase 5;
+> see `docs/move-wails-to-mygo.md`). Kept for reference.
+
 ## Background (What)
 The `fyom` project is designed as a lightweight, self-hosted media catalog with a dual-mode access pattern: a C/S web UI and a local desktop client. The core technology stack consists of Go (Chi router, business logic) + Vue 3 + SQLite (via `modernc.org`, CGO-free). 
 

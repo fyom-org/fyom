@@ -1,5 +1,10 @@
 # libmpv Native Playback — Overall Assessment Report
 
+> **Historical document.** The libmpv-embedding direction assessed here
+> was abandoned in favor of the external-player launcher architecture
+> (ROADMAP Production Phase 2, completed by the MyGo desktop shell).
+> Kept for reference only — do not implement from this document.
+
 > **Scope:** Deep technical deconstruction of `FengZeng/mpv` (the libmpv distribution repo), `FengZeng/soia` (Tauri+libmpv reference app), and `tsukinaha/tsukimi` (GTK4+libmpv reference app), mapped onto fyom's current architecture. Confirms the final plan that **combines soia's supply-chain + platform + overlay essence with tsukimi's event-pump + binding + GL essence**. Covers (a) engineering implementation of "bringing libmpv into Tauri" and (b) the full CI/CD & release-distribution strategy for fyom desktop builds.
 >
 > **Date:** 2026-06-18 · **fyom HEAD:** `dc7351b` · **mpv repo HEAD:** `7c6b1a4` (libmpv v0.41.0-r10, latest soia tag `v0.41.0-r12`) · **soia HEAD:** `9e22064` (v0.2.6) · **tsukimi HEAD:** `26.6.3` (cloned @ default branch)

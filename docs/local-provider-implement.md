@@ -1,3 +1,8 @@
+> **Historical implementation plan.** The direct-file-URI lean playback
+> design below was realized in modified form (fire-and-forget external
+> player; see ROADMAP Production Phases 3/5 and `internal/playback/`).
+> Kept for reference; the original Wails-era framing is superseded.
+
 ```markdown
 # Local Provider Media Playback: Direct File URI Strategy (Lean Edition)
 
