@@ -640,6 +640,11 @@ tasks:
     cmds:
       - bun run test
 
+  test:frontend-lock:
+    desc: "Regression: parallel frontend install/dist invocations are serialized by the frontend lock (run inside nix develop)"
+    cmds:
+      - bash scripts/frontend-concurrency-test.sh
+
   # ================================================
   # CI
   # ================================================
