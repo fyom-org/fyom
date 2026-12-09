@@ -36,8 +36,12 @@ vars:
 # Scoped by warning code (Node >= 22): other deprecation warnings
 # still surface. lint:frontend:trace overrides NODE_OPTIONS to
 # re-enable full traces on purpose.
+# --no-experimental-webstorage: Node >= 26 built-in Storage accessors
+# shadow jsdom's localStorage in Vitest and emit an
+# ExperimentalWarning; tests/setup.ts is the fallback for direct
+# `bun run test` invocations outside Taskfile.
 env:
-  NODE_OPTIONS: "--disable-warning=DEP0040 --disable-warning=DEP0169"
+  NODE_OPTIONS: "--disable-warning=DEP0040 --disable-warning=DEP0169 --no-experimental-webstorage"
 
 tasks:
   default:
