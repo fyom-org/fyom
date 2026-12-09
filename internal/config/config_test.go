@@ -19,6 +19,7 @@ func TestLoad_Defaults(t *testing.T) {
 	require.Equal(t, "0.0.0.0", cfg.Server.Host)
 	require.Equal(t, 27402, cfg.Server.Port)
 	require.Equal(t, "", cfg.Database.DBPath) // empty = use default-binary-dir
+	require.Equal(t, "", cfg.Auth.JWTSecret)  // empty = resolved at startup (persisted generated secret)
 	require.Equal(t, 24, cfg.Auth.TokenExpiry)
 	require.Equal(t, "info", cfg.Log.Level)
 	require.Equal(t, "json", cfg.Log.Format)
@@ -59,12 +60,20 @@ func TestLoad_EnvOverride(t *testing.T) {
 	t.Setenv("FYOM_LOG_LEVEL", "warn")
 	t.Setenv("FYOM_DB_PATH", "/tmp/env.db")
 	defer func() { _ = os.Unsetenv("FYOM_DB_PATH") }()
+	// Keys whose leaf names contain underscores must map to their
+	// full koanf paths (previously silently ignored).
+	t.Setenv("FYOM_AUTH_JWT_SECRET", "env-secret-value")
+	t.Setenv("FYOM_AUTH_TOKEN_EXPIRY_HOURS", "48")
+	t.Setenv("FYOM_DATABASE_MAX_OPEN_CONNS", "7")
 
 	cfg, err := Load("")
 	require.NoError(t, err)
 	require.Equal(t, 7777, cfg.Server.Port)
 	require.Equal(t, "warn", cfg.Log.Level)
 	require.Equal(t, "/tmp/env.db", cfg.Database.DBPath)
+	require.Equal(t, "env-secret-value", cfg.Auth.JWTSecret)
+	require.Equal(t, 48, cfg.Auth.TokenExpiry)
+	require.Equal(t, 7, cfg.Database.MaxOpenConns)
 }
 
 func TestLoad_ExplicitPath(t *testing.T) {

@@ -55,7 +55,40 @@ func (s Server) Address() string {
 	return fmt.Sprintf("%s:%d", s.Host, s.Port)
 }
 
+// envKeyMap maps environment variable names whose leaf key contains
+// underscores to their full koanf key paths. The generic
+// underscore-to-dot transform would turn FYOM_AUTH_JWT_SECRET into
+// "auth.jwt.secret", which does not match the "auth.jwt_secret"
+// struct tag and would be silently ignored.
+var envKeyMap = map[string]string{
+	"FYOM_DATABASE_DB_PATH":                   "database.db_path",
+	"FYOM_DATABASE_MAX_OPEN_CONNS":            "database.max_open_conns",
+	"FYOM_DATABASE_MAX_IDLE_CONNS":            "database.max_idle_conns",
+	"FYOM_DATABASE_CONN_MAX_LIFETIME_SECONDS": "database.conn_max_lifetime_seconds",
+	"FYOM_AUTH_JWT_SECRET":                    "auth.jwt_secret",
+	"FYOM_AUTH_TOKEN_EXPIRY_HOURS":            "auth.token_expiry_hours",
+	"FYOM_AUTH_REFRESH_EXPIRY_HOURS":          "auth.refresh_expiry_hours",
+}
+
 // Load reads configuration from file, env, and defaults using Koanf.
+//
+// Precedence (lowest to highest): built-in defaults < config file
+// (when cfgPath is empty: configs/fyom.yaml, then ./fyom.yaml — later
+// files win key-by-key) < FYOM_* environment variables < CLI flags
+// applied by the caller after Load (see app.Run /
+// app.NewDesktopRuntime; only --db-path, --log-level and
+// --log-format flags exist).
+//
+// Environment variables use the FYOM_ prefix followed by the key
+// path with underscores, e.g. FYOM_SERVER_PORT, FYOM_LOG_LEVEL, and
+// (via envKeyMap) FYOM_AUTH_JWT_SECRET, FYOM_DATABASE_DB_PATH.
+// FYOM_DB_PATH is a documented alias for the database path and, when
+// set, wins over FYOM_DATABASE_DB_PATH.
+//
+// auth.jwt_secret has no default value: empty means "resolve at
+// startup" (explicit configured secret, else a random secret
+// generated once and persisted in the database — see
+// internal/app.resolveJWTSecret).
 func Load(cfgPath string) (*Config, error) {
 	k := koanf.New(".")
 
@@ -68,7 +101,7 @@ func Load(cfgPath string) (*Config, error) {
 		"database.max_open_conns":            25,
 		"database.max_idle_conns":            5,
 		"database.conn_max_lifetime_seconds": 300,
-		"auth.jwt_secret":                    "change-me-in-production",
+		"auth.jwt_secret":                    "", // empty = resolved at startup (see resolveJWTSecret in internal/app)
 		"auth.token_expiry_hours":            24,
 		"auth.refresh_expiry_hours":          168,
 		"log.level":                          "info",
@@ -98,6 +131,13 @@ func Load(cfgPath string) (*Config, error) {
 
 	// Environment variables with FYOM_ prefix
 	_ = k.Load(env.Provider("FYOM_", ".", func(s string) string {
+		normalized := strings.ToUpper(s)
+		if !strings.HasPrefix(normalized, "FYOM_") {
+			normalized = "FYOM_" + normalized
+		}
+		if mapped, ok := envKeyMap[normalized]; ok {
+			return mapped
+		}
 		s = strings.TrimPrefix(s, "FYOM_")
 		return strings.ReplaceAll(strings.ToLower(s), "_", ".")
 	}), nil)
@@ -107,11 +147,10 @@ func Load(cfgPath string) (*Config, error) {
 		return nil, fmt.Errorf("unmarshal config: %w", err)
 	}
 
-	// Apply FYOM_DB_PATH as an explicit env override after koanf.
-	// koanf's env provider converts FYOM_DATABASE_DB_PATH to "database.db.path"
-	// (all underscores become dots), which doesn't match the "db_path" struct tag,
-	// so we handle FYOM_DB_PATH manually here.
-	// Flag-level overrides are applied later in app.Run.
+	// Apply FYOM_DB_PATH as a documented alias after koanf; when set
+	// it wins over FYOM_DATABASE_DB_PATH. (FYOM_DATABASE_DB_PATH itself
+	// is handled by envKeyMap above.)
+	// Flag-level overrides are applied later by the caller.
 	if envDBPath := os.Getenv("FYOM_DB_PATH"); envDBPath != "" {
 		cfg.Database.DBPath = envDBPath
 	}
