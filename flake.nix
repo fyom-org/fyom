@@ -126,7 +126,7 @@
           with pkgs;
           [
             # GTK / GNOME
-            gtk3
+            gtk4
             glib
             gdk-pixbuf
             cairo
