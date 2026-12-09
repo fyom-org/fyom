@@ -17,8 +17,8 @@
 #   configs/fyom.yaml
 #   docker/entrypoint.sh
 
-ARG NIX_IMAGE=nixos/nix:2.32.8
-ARG RUNTIME_IMAGE=alpine:3.24.1
+ARG NIX_IMAGE=ghcr.io/nixos/nix:2.36.0
+ARG RUNTIME_IMAGE=docker.io/alpine:3.25.0
 
 FROM ${NIX_IMAGE} AS builder
 
