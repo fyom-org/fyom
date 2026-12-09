@@ -4,7 +4,7 @@ server:
   mode: "release"
 
 database:
-  data_dir: "./data"
+  db_path: "./data/fyom.db" # empty = <binary-dir>/fyom.db; override with --db-path or FYOM_DB_PATH
   max_open_conns: 25
   max_idle_conns: 5
   conn_max_lifetime_seconds: 300
