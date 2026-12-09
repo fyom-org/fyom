@@ -73,6 +73,10 @@
           sqlite
           dbmate
 
+          # Container tooling (task build:docker needs BuildKit via buildx)
+          docker
+          docker-buildx
+
           # Utilities
           curl
           git
@@ -225,6 +229,17 @@
           echo "  go: $(go version 2>/dev/null || true)"
           echo "  SDKROOT: ''${SDKROOT:-not set}"
         '';
+
+        # Make `docker buildx` discoverable by the Docker CLI (Nix or
+        # host) by symlinking the Nix buildx plugin into the CLI
+        # plugins directory. The Dockerfile needs BuildKit (cache
+        # mounts), which the legacy builder cannot do.
+        dockerPluginHook = ''
+          if [ -n "''${HOME:-}" ]; then
+            mkdir -p "$HOME/.docker/cli-plugins"
+            ln -sf "${pkgs.docker-buildx}/bin/docker-buildx" "$HOME/.docker/cli-plugins/docker-buildx"
+          fi
+        '';
       in
       {
         packages = { };
@@ -247,7 +262,7 @@
               pkgs.libiconv
             ];
 
-          shellHook = linuxShellHook + darwinShellHook;
+          shellHook = linuxShellHook + darwinShellHook + dockerPluginHook;
         };
 
         formatter = pkgs.nixfmt;
