@@ -26,6 +26,19 @@ vars:
     coverage.out
     coverage.html
 
+# Silence two Node deprecation warnings emitted by upstream transitive
+# dependencies we cannot patch directly:
+# - DEP0040 (`punycode` module): eslint -> ajv@6 -> uri-js imports
+#   "punycode", which resolves to the deprecated core module on some
+#   Node versions/layouts instead of the userland package.
+# - DEP0169 (`url.parse()`): @vue/compiler-sfc's CJS build uses
+#   url.parse() when rewriting asset URLs.
+# Scoped by warning code (Node >= 22): other deprecation warnings
+# still surface. lint:frontend:trace overrides NODE_OPTIONS to
+# re-enable full traces on purpose.
+env:
+  NODE_OPTIONS: "--disable-warning=DEP0040 --disable-warning=DEP0169"
+
 tasks:
   default:
     desc: "List all task commands"
