@@ -81,12 +81,20 @@ jobs:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ github.run_id }}
+      - name: Package Linux artifacts (.deb + tarball)
+        shell: bash
+        run: nix develop --command bash -lc 'task package:linux:deb && task build:tarball'
+        env:
+          VERSION: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          BUILD_TIME: ${{ github.run_id }}
       - name: Collect Linux assets
         shell: bash
         run: |
           set -euo pipefail
           rm -rf release-assets && mkdir -p release-assets
           cp dist/fyom release-assets/
+          cp release/*.deb release/*.tar.gz release-assets/
           ls -lah release-assets
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
@@ -138,12 +146,21 @@ jobs:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ github.run_id }}
+      - name: Package macOS artifacts (.app zip + dmg)
+        shell: bash
+        run: task package:macos:app
+        env:
+          VERSION: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          BUILD_TIME: ${{ github.run_id }}
       - name: Collect macOS assets
         shell: bash
         run: |
           set -euo pipefail
           rm -rf release-assets && mkdir -p release-assets
           cp dist/fyom release-assets/
+          cp release/fyom-*-macos-*.zip release-assets/
+          cp release/fyom-*-macos-*.dmg release-assets/ 2>/dev/null || true
           ls -lah release-assets
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
@@ -195,6 +212,13 @@ jobs:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ github.run_id }}
+      - name: Package Windows artifacts (zip)
+        shell: bash
+        run: task package:windows:zip
+        env:
+          VERSION: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          BUILD_TIME: ${{ github.run_id }}
       - name: Collect Windows assets
         shell: pwsh
         run: |
@@ -203,6 +227,7 @@ jobs:
           if (Test-Path "dist/fyom.exe") { Copy-Item "dist/fyom.exe" release-assets/ }
           elseif (Test-Path "dist/fyom") { Copy-Item "dist/fyom" release-assets/ }
           else { Write-Error "No Windows desktop artifact found (dist/fyom.exe or dist/fyom)"; exit 1 }
+          Get-ChildItem release -Filter *.zip | ForEach-Object { Copy-Item $_.FullName release-assets/ }
           Get-ChildItem release-assets
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
