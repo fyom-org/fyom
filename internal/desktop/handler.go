@@ -8,6 +8,7 @@ package desktop
 import (
 	"fmt"
 	"io/fs"
+	"mime"
 	"net/http"
 	"path"
 	"strings"
@@ -18,6 +19,12 @@ const (
 	distDir          = "dist"
 	indexFile        = "index.html"
 )
+
+func init() {
+	// http.FileServer resolves extensions via the system mime table, which
+	// is not guaranteed to map .wasm (Liberika WASM runtime) everywhere.
+	_ = mime.AddExtensionType(".wasm", "application/wasm")
+}
 
 // HandlerOptions configures the desktop asset handler.
 type HandlerOptions struct {

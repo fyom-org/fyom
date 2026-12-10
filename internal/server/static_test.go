@@ -20,16 +20,16 @@ import (
 func newTestFS() fs.FS {
 	return fstest.MapFS{
 		"dist/index.html":                  &fstest.MapFile{Data: []byte("<html>SPA</html>")},
-		"dist/assets/app-abc123.js":         &fstest.MapFile{Data: []byte("// js")},
-		"dist/assets/app-abc123.js.br":      &fstest.MapFile{Data: []byte{0x01, 0x02, 0x03}},
-		"dist/assets/app-abc123.js.gz":      &fstest.MapFile{Data: []byte{0x04, 0x05, 0x06}},
-		"dist/assets/style-def456.css":      &fstest.MapFile{Data: []byte("body{}")},
-		"dist/assets/style-def456.css.br":   &fstest.MapFile{Data: []byte{0x07, 0x08}},
-		"dist/assets/style-def456.css.gz":   &fstest.MapFile{Data: []byte{0x09, 0x0a}},
-		"dist/assets/pinia-B427umY2.js":     &fstest.MapFile{Data: []byte("// pinia")},
+		"dist/assets/app-abc123.js":        &fstest.MapFile{Data: []byte("// js")},
+		"dist/assets/app-abc123.js.br":     &fstest.MapFile{Data: []byte{0x01, 0x02, 0x03}},
+		"dist/assets/app-abc123.js.gz":     &fstest.MapFile{Data: []byte{0x04, 0x05, 0x06}},
+		"dist/assets/style-def456.css":     &fstest.MapFile{Data: []byte("body{}")},
+		"dist/assets/style-def456.css.br":  &fstest.MapFile{Data: []byte{0x07, 0x08}},
+		"dist/assets/style-def456.css.gz":  &fstest.MapFile{Data: []byte{0x09, 0x0a}},
+		"dist/assets/pinia-B427umY2.js":    &fstest.MapFile{Data: []byte("// pinia")},
 		"dist/assets/pinia-B427umY2.js.br": &fstest.MapFile{Data: []byte{0x0b}},
 		"dist/assets/pinia-B427umY2.js.gz": &fstest.MapFile{Data: []byte{0x0c}},
-		"dist/favicon.ico":                  &fstest.MapFile{Data: []byte{0x00, 0x00, 0x01, 0x00}},
+		"dist/favicon.ico":                 &fstest.MapFile{Data: []byte{0x00, 0x00, 0x01, 0x00}},
 	}
 }
 
@@ -268,7 +268,7 @@ func TestStatic_HeadMatchesGetHeaders(t *testing.T) {
 
 func TestStatic_GetSVG(t *testing.T) {
 	fsys := fstest.MapFS{
-		"dist/index.html":    &fstest.MapFile{Data: []byte("<html></html>")},
+		"dist/index.html":      &fstest.MapFile{Data: []byte("<html></html>")},
 		"dist/assets/logo.svg": &fstest.MapFile{Data: []byte("<svg></svg>")},
 	}
 	r := setupStaticRouter(fsys)
@@ -280,13 +280,25 @@ func TestStatic_GetSVG(t *testing.T) {
 
 func TestStatic_GetJSON(t *testing.T) {
 	fsys := fstest.MapFS{
-		"dist/index.html":               &fstest.MapFile{Data: []byte("<html></html>")},
+		"dist/index.html":                  &fstest.MapFile{Data: []byte("<html></html>")},
 		"dist/assets/manifest.webmanifest": &fstest.MapFile{Data: []byte(`{"name":"test"}`)},
 	}
 	r := setupStaticRouter(fsys)
 	rec := doRequest(t, r, "GET", "/assets/manifest.webmanifest", "")
 	assert.Equal(t, 200, rec.Code)
 	assertHeader(t, rec, "Content-Type", "application/json")
+}
+
+func TestStatic_GetWasm(t *testing.T) {
+	fsys := fstest.MapFS{
+		"dist/index.html":                    &fstest.MapFile{Data: []byte("idx")},
+		"dist/assets/erika_core_bg-abc.wasm": &fstest.MapFile{Data: []byte{0x00, 0x61, 0x73, 0x6d}},
+	}
+	r := setupStaticRouter(fsys)
+	rec := doRequest(t, r, "GET", "/assets/erika_core_bg-abc.wasm", "")
+	assert.Equal(t, 200, rec.Code)
+	assertHeader(t, rec, "Content-Type", "application/wasm")
+	assertHeader(t, rec, "Cache-Control", "immutable")
 }
 
 func TestStatic_MissingAsset_NoStore(t *testing.T) {

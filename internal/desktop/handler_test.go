@@ -12,8 +12,9 @@ func newTestHandler(t *testing.T) http.Handler {
 	t.Helper()
 
 	assets := fstest.MapFS{
-		"dist/index.html":    &fstest.MapFile{Data: []byte("<html>index</html>")},
-		"dist/assets/app.js": &fstest.MapFile{Data: []byte("console.log('app')")},
+		"dist/index.html":        &fstest.MapFile{Data: []byte("<html>index</html>")},
+		"dist/assets/app.js":     &fstest.MapFile{Data: []byte("console.log('app')")},
+		"dist/assets/erika.wasm": &fstest.MapFile{Data: []byte{0x00, 0x61, 0x73, 0x6d}},
 	}
 	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -92,5 +93,20 @@ func TestNewHandler_APIRequestsRouted(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), "api:/api/v1/health") {
 		t.Fatalf("expected API handler response, got: %s", w.Body.String())
+	}
+}
+
+func TestNewHandler_ServesWasmWithWasmMime(t *testing.T) {
+	handler := newTestHandler(t)
+
+	req := httptest.NewRequest("GET", "/assets/erika.wasm", nil)
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w.Code)
+	}
+	if ct := w.Header().Get("Content-Type"); ct != "application/wasm" {
+		t.Fatalf("expected application/wasm, got: %q", ct)
 	}
 }

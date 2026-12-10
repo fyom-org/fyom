@@ -419,6 +419,8 @@ func detectContentType(name string) string {
 		return "font/woff"
 	case ".ttf":
 		return "font/ttf"
+	case ".wasm":
+		return "application/wasm"
 	default:
 		return "application/octet-stream"
 	}
