@@ -327,8 +327,17 @@ serve mode always registers the embedded static routes.
 
 See `docker/Dockerfile` and `task build:docker` (BuildKit required;
 the Taskfile auto-provisions the buildx plugin from the Nix store
-when missing). Desktop release artifacts are built by the
-`build-desktop` workflow and staged into tagged GitHub Releases:
+when missing). The image is **multi-arch** (`linux/amd64` +
+`linux/arm64`): the `build-docker` workflow pushes a multi-arch
+manifest to GHCR and, on tags, per-arch image tarballs
+(`fyom-<tag>-linux-{amd64,arm64}.tar.gz`). The Dockerfile
+cross-compiles from `$BUILDPLATFORM` stages (frontend + Go build
+run natively; only the Alpine runtime stage is target-arch), and
+server builds use `-tags server` with the MyGo shell gated behind
+the `desktop` build tag (`cmd/fyom/desktop.go`), yielding a
+statically linked binary suitable for the Alpine runtime. Desktop
+release artifacts are built by the `build-desktop` workflow and
+staged into tagged GitHub Releases:
 
 | Artifact | Task | Produced by |
 |---|---|---|
