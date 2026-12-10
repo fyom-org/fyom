@@ -84,6 +84,9 @@
           # flock fall back to an atomic-mkdir lock in the Taskfile.
           util-linux
 
+          # dpkg-deb for the Linux .deb packaging task.
+          dpkg
+
           # Utilities
           curl
           git
