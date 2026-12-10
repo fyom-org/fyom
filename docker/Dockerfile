@@ -2,7 +2,8 @@
 #
 # Build from repository root:
 #
-#   docker build -f docker/Dockerfile -t fyom:dev .
+#   docker buildx build --platform linux/amd64,linux/arm64 -f docker/Dockerfile -t fyom:dev .
+#   (single-arch local builds work too; TARGETARCH falls back to the host arch)
 #
 # Do not run:
 #
@@ -20,50 +21,24 @@
 ARG NIX_IMAGE=ghcr.io/nixos/nix:2.36.0
 ARG RUNTIME_IMAGE=docker.io/alpine:3.25.0
 
-FROM ${NIX_IMAGE} AS builder
+FROM --platform=$BUILDPLATFORM ${NIX_IMAGE} AS frontend
 
 WORKDIR /src
 
 ENV NIX_CONFIG="experimental-features = nix-command flakes"
 ENV CI=true
-ENV CARGO_TERM_COLOR=always
-ENV CARGO_INCREMENTAL=0
-
-ARG VERSION=dev
-ARG COMMIT=unknown
-ARG BUILD_TIME=unknown
-
-ENV VERSION=${VERSION}
-ENV COMMIT=${COMMIT}
-ENV BUILD_TIME=${BUILD_TIME}
 
 COPY . .
 
-# Build a Linux server/container binary.
-#
-# Invariants:
-# - This is NOT the Wails desktop build.
-# - Container binary must not depend on GTK/WebKit.
-# - CGO_ENABLED=0 keeps the binary suitable for Alpine runtime.
-# - build/ is Wails configuration, not output.
-# - Output goes to dist/fyom.
 RUN --mount=type=cache,target=/root/.cache \
     --mount=type=cache,target=/root/.bun/install/cache \
-    --mount=type=cache,target=/root/go/pkg/mod \
     set -eux; \
     nix develop --command bash -lc '\
       set -euxo pipefail; \
       export CI=true; \
-      export CGO_ENABLED=0; \
-      export GOOS=linux; \
-      export GOARCH=amd64; \
-      echo "== Environment =="; \
+      echo "== Environment (frontend, build platform) =="; \
       node --version; \
       bun --version; \
-      go version; \
-      echo "VERSION=${VERSION}"; \
-      echo "COMMIT=${COMMIT}"; \
-      echo "BUILD_TIME=${BUILD_TIME}"; \
       echo; \
       echo "== Sanity check paths =="; \
       test -f go.mod; \
@@ -90,6 +65,59 @@ RUN --mount=type=cache,target=/root/.cache \
       if [ -f scripts/delete-sourcemaps.js ]; then \
         node scripts/delete-sourcemaps.js frontend/dist; \
       fi; \
+    '
+
+FROM --platform=$BUILDPLATFORM ${NIX_IMAGE} AS builder
+
+WORKDIR /src
+
+ENV NIX_CONFIG="experimental-features = nix-command flakes"
+ENV CI=true
+
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG BUILD_TIME=unknown
+# Automatic platform arg provided by buildx (amd64/arm64/...).
+ARG TARGETARCH=""
+
+ENV VERSION=${VERSION}
+ENV COMMIT=${COMMIT}
+ENV BUILD_TIME=${BUILD_TIME}
+
+COPY . .
+COPY --from=frontend /src/frontend/dist ./frontend/dist
+
+# Build a Linux server/container binary for $TARGETARCH.
+#
+# Invariants:
+# - This is NOT the desktop build.
+# - Container binary must not depend on GTK/WebKit.
+# - CGO_ENABLED=0 keeps the binary suitable for Alpine runtime.
+# - Output goes to dist/fyom on the builder; collected to /out/fyom.
+RUN --mount=type=cache,target=/root/.cache \
+    --mount=type=cache,target=/root/go/pkg/mod \
+    set -eux; \
+    nix develop --command bash -lc '\
+      set -euxo pipefail; \
+      export CI=true; \
+      export CGO_ENABLED=0; \
+      export GOOS=linux; \
+      arch="${TARGETARCH}"; \
+      if [ -z "$arch" ]; then \
+        case "$(uname -m)" in \
+          x86_64) arch="amd64" ;; \
+          aarch64|arm64) arch="arm64" ;; \
+          *) arch="amd64" ;; \
+        esac; \
+      fi; \
+      export GOARCH="$arch"; \
+      echo "== Environment (builder, cross-compiling) =="; \
+      go version; \
+      echo "GOOS=$GOOS GOARCH=$GOARCH (TARGETARCH=${TARGETARCH:-unset})"; \
+      echo "VERSION=${VERSION}"; \
+      echo "COMMIT=${COMMIT}"; \
+      echo "BUILD_TIME=${BUILD_TIME}"; \
+      test -f frontend/dist/index.html; \
       echo; \
       echo "== Check Go packages =="; \
       go list ./cmd/fyom; \
