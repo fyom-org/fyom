@@ -38,7 +38,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 **Two modes, one binary:**
 
 - **Server/Headless** — `./dist/fyom` (default `--mode serve`), browser opens `http://your-server:27402`, done.
-- **Desktop** — MyGo shell wraps the same UI, launches your favorite external player (mpv, IINA, VLC, PotPlayer — pick your weapon).
+- **Desktop** — MyGo shell wraps the same UI; playback is in-browser via Liberika (WASM), same as server mode.
 
 ---
 
@@ -48,7 +48,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 ┌──────────────────────────────────────────────────────────────────┐
 │                                                                  │
 │  ┌────────────┐    ┌──────────────┐    ┌──────────────────────┐  │
-│  │  Vue 3 UI  │◄──►│  Go Backend  │◄──►│  External Player     │  │
+│  │  Vue 3 UI  │◄──►│  Go Backend  │◄──►│  Liberika Player     │  │
 │  │  (embedded)│    │              │    │                      │  │
 │  └────────────┘    └──────┬───────┘    └──────────────────────┘  │
 │                           │                                      │
@@ -94,8 +94,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 - Logo rendering (clearlogo.png / logo.png auto-discovery)
 
 **Playback**
-- HTML5 video player with Range request support (browser mode)
-- External player launcher via MyGo desktop backend (mpv, IINA, VLC, PotPlayer — whatever your OS defaults to)
+- Liberika (WASM) in-browser player: raw MKV via FFmpeg WASM demux + WebCodecs decode, ASS subtitles/fonts via libass (browser + desktop modes)
 - Presigned URLs (HMAC-SHA256, path-bound signatures) — works with S3, local disk, CDN
 - Watch progress tracking with auto-status transitions (none → watching → watched)
 
