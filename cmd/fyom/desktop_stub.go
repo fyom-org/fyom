@@ -2,10 +2,22 @@
 
 package main
 
-import "github.com/fyom/fyom/internal/app"
+import (
+	"context"
+	"fmt"
+
+	"github.com/fyom/fyom/internal/app"
+)
 
 // desktopRuntime holds the runtime reference for the MyGo shutdown path.
 // It is nil in non-desktop builds. Assigned by main.go, read by desktop.go.
 //
 //nolint:unused
 var desktopRuntime *app.DesktopRuntime
+
+// runDesktopWithRuntime is the non-desktop stub: server builds
+// (including the Docker image) exclude the MyGo shell entirely so
+// they stay statically linked and free of WebView dependencies.
+func runDesktopWithRuntime(_ context.Context, _ *app.DesktopRuntime) error {
+	return fmt.Errorf("desktop mode is not available in this build (rebuild with -tags desktop)")
+}

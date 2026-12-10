@@ -59,7 +59,7 @@ tasks:
       - build:frontend:dist
     cmds:
       - mkdir -p "{{.BIN_DIR}}"
-      - CGO_ENABLED=0 go build -ldflags "{{.LD_FLAGS}}" -o "{{.BIN_DIR}}/{{.APP_NAME}}" "{{.CMD_PATH}}"
+      - CGO_ENABLED=0 go build -tags desktop -ldflags "{{.LD_FLAGS}}" -o "{{.BIN_DIR}}/{{.APP_NAME}}" "{{.CMD_PATH}}"
 
   dev:
     desc: "Run Go backend with Air hot-reload (server mode)"
@@ -88,7 +88,7 @@ tasks:
     deps:
       - build:frontend:dist
     cmds:
-      - CGO_ENABLED=0 go run "{{.CMD_PATH}}" --mode desktop
+      - CGO_ENABLED=0 go run -tags desktop "{{.CMD_PATH}}" --mode desktop
 
   linux:build:
     desc: "Build Linux desktop binary"

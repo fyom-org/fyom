@@ -1,3 +1,5 @@
+//go:build desktop && !server
+
 package main
 
 import (
@@ -13,6 +15,12 @@ import (
 	"github.com/fyom/fyom/internal/app"
 	"github.com/fyom/fyom/internal/desktop"
 )
+
+// desktopRuntime holds the runtime reference for the MyGo shutdown
+// path (assigned in main.go's runDesktop, read at the end of
+// runDesktopWithRuntime). Non-desktop builds define it in
+// desktop_stub.go instead.
+var desktopRuntime *app.DesktopRuntime
 
 // trayIcon is the tray PNG (64x64), generated from build/appicon.png.
 //
