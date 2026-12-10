@@ -325,6 +325,20 @@ serve mode always registers the embedded static routes.
 
 ### Docker / packaging
 
-See `docker/Dockerfile` and `task build:docker`. Native desktop
-installers (`.app`/`.exe`/`.deb`, signing/notarization) are deferred
-(tracked in ROADMAP Production Phase 4/5 notes).
+See `docker/Dockerfile` and `task build:docker` (BuildKit required;
+the Taskfile auto-provisions the buildx plugin from the Nix store
+when missing). Desktop release artifacts are built by the
+`build-desktop` workflow and staged into tagged GitHub Releases:
+
+| Artifact | Task | Produced by |
+|---|---|---|
+| Linux tarball (`fyom-linux-x86_64.tar.gz`, binary + desktop entry + icon) | `task build:tarball` | nix CI job |
+| Linux `.deb` (`fyom_<version>_<arch>.deb`, `/usr/bin/fyom` + desktop entry + icon) | `task package:linux:deb` (needs `dpkg-deb`, in the Nix shell) | nix CI job |
+| macOS app zip + dmg (`fyom-<ver>-macos-<arch>.zip/.dmg`, `fyom.app` bundle; `.icns` generated when `iconutil` is present) | `task package:macos:app` | macOS CI job |
+| Windows zip (`fyom-<ver>-windows-<arch>.zip` containing `fyom.exe`) | `task package:windows:zip` | Windows CI job |
+
+Artifact file names embed `VERSION` (Taskfile var, from the git tag
+in CI; `.deb` versions are normalized to start with a digit).
+Bundles are currently **unsigned** (no code signing/notarization —
+Gatekeeper/SmartScreen warnings expected; tracked in ROADMAP
+Production Phase 4).
