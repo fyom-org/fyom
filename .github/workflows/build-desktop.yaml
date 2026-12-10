@@ -13,17 +13,24 @@ permissions:
   contents: read
   actions: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   preflight:
     name: preflight
     runs-on: ubuntu-latest
+
     outputs:
       should_build: ${{ steps.detect.outputs.should_build }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
       - name: Detect duplicate branch/tag trigger
         id: detect
         shell: bash
@@ -34,28 +41,52 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          git fetch --force --tags origin '+refs/tags/v*:refs/tags/v*'
-          matched_release_tags="$(git tag --points-at "$SHA" --list 'v*' | tr '\n' ' ' | sed 's/[[:space:]]*$//' || true)"
+
+          echo "EVENT_NAME=$EVENT_NAME"
+          echo "REF_TYPE=$REF_TYPE"
+          echo "REF_NAME=$REF_NAME"
+          echo "SHA=$SHA"
+
+          matched_release_tags="$(
+            git tag --points-at "$SHA" --list 'v*' |
+              tr '\n' ' ' |
+              sed 's/[[:space:]]*$//' || true
+          )"
+
           should_build="true"
-          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ] && [ "$REF_NAME" = "main" ] && [ -n "$matched_release_tags" ]; then
+
+          # Skip the duplicate main-branch build when the same commit already
+          # has a release tag. The tag-triggered workflow builds the release.
+          if [ "$EVENT_NAME" = "push" ] &&
+             [ "$REF_TYPE" = "branch" ] &&
+             [ "$REF_NAME" = "main" ] &&
+             [ -n "$matched_release_tags" ]; then
             should_build="false"
           fi
+
+          echo "matched_release_tags=$matched_release_tags"
+          echo "should_build=$should_build"
           echo "should_build=$should_build" >> "$GITHUB_OUTPUT"
 
   lint-test-nix:
     name: lint-test-nix
     runs-on: ubuntu-latest
-    needs: preflight
+    needs:
+      - preflight
     if: needs.preflight.outputs.should_build == 'true'
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v14
+
       - name: Run lint and test gates in Nix dev shell
         shell: bash
         run: |
           set -euo pipefail
+
           nix develop --command bash -lc '
             set -euo pipefail
             (cd frontend && bun install --frozen-lockfile)
@@ -65,37 +96,78 @@ jobs:
   build-linux-nix:
     name: build-linux
     runs-on: ubuntu-latest
-    needs: [preflight, lint-test-nix]
+    needs:
+      - preflight
+      - lint-test-nix
     if: >
       needs.preflight.outputs.should_build == 'true' &&
       needs.lint-test-nix.result == 'success'
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v14
+
       - name: Build desktop app in Nix dev shell
         shell: bash
-        run: nix develop --command task build:desktop
         env:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ github.run_id }}
-      - name: Package Linux artifacts (.deb + tarball)
-        shell: bash
-        run: nix develop --command bash -lc 'task package:linux:deb && task build:tarball'
-        env:
-          VERSION: ${{ github.ref_name }}
-          COMMIT: ${{ github.sha }}
-          BUILD_TIME: ${{ github.run_id }}
-      - name: Collect Linux assets
-        shell: bash
         run: |
           set -euo pipefail
-          rm -rf release-assets && mkdir -p release-assets
-          cp dist/fyom release-assets/
-          cp release/*.deb release/*.tar.gz release-assets/
+          nix develop --command task build:desktop
+
+      - name: Package Linux artifacts
+        shell: bash
+        env:
+          VERSION: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          BUILD_TIME: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+
+          nix develop --command bash -lc '
+            set -euo pipefail
+            task package:linux:deb
+            task build:tarball
+          '
+
+      - name: Collect and normalize Linux assets
+        shell: bash
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          version="${TAG_NAME#v}"
+          asset_prefix="fyom-${version}-linux-amd64"
+
+          rm -rf release-assets
+          mkdir -p release-assets
+
+          mapfile -t deb_files < <(find release -maxdepth 1 -type f -name '*.deb' -print)
+          mapfile -t tar_files < <(find release -maxdepth 1 -type f -name '*.tar.gz' -print)
+
+          if [ "${#deb_files[@]}" -ne 1 ]; then
+            echo "Expected exactly one Linux .deb package, found ${#deb_files[@]}."
+            printf '%s\n' "${deb_files[@]}"
+            exit 1
+          fi
+
+          if [ "${#tar_files[@]}" -ne 1 ]; then
+            echo "Expected exactly one Linux .tar.gz archive, found ${#tar_files[@]}."
+            printf '%s\n' "${tar_files[@]}"
+            exit 1
+          fi
+
+          cp "${deb_files[0]}" "release-assets/${asset_prefix}.deb"
+          cp "${tar_files[0]}" "release-assets/${asset_prefix}.tar.gz"
+
           ls -lah release-assets
+
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -107,21 +179,27 @@ jobs:
   build-macos:
     name: build-macos
     runs-on: macos-latest
-    needs: [preflight, lint-test-nix]
+    needs:
+      - preflight
+      - lint-test-nix
     if: >
       needs.preflight.outputs.should_build == 'true' &&
       needs.lint-test-nix.result == 'success'
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 26
+
       - name: Cache Bun store
         uses: actions/cache@v4
         with:
@@ -129,39 +207,95 @@ jobs:
           key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
           restore-keys: |
             ${{ runner.os }}-bun-
+
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+
       - name: Setup Task
         uses: go-task/setup-task@v1
+
       - name: Install frontend dependencies
         working-directory: frontend
         shell: bash
         run: bun install --frozen-lockfile
+
       - name: Build desktop app
         shell: bash
-        run: task build:desktop
         env:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ github.run_id }}
-      - name: Package macOS artifacts (.app zip + dmg)
-        shell: bash
-        run: task package:macos:app
-        env:
-          VERSION: ${{ github.ref_name }}
-          COMMIT: ${{ github.sha }}
-          BUILD_TIME: ${{ github.run_id }}
-      - name: Collect macOS assets
-        shell: bash
         run: |
           set -euo pipefail
-          rm -rf release-assets && mkdir -p release-assets
-          cp dist/fyom release-assets/
-          cp release/fyom-*-macos-*.zip release-assets/
-          cp release/fyom-*-macos-*.dmg release-assets/ 2>/dev/null || true
+          task build:desktop
+
+      - name: Package macOS artifacts
+        shell: bash
+        env:
+          VERSION: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          BUILD_TIME: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          task package:macos:app
+
+      - name: Collect and normalize macOS assets
+        shell: bash
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          version="${TAG_NAME#v}"
+          architecture="$(uname -m)"
+
+          case "$architecture" in
+            arm64)
+              asset_architecture="arm64"
+              ;;
+            x86_64)
+              asset_architecture="x64"
+              ;;
+            *)
+              echo "Unsupported macOS architecture: $architecture"
+              exit 1
+              ;;
+          esac
+
+          asset_prefix="fyom-${version}-macos-${asset_architecture}"
+
+          rm -rf release-assets
+          mkdir -p release-assets
+
+          mapfile -t zip_files < <(
+            find release -maxdepth 1 -type f -name '*-macos-*.zip' -print
+          )
+          mapfile -t dmg_files < <(
+            find release -maxdepth 1 -type f -name '*-macos-*.dmg' -print
+          )
+
+          if [ "${#zip_files[@]}" -ne 1 ]; then
+            echo "Expected exactly one macOS .zip archive, found ${#zip_files[@]}."
+            printf '%s\n' "${zip_files[@]}"
+            exit 1
+          fi
+
+          if [ "${#dmg_files[@]}" -gt 1 ]; then
+            echo "Expected at most one macOS .dmg image, found ${#dmg_files[@]}."
+            printf '%s\n' "${dmg_files[@]}"
+            exit 1
+          fi
+
+          cp "${zip_files[0]}" "release-assets/${asset_prefix}.zip"
+
+          if [ "${#dmg_files[@]}" -eq 1 ]; then
+            cp "${dmg_files[0]}" "release-assets/${asset_prefix}.dmg"
+          fi
+
           ls -lah release-assets
+
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -173,21 +307,27 @@ jobs:
   build-windows:
     name: build-windows
     runs-on: windows-latest
-    needs: [preflight, lint-test-nix]
+    needs:
+      - preflight
+      - lint-test-nix
     if: >
       needs.preflight.outputs.should_build == 'true' &&
       needs.lint-test-nix.result == 'success'
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 26
+
       - name: Cache Bun store
         uses: actions/cache@v4
         with:
@@ -195,40 +335,70 @@ jobs:
           key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
           restore-keys: |
             ${{ runner.os }}-bun-
+
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+
       - name: Setup Task
         uses: go-task/setup-task@v1
+
       - name: Install frontend dependencies
         working-directory: frontend
         shell: bash
         run: bun install --frozen-lockfile
+
       - name: Build desktop app
         shell: pwsh
-        run: task build:desktop
         env:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ github.run_id }}
-      - name: Package Windows artifacts (zip)
-        shell: bash
-        run: task package:windows:zip
-        env:
-          VERSION: ${{ github.ref_name }}
-          COMMIT: ${{ github.sha }}
-          BUILD_TIME: ${{ github.run_id }}
-      - name: Collect Windows assets
-        shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
-          if (Test-Path "dist/fyom.exe") { Copy-Item "dist/fyom.exe" release-assets/ }
-          elseif (Test-Path "dist/fyom") { Copy-Item "dist/fyom" release-assets/ }
-          else { Write-Error "No Windows desktop artifact found (dist/fyom.exe or dist/fyom)"; exit 1 }
-          Get-ChildItem release -Filter *.zip | ForEach-Object { Copy-Item $_.FullName release-assets/ }
-          Get-ChildItem release-assets
+          task build:desktop
+
+      - name: Package Windows artifacts
+        shell: pwsh
+        env:
+          VERSION: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          BUILD_TIME: ${{ github.run_id }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          task package:windows:zip
+
+      - name: Collect and normalize Windows assets
+        shell: pwsh
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $version = $env:TAG_NAME -replace '^v', ''
+          $destination = "release-assets/fyom-$version-windows-x64.zip"
+
+          if (Test-Path "release-assets") {
+            Remove-Item "release-assets" -Recurse -Force
+          }
+
+          New-Item -ItemType Directory -Path "release-assets" | Out-Null
+
+          $zipFiles = @(
+            Get-ChildItem "release" -File -Filter "*-windows-*.zip"
+          )
+
+          if ($zipFiles.Count -ne 1) {
+            Write-Error "Expected exactly one Windows .zip archive, found $($zipFiles.Count)."
+            $zipFiles | ForEach-Object { Write-Host $_.FullName }
+            exit 1
+          }
+
+          Copy-Item $zipFiles[0].FullName $destination
+
+          Get-ChildItem "release-assets"
+
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -240,60 +410,145 @@ jobs:
   release:
     name: create-github-release
     runs-on: ubuntu-latest
-    needs: [preflight, lint-test-nix, build-linux-nix, build-macos, build-windows]
+    needs:
+      - preflight
+      - lint-test-nix
+      - build-linux-nix
+      - build-macos
+      - build-windows
     if: >
       startsWith(github.ref, 'refs/tags/v') &&
+      needs.preflight.outputs.should_build == 'true' &&
       needs.lint-test-nix.result == 'success' &&
       needs.build-linux-nix.result == 'success' &&
       needs.build-macos.result == 'success' &&
       needs.build-windows.result == 'success'
+
     permissions:
       contents: write
       actions: read
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
       - name: Download release artifacts
         uses: actions/download-artifact@v4
         with:
           pattern: release-assets-*
           path: downloaded-artifacts
-          merge-multiple: false
-      - name: Stage release assets
+          merge-multiple: true
+
+      - name: Validate release assets
         shell: bash
+        env:
+          TAG_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          rm -rf staged && mkdir -p staged
+
+          version="${TAG_NAME#v}"
+          expected_prefix="fyom-${version}"
+
+          rm -rf staged
+          mkdir -p staged
+
           while IFS= read -r -d '' file; do
             base_name="$(basename "$file")"
-            parent_name="$(basename "$(dirname "$file")")"
-            destination="staged/$base_name"
-            if [ -e "$destination" ]; then
-              destination="staged/${parent_name}-${base_name}"
+
+            if [[ "$base_name" != "${expected_prefix}-"* ]]; then
+              echo "Unexpected release asset name: $base_name"
+              exit 1
             fi
-            cp "$file" "$destination"
+
+            if [ -e "staged/$base_name" ]; then
+              echo "Duplicate release asset name: $base_name"
+              exit 1
+            fi
+
+            cp "$file" "staged/$base_name"
           done < <(find downloaded-artifacts -type f -print0)
+
+          asset_count="$(find staged -maxdepth 1 -type f | wc -l)"
+
+          if [ "$asset_count" -lt 4 ] || [ "$asset_count" -gt 5 ]; then
+            echo "Expected 4 or 5 release assets, found $asset_count."
+            find staged -maxdepth 1 -type f -printf '%f\n'
+            exit 1
+          fi
+
+          required_assets=(
+            "fyom-${version}-linux-amd64.deb"
+            "fyom-${version}-linux-amd64.tar.gz"
+            "fyom-${version}-windows-x64.zip"
+          )
+
+          for asset in "${required_assets[@]}"; do
+            if [ ! -f "staged/$asset" ]; then
+              echo "Missing required release asset: $asset"
+              exit 1
+            fi
+          done
+
+          macos_zip_count="$(
+            find staged -maxdepth 1 -type f \
+              -name "fyom-${version}-macos-*.zip" |
+              wc -l
+          )"
+
+          if [ "$macos_zip_count" -ne 1 ]; then
+            echo "Expected exactly one macOS .zip asset, found $macos_zip_count."
+            exit 1
+          fi
+
+          echo "Validated release assets:"
           ls -lah staged
+
       - name: Create or update GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.ref_name }}
+          TARGET_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          release_flags=()
+
+          prerelease="false"
+
           if [[ "$TAG_NAME" == *-* ]]; then
-            release_flags+=(--prerelease)
+            prerelease="true"
           fi
+
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release edit "$TAG_NAME" --prerelease
-            gh release upload "$TAG_NAME" staged/* --clobber
+            gh release edit "$TAG_NAME" \
+              --title "$TAG_NAME" \
+              --target "$TARGET_SHA" \
+              --prerelease="$prerelease"
+
+            # This workflow owns the uploaded release assets. Remove existing
+            # assets first so renamed or obsolete files do not remain attached.
+            while IFS= read -r asset_name; do
+              if [ -n "$asset_name" ]; then
+                gh release delete-asset "$TAG_NAME" "$asset_name" --yes
+              fi
+            done < <(
+              gh release view "$TAG_NAME" \
+                --json assets \
+                --jq '.assets[].name'
+            )
+
+            gh release upload "$TAG_NAME" staged/*
           else
+            release_flags=()
+
+            if [ "$prerelease" = "true" ]; then
+              release_flags+=(--prerelease)
+            fi
+
             gh release create "$TAG_NAME" staged/* \
               --title "$TAG_NAME" \
-              --target "${{ github.sha }}" \
+              --target "$TARGET_SHA" \
               --generate-notes \
               "${release_flags[@]}"
           fi
