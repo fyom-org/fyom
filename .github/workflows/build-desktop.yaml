@@ -269,22 +269,26 @@ jobs:
           rm -rf release-assets
           mkdir -p release-assets
 
-          mapfile -t zip_files < <(
-            find release -maxdepth 1 -type f -name '*-macos-*.zip' -print
-          )
-          mapfile -t dmg_files < <(
-            find release -maxdepth 1 -type f -name '*-macos-*.dmg' -print
-          )
+          # macOS ships Bash 3.2, which does not provide mapfile/readarray.
+          # nullglob ensures an unmatched pattern expands to an empty array.
+          shopt -s nullglob
+
+          zip_files=(release/*-macos-*.zip)
+          dmg_files=(release/*-macos-*.dmg)
+
+          echo "Found ${#zip_files[@]} macOS ZIP archive(s)."
+          printf 'ZIP: %s\n' "${zip_files[@]:-}"
+
+          echo "Found ${#dmg_files[@]} macOS DMG image(s)."
+          printf 'DMG: %s\n' "${dmg_files[@]:-}"
 
           if [ "${#zip_files[@]}" -ne 1 ]; then
             echo "Expected exactly one macOS .zip archive, found ${#zip_files[@]}."
-            printf '%s\n' "${zip_files[@]}"
             exit 1
           fi
 
           if [ "${#dmg_files[@]}" -gt 1 ]; then
             echo "Expected at most one macOS .dmg image, found ${#dmg_files[@]}."
-            printf '%s\n' "${dmg_files[@]}"
             exit 1
           fi
 
@@ -294,6 +298,7 @@ jobs:
             cp "${dmg_files[0]}" "release-assets/${asset_prefix}.dmg"
           fi
 
+          echo "Normalized macOS release assets:"
           ls -lah release-assets
 
       - name: Upload macOS artifacts
