@@ -285,7 +285,18 @@
     "fullscreen": "Fullscreen",
     "previousChapter": "Previous chapter",
     "nextChapter": "Next chapter",
-    "hwdecActive": "Active hardware decoder"
+    "hwdecActive": "Active hardware decoder",
+    "browserPlayback": "Browser playback",
+    "controls": "Playback controls",
+    "readyToPlay": "Ready. Press Play to start.",
+    "subtitleSwitchFailed": "Couldn't switch subtitles; kept the previous track.",
+    "exitFullscreen": "Exit fullscreen",
+    "pictureInPicture": "Picture in picture",
+    "exitPictureInPicture": "Exit picture in picture",
+    "screenshot": "Screenshot",
+    "chapters": "Chapters",
+    "pictureInPictureUnsupported": "Picture in picture is not available in this browser.",
+    "controlFailed": "That action failed."
   },
   "admin": {
     "libraries": {

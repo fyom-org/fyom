@@ -5,6 +5,7 @@
     "": {
       "name": "web",
       "dependencies": {
+        "@aimessoft/liberika-web": "0.3.8",
         "ofetch": "1.5.1",
         "pinia": "^3.0.4",
         "vue": "^3.5.38",
@@ -39,6 +40,8 @@
     },
   },
   "packages": {
+    "@aimessoft/liberika-web": ["@aimessoft/liberika-web@0.3.8", "", {}, "sha512-xYmBFyTkXZv9MA3Mx9kaH6lTL90IpvJCoX9ha/k3YIU9+my01zOUKLiT+89L1b/rcCa6/2vfCV8a3Pu/o12sEw=="],
+
     "@asamuzakjp/css-color": ["@asamuzakjp/css-color@5.1.11", "", { "dependencies": { "@asamuzakjp/generational-cache": "^1.0.1", "@csstools/css-calc": "^3.2.0", "@csstools/css-color-parser": "^4.1.0", "@csstools/css-parser-algorithms": "^4.0.0", "@csstools/css-tokenizer": "^4.0.0" } }, "sha512-KVw6qIiCTUQhByfTd78h2yD1/00waTmm9uy/R7Ck/ctUyAPj+AEDLkQIdJW0T8+qGgj3j5bpNKK7Q3G+LedJWg=="],
 
     "@asamuzakjp/dom-selector": ["@asamuzakjp/dom-selector@7.1.1", "", { "dependencies": { "@asamuzakjp/generational-cache": "^1.0.1", "@asamuzakjp/nwsapi": "^2.3.9", "bidi-js": "^1.0.3", "css-tree": "^3.2.1", "is-potential-custom-element-name": "^1.0.1" } }, "sha512-67RZDnYRc8H/8MLDgQCDE//zoqVFwajkepHZgmXrbwybzXOEwOWGPYGmALYl9J2DOLfFPPs6kKCqmbzV895hTQ=="],

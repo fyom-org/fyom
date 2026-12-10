@@ -54,6 +54,7 @@
     "vitest": "^4.1.9"
   },
   "dependencies": {
+    "@aimessoft/liberika-web": "0.3.8",
     "ofetch": "1.5.1",
     "pinia": "^3.0.4",
     "vue": "^3.5.38",

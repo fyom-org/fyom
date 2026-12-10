@@ -285,7 +285,18 @@
     "fullscreen": "全屏",
     "previousChapter": "上一章节",
     "nextChapter": "下一章节",
-    "hwdecActive": "当前硬件解码器"
+    "hwdecActive": "当前硬件解码器",
+    "browserPlayback": "浏览器播放",
+    "controls": "播放控制",
+    "readyToPlay": "已就绪。点击播放开始。",
+    "subtitleSwitchFailed": "无法切换字幕，已保持原字幕轨。",
+    "exitFullscreen": "退出全屏",
+    "pictureInPicture": "画中画",
+    "exitPictureInPicture": "退出画中画",
+    "screenshot": "截图",
+    "chapters": "章节",
+    "pictureInPictureUnsupported": "此浏览器不支持画中画。",
+    "controlFailed": "操作失败。"
   },
   "admin": {
     "libraries": {

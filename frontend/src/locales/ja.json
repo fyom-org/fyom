@@ -285,7 +285,18 @@
     "fullscreen": "フルスクリーン",
     "previousChapter": "前のチャプター",
     "nextChapter": "次のチャプター",
-    "hwdecActive": "アクティブなハードウェアデコーダー"
+    "hwdecActive": "アクティブなハードウェアデコーダー",
+    "browserPlayback": "ブラウザ再生",
+    "controls": "再生コントロール",
+    "readyToPlay": "準備完了。再生を押して開始してください。",
+    "subtitleSwitchFailed": "字幕を切り替えられませんでした。以前のトラックを保持しています。",
+    "exitFullscreen": "全画面を終了",
+    "pictureInPicture": "ピクチャーインピクチャー",
+    "exitPictureInPicture": "ピクチャーインピクチャーを終了",
+    "screenshot": "スクリーンショット",
+    "chapters": "チャプター",
+    "pictureInPictureUnsupported": "このブラウザではピクチャーインピクチャーは利用できません。",
+    "controlFailed": "操作に失敗しました。"
   },
   "admin": {
     "libraries": {
