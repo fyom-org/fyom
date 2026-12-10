@@ -60,7 +60,11 @@ jobs:
 
           git fetch --force --tags origin '+refs/tags/v*:refs/tags/v*'
 
-          matched_release_tags="$(git tag --points-at "$SHA" --list 'v*' | tr '\n' ' ' | sed 's/[[:space:]]*$//' || true)"
+          matched_release_tags="$(
+            git tag --points-at "$SHA" --list 'v*' |
+              tr '\n' ' ' |
+              sed 's/[[:space:]]*$//' || true
+          )"
 
           if [ -n "$matched_release_tags" ]; then
             release_tag_on_sha="true"
@@ -68,8 +72,12 @@ jobs:
 
           should_build="true"
 
-          # Skip duplicate branch-side build when the same commit already has a release tag.
-          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ] && [ "$REF_NAME" = "main" ] && [ "$release_tag_on_sha" = "true" ]; then
+          # Skip the duplicate branch-side build when the same commit already
+          # has a release tag. The tag-triggered workflow publishes the image.
+          if [ "$EVENT_NAME" = "push" ] &&
+             [ "$REF_TYPE" = "branch" ] &&
+             [ "$REF_NAME" = "main" ] &&
+             [ "$release_tag_on_sha" = "true" ]; then
             should_build="false"
           fi
 
@@ -88,7 +96,6 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - preflight
-
     if: needs.preflight.outputs.should_build == 'true'
 
     steps:
@@ -104,7 +111,6 @@ jobs:
           set -euo pipefail
 
           image_name="$(echo "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')"
-
           echo "image_name=$image_name" >> "$GITHUB_OUTPUT"
           echo "Image name: $image_name"
 
@@ -117,12 +123,27 @@ jobs:
             type=ref,event=branch
             type=ref,event=tag
             type=ref,event=pr
-            type=sha,prefix=sha-
           labels: |
             org.opencontainers.image.title=fyom
             org.opencontainers.image.description=fyom server container image
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Verify Docker metadata
+        shell: bash
+        env:
+          DOCKER_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+
+          echo "Generated Docker tags:"
+          printf '%s\n' "$DOCKER_TAGS"
+
+          if printf '%s\n' "$DOCKER_TAGS" |
+             grep -Eq '(^|:)sha-[0-9a-fA-F]+$'; then
+            echo "Unexpected SHA Docker tag generated."
+            exit 1
+          fi
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -140,7 +161,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: docker/Dockerfile
+          file: ${{ env.DOCKERFILE }}
           platforms: linux/amd64
           push: false
           load: true
@@ -161,20 +182,24 @@ jobs:
 
           docker image inspect fyom:ci >/dev/null
 
-          container_id="$(docker run -d \
-            --name fyom-smoke-test \
-            -p 27402:27402 \
-            fyom:ci)"
+          container_id="$(
+            docker run -d \
+              --name fyom-smoke-test \
+              -p 27402:27402 \
+              fyom:ci
+          )"
 
           cleanup() {
             docker logs fyom-smoke-test || true
             docker rm -f "$container_id" >/dev/null 2>&1 || true
           }
+
           trap cleanup EXIT
 
           sleep 5
 
-          if ! docker ps --format '{{.Names}}' | grep -qx 'fyom-smoke-test'; then
+          if ! docker ps --format '{{.Names}}' |
+             grep -qx 'fyom-smoke-test'; then
             echo "Container exited during smoke test."
             exit 1
           fi
@@ -186,7 +211,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: docker/Dockerfile
+          file: ${{ env.DOCKERFILE }}
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -204,7 +229,6 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - preflight
-
     if: >
       needs.preflight.outputs.should_build == 'true' &&
       startsWith(github.ref, 'refs/tags/v')
@@ -222,7 +246,6 @@ jobs:
           set -euo pipefail
 
           image_name="$(echo "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')"
-
           echo "image_name=$image_name" >> "$GITHUB_OUTPUT"
           echo "Image name: $image_name"
 
@@ -252,7 +275,6 @@ jobs:
           set -euo pipefail
 
           gzip -9 /tmp/fyom-${{ github.ref_name }}-linux-amd64.tar
-
           ls -lah /tmp/fyom-${{ github.ref_name }}-linux-amd64.tar.gz
 
       - name: Upload Docker image artifact
