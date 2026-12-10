@@ -109,6 +109,175 @@ tasks:
     cmds:
       - task: build:tarball
 
+  package:linux:deb:
+    desc: "Build Linux .deb package under release/ (needs dpkg-deb; provided by nix develop)"
+    deps:
+      - build:backend
+    cmds:
+      - |
+        bash <<'EOF'
+        set -euo pipefail
+        if ! command -v dpkg-deb >/dev/null 2>&1; then
+          echo "error: dpkg-deb not found; run inside 'nix develop' (dpkg is in the dev shell) or install dpkg-dev"
+          exit 1
+        fi
+
+        ver="{{.VERSION}}"
+        case "$ver" in
+          [0-9]*) deb_ver="$ver" ;;
+          *) deb_ver="0.0.0~$ver" ;;
+        esac
+        arch="$(uname -m)"
+        case "$arch" in
+          x86_64) arch="amd64" ;;
+          aarch64|arm64) arch="arm64" ;;
+        esac
+
+        stage="release/deb-stage"
+        rm -rf "$stage" "release/fyom_${deb_ver}_${arch}.deb"
+        mkdir -p "$stage/DEBIAN" \
+                 "$stage/usr/bin" \
+                 "$stage/usr/share/applications" \
+                 "$stage/usr/share/icons/hicolor/512x512/apps" \
+                 "$stage/usr/share/doc/fyom"
+
+        cp "{{.BUILD_DIR}}/{{.BINARY_NAME}}" "$stage/usr/bin/fyom"
+        chmod 755 "$stage/usr/bin/fyom"
+        cp packaging/linux/fyom.desktop "$stage/usr/share/applications/fyom.desktop"
+        cp build/appicon.png "$stage/usr/share/icons/hicolor/512x512/apps/fyom.png"
+        cp README.md "$stage/usr/share/doc/fyom/README.md"
+
+        cat > "$stage/DEBIAN/control" <<CONTROL
+        Package: fyom
+        Version: $deb_ver
+        Section: video
+        Priority: optional
+        Architecture: $arch
+        Maintainer: fyom contributors
+        Description: fyom - For Your Own Media
+         A lightweight, self-hosted media catalog and resource
+         dispatcher: no transcoding, no scraping. Launch the
+         desktop UI with: fyom --mode desktop
+        CONTROL
+
+        dpkg-deb --root-owner-group --build "$stage" "release/fyom_${deb_ver}_${arch}.deb"
+        rm -rf "$stage"
+        echo "Created release/fyom_${deb_ver}_${arch}.deb"
+        EOF
+
+  package:macos:app:
+    desc: "Build macOS .app bundle (+ zip, and dmg when hdiutil exists) under release/"
+    deps:
+      - build
+    cmds:
+      - |
+        bash <<'EOF'
+        set -euo pipefail
+
+        ver="{{.VERSION}}"
+        arch="$(uname -m)"
+        case "$arch" in
+          x86_64|arm64) ;;
+          *) arch="x86_64" ;;
+        esac
+
+        bin="{{.BIN_DIR}}/{{.APP_NAME}}"
+        if [ ! -f "$bin" ]; then
+          bin="{{.BIN_DIR}}/{{.APP_NAME}}.exe"
+        fi
+        if [ ! -f "$bin" ]; then
+          echo "Binary not found under {{.BIN_DIR}} (run task build first)"
+          exit 1
+        fi
+
+        app="release/fyom.app"
+        rm -rf "$app" "release/fyom-${ver}-macos-${arch}.zip" "release/fyom-${ver}-macos-${arch}.dmg"
+        mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+
+        cp "$bin" "$app/Contents/MacOS/fyom"
+        chmod 755 "$app/Contents/MacOS/fyom"
+        sed "s/__VERSION__/${ver}/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
+
+        # Custom icon needs macOS iconutil+sips; elsewhere the bundle
+        # still launches normally, just without a custom icon.
+        if command -v iconutil >/dev/null 2>&1 && command -v sips >/dev/null 2>&1; then
+          iconset="$(mktemp -d)/fyom.iconset"
+          mkdir -p "$iconset"
+          sips -z 16 16 build/appicon.png --out "$iconset/icon_16x16.png" >/dev/null
+          sips -z 32 32 build/appicon.png --out "$iconset/icon_16x16@2x.png" >/dev/null
+          sips -z 32 32 build/appicon.png --out "$iconset/icon_32x32.png" >/dev/null
+          sips -z 64 64 build/appicon.png --out "$iconset/icon_32x32@2x.png" >/dev/null
+          sips -z 128 128 build/appicon.png --out "$iconset/icon_128x128.png" >/dev/null
+          sips -z 256 256 build/appicon.png --out "$iconset/icon_128x128@2x.png" >/dev/null
+          sips -z 256 256 build/appicon.png --out "$iconset/icon_256x256.png" >/dev/null
+          sips -z 512 512 build/appicon.png --out "$iconset/icon_256x256@2x.png" >/dev/null
+          sips -z 512 512 build/appicon.png --out "$iconset/icon_512x512.png" >/dev/null
+          sips -z 1024 1024 build/appicon.png --out "$iconset/icon_512x512@2x.png" >/dev/null
+          iconutil -c icns "$iconset" -o "$app/Contents/Resources/fyom.icns"
+          rm -rf "$(dirname "$iconset")"
+        else
+          echo "iconutil/sips not found; skipping .icns generation"
+        fi
+
+        # Real ZIP via zip/bsdtar/python fallback (GNU tar -a would
+        # produce a gzip tarball misnamed .zip on Linux).
+        if command -v zip >/dev/null 2>&1; then
+          (cd release && zip -qr "fyom-${ver}-macos-${arch}.zip" fyom.app)
+        elif tar --version 2>/dev/null | grep -qi bsdtar; then
+          (cd release && tar -a -cf "fyom-${ver}-macos-${arch}.zip" fyom.app)
+        else
+          python3 packaging/scripts/make_zip.py "release/fyom-${ver}-macos-${arch}.zip" fyom.app "$app"
+        fi
+        echo "Created release/fyom-${ver}-macos-${arch}.zip (bundle: $app)"
+
+        if command -v hdiutil >/dev/null 2>&1; then
+          hdiutil create -volname fyom -srcfolder "$app" -ov -format UDZO "release/fyom-${ver}-macos-${arch}.dmg" >/dev/null
+          echo "Created release/fyom-${ver}-macos-${arch}.dmg"
+        fi
+        EOF
+
+  package:windows:zip:
+    desc: "Build Windows zip containing fyom.exe under release/"
+    deps:
+      - build
+    cmds:
+      - |
+        bash <<'EOF'
+        set -euo pipefail
+
+        ver="{{.VERSION}}"
+        arch="$(uname -m)"
+        case "$arch" in
+          x86_64|AMD64) arch="x64" ;;
+          aarch64|arm64|ARM64) arch="arm64" ;;
+          *) arch="x64" ;;
+        esac
+
+        bin="{{.BIN_DIR}}/{{.APP_NAME}}.exe"
+        if [ ! -f "$bin" ]; then
+          bin="{{.BIN_DIR}}/{{.APP_NAME}}"
+        fi
+        if [ ! -f "$bin" ]; then
+          echo "Binary not found under {{.BIN_DIR}} (run task build first)"
+          exit 1
+        fi
+
+        stage="release/win-stage"
+        rm -rf "$stage" "release/fyom-${ver}-windows-${arch}.zip"
+        mkdir -p "$stage"
+        cp "$bin" "$stage/fyom.exe"
+        # Real ZIP via zip/bsdtar/python fallback (see macOS task).
+        if command -v zip >/dev/null 2>&1; then
+          (cd "$stage" && zip -q "../fyom-${ver}-windows-${arch}.zip" fyom.exe)
+        elif tar --version 2>/dev/null | grep -qi bsdtar; then
+          tar -a -cf "release/fyom-${ver}-windows-${arch}.zip" -C "$stage" fyom.exe
+        else
+          python3 packaging/scripts/make_zip.py "release/fyom-${ver}-windows-${arch}.zip" fyom.exe "$stage/fyom.exe"
+        fi
+        rm -rf "$stage"
+        echo "Created release/fyom-${ver}-windows-${arch}.zip"
+        EOF
+
   # ================================================
   # Internal helpers
   # ================================================
@@ -412,9 +581,12 @@ tasks:
         fi
 
         rm -rf release/fyom-linux-x86_64
-        mkdir -p release/fyom-linux-x86_64
+        mkdir -p release/fyom-linux-x86_64/share/applications \
+                 release/fyom-linux-x86_64/share/icons/hicolor/512x512/apps
 
         cp "$binary" release/fyom-linux-x86_64/
+        cp packaging/linux/fyom.desktop release/fyom-linux-x86_64/share/applications/
+        cp build/appicon.png release/fyom-linux-x86_64/share/icons/hicolor/512x512/apps/fyom.png
         tar -czf release/fyom-linux-x86_64.tar.gz -C release fyom-linux-x86_64
 
         echo "Created release/fyom-linux-x86_64.tar.gz"

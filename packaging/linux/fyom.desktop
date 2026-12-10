@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=fyom
+Comment=For Your Own Media — media catalog and player launcher
+Exec=fyom --mode desktop
+Icon=fyom
+Categories=AudioVideo;Player;Video;
+Terminal=false
+StartupNotify=false
