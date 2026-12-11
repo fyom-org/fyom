@@ -642,14 +642,14 @@ replace it.
 - [x] Add `/readyz` endpoint for serve/desktop readiness checks
 - [x] Add `/version` endpoint:
       version, commit, build time, Go version, frontend asset hash
-- [ ] Add structured logs for:
+- [x] Add structured logs for:
       - server start
       - database open/migrate
       - library scan start/end
       - import warnings
       - static asset 404s
       - auth failures
-      (status: present — server start, database connected, `rbac_rejected`; missing — migrate log, library scan start/end logs, import-warning logs (persisted to the job summary instead), static-asset 404 logs, 401 auth-failure logs)
+      (all covered: server start, `database migrations complete`, import scan started/finished/cancelled, import parse warnings (count + first sample), static asset not found in serve+desktop handlers, auth_rejected per failure reason)
 
 - [x] Add debug-safe startup diagnostics:
       data directory, DB path, web asset mode, listening address
