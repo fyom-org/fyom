@@ -356,3 +356,12 @@ in CI; `.deb` versions are normalized to start with a digit).
 Bundles are currently **unsigned** (no code signing/notarization —
 Gatekeeper/SmartScreen warnings expected; tracked in ROADMAP
 Production Phase 4).
+
+### Secure deployment expectations
+
+fyom ships no built-in TLS and no token revocation list; deployment hardening is the operator's responsibility.
+
+- **Exposure level**: the desktop app binds no TCP port (in-process handler), so its trust boundary is the local OS user. Serve mode binds the configured host and port (default 0.0.0.0:27402 from `configs/fyom.yaml`): treat LAN exposure as trusted-network only, and never expose a plain-HTTP instance to the public internet.
+- **TLS and reverse proxies**: terminate HTTPS at a reverse proxy (for example Caddy or nginx) in front of serve mode. This is also required for in-page playback, which needs a secure context (localhost or HTTPS). Preserve the Authorization header, disable proxy caching for `/api/`, and allow Range requests and long timeouts so local-provider streaming through fyom keeps working.
+- **Auth boundaries**: browser sessions are stateless JWTs (access token 24h, refresh 168h by default) rechecked against the DB on every request, so deleted users and role changes take effect immediately; password changes do not revoke existing tokens. Rotating `FYOM_AUTH_JWT_SECRET` invalidates every session at once. The desktop runtime trusts the local OS user, and external playback is desktop-only (a server host never launches a player on a client's request).
+- **Data safety**: back up with `./dist/fyom --mode backup --backup-path PATH` (a consistent `VACUUM INTO` snapshot, safe while the server runs; the destination must not already exist). Protect read permissions on the database file and `configs/fyom.yaml`: the DB contains password hashes and the persisted JWT secret when none is configured.

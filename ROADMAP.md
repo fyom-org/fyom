@@ -664,7 +664,7 @@ replace it.
       `parse_warnings`, and `duration_ms` from persisted import jobs,
       while `done_items` / `total_items` progress counters remain intact.
 
-### 9.6 Configuration & Data Safety
+### 9.6 Configuration & Data Safety ✅
 
 > fyom should provide safe operational defaults for self-hosted users.
 > The minimum target is not "perfect security", but reliable safety rails:
@@ -681,11 +681,11 @@ replace it.
       CLI flags > env vars > config file > defaults
       (documented in `docs/ARCHITECTURE.md` §9; implemented in `internal/config` via koanf)
 
-- [ ] Validate data directory permissions on startup
-      (status: data dirs are auto-created with `MkdirAll` 0755 on the db/bootstrap/run paths; no explicit writability/permission validation beyond open failures)
+- [x] Validate data directory permissions on startup
+      (parent dir auto-created, then a write probe verifies writability with an actionable error)
 
-- [ ] Add DB backup/export command or documented manual backup path
-      (status: no backup command or operator doc yet; manual DB+WAL copy is noted only in `docs/e2e-debug-guide.md` §2)
+- [x] Add DB backup/export command or documented manual backup path
+      (`--mode backup --backup-path` writes a VACUUM INTO snapshot; destination must not exist)
 
 - [x] Add safe shutdown handling:
       stop scheduler, finish in-flight import safely, close DB
@@ -709,12 +709,12 @@ replace it.
       - old sessions must not survive identity-store replacement
       - auth truth must remain anchored to current DB state
 
-- [ ] Document secure deployment expectations for self-hosted use:
+- [x] Document secure deployment expectations for self-hosted use:
       - local-only vs LAN vs public exposure
       - reverse proxy / TLS expectations
       - desktop sidecar vs browser runtime auth boundaries
       - safe handling of long-lived browser sessions
-      (status: no deployment/security doc in tree yet)
+      (docs/ARCHITECTURE.md Section 10, Secure deployment expectations)
 
 - [x] Add config documentation for:
       - data directory
@@ -773,7 +773,7 @@ replace it.
 > - Historical corrupted DB rows from pre-fix importer output are now
 >   covered by the repair service (see 9.2 follow-up notes).
 
-### 9.8 First-Run Bootstrap & Entry Routing Simplification
+### 9.8 First-Run Bootstrap &amp; Entry Routing Simplification ✅ (superseded)
 
 > **Superseded.** The generated-admin bootstrap, the blocking
 > password-change modal, and the desktop bootstrap session described
