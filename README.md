@@ -9,7 +9,7 @@
 [![Status](https://img.shields.io/badge/Status-Alpha-orange.svg)]()
 [![Go](https://img.shields.io/badge/Go-v1.27+-00add8.svg?logo=go)](https://go.dev)
 [![Vue](https://img.shields.io/badge/Vue-v3-42b883.svg?logo=vuedotjs)](https://vuejs.org)
-[![MyGo](https://img.shields.io/badge/MyGo-v1.0.0--beta.9-blue)](https://github.com/egoist/mygo)
+[![MyGo](https://img.shields.io/badge/MyGo-v1.0.0--beta.11-blue)](https://github.com/egoist/mygo)
 
 </div>
 
@@ -38,7 +38,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 **Two modes, one binary:**
 
 - **Server/Headless** — `./dist/fyom` (default `--mode serve`), browser opens `http://your-server:27402`, done.
-- **Desktop** — MyGo shell wraps the same UI; playback is in-browser via Liberika (WASM), same as server mode.
+- **Desktop** — MyGo shell wraps the same UI in a native window; in-page Liberika playback where the WebView supports it, otherwise external-player launch (desktop only).
 
 ---
 
@@ -92,9 +92,12 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 - Dashboard with "Continue Watching", "Want to Watch", "Recently Added" rows (CSS scroll-snap horizontal)
 - Media detail pages: immersive backdrop, cast avatars, guest stars, guest star sections, technical metadata
 - Logo rendering (clearlogo.png / logo.png auto-discovery)
+- Multiple versions of the same movie (Jellyfin-style) with a version picker on detail/play pages
 
 **Playback**
-- Liberika (WASM) in-browser player: raw MKV via FFmpeg WASM demux + WebCodecs decode, ASS subtitles/fonts via libass (browser + desktop modes)
+- Liberika (WASM) in-browser player: raw MKV via FFmpeg WASM demux + WebCodecs decode, ASS subtitles/fonts via libass (serve/browser modes)
+- Desktop external-player fallback: when the WebView lacks WebCodecs (e.g. Linux WebKitGTK) or the codec is unsupported, launch a detected native player (mpv/VLC-class) with the file path and saved resume position — desktop runtime only, never launched by a server host
+- Capability probe (Worker + OffscreenCanvas) diagnoses in-page playback support up front instead of failing mid-stream
 - Presigned URLs (HMAC-SHA256, path-bound signatures) — works with S3, local disk, CDN
 - Watch progress tracking with auto-status transitions (none → watching → watched)
 
@@ -152,7 +155,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 
 - **Go** 1.27+
 - **Bun** (package manager & script runner; provided by `nix develop`) + **Node.js ≥26** (some build scripts call `node` directly)
-- **MyGo desktop prerequisites** (Linux only): GTK 4.14+ and WebKitGTK 6.0 (`nix develop` provides them)
+- **MyGo desktop prerequisites** (Linux only): GTK 4 and WebKitGTK 6.0 (`nix develop` provides them)
 - **Task** — `go install github.com/go-task/task/v3/cmd/task@latest`
 - **Nix (Optional but recommended)** — <https://nixos.org> (Use `nix develop` to get into full development environment)
 
@@ -190,7 +193,7 @@ task dev:desktop
 ### Verify It Works
 
 ```bash
-# Run all Go tests
+# Run Go + frontend tests
 task test
 
 # Run frontend unit tests
@@ -199,6 +202,29 @@ cd frontend && bunx vitest run
 # Smoke test (production bundle)
 task test:smoke
 ```
+
+---
+## Downloads
+
+Tagged releases on GitHub include desktop binaries for:
+
+| Platform | Assets |
+|---|---|
+| Linux amd64 / arm64 | `fyom-VERSION-linux-ARCH.deb`, `fyom-VERSION-linux-ARCH.tar.gz` |
+| macOS arm64 / Intel (x64) | `fyom-VERSION-macos-ARCH.zip` / `.dmg` (`fyom.app` bundle) |
+| Windows x64 | `fyom-VERSION-windows-x64.zip` (`fyom.exe`) |
+
+Linux packages install `/usr/bin/fyom` plus a desktop entry (`fyom --mode desktop`); tarballs contain the binary, desktop entry, and icon. macOS bundles are **unsigned**: Gatekeeper warns on first launch (right-click, Open, bypasses). Windows SmartScreen warnings are likewise expected.
+
+### Docker
+
+Multi-arch server image (linux/amd64 + linux/arm64):
+
+```bash
+docker run -d --name fyom -p 27402:27402 -v fyom-data:/app/data ghcr.io/fyom-org/fyom:TAG
+```
+
+Data persists in the `/app/data` volume (SQLite at `/app/data/fyom.db`); open `http://localhost:27402/` and register the first account as admin. Release tags also attach per-arch image tarballs (`fyom-TAG-linux-ARCH.tar.gz`). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) Section 10.
 
 ---
 
@@ -307,6 +333,8 @@ contract (auth, admin, system). Highlights:
 | `GET`/`PUT` | `/media/:id/progress` | Watch progress (`{position,duration,finished}` or `{played:true}`) |
 | `GET`/`PUT` | `/media/:id/status` | User status (watching/want_to_watch/watched/dropped/none) |
 | `GET` | `/media/:id/stream` | Presigned stream (Range supported; signed URL, not JWT) |
+| `GET` | `/media/external-players` | Detected external players (desktop runtime only; 404 in serve mode) |
+| `POST` | `/media/:id/external-play` | Launch external player at saved position (desktop runtime only) |
 | `GET` | `/media/:id/poster` · `/backdrop` · `/logo` | Poster / backdrop / logo (signed URL) |
 | `GET` | `/admin/*` | Stats, settings, libraries, permissions, providers (admin only) |
 | `GET` | `/health` · `/version` (also `/healthz`, `/readyz`) | Health check / build info |
@@ -317,9 +345,11 @@ contract (auth, admin, system). Highlights:
 
 ```
 fyom/
-├── cmd/fyom/              # Main entry point (--mode serve|desktop)
+├── cmd/fyom/              # Main entry point (--mode serve|desktop|repair)
 ├── configs/               # fyom.yaml only (desktop fyom-desktop.json is per-user, not committed)
-├── build/                 # App icon source asset (packaging TBD)
+├── build/                 # App icon source asset
+├── packaging/           # Linux .desktop entry, macOS Info.plist, zip helper
+├── docker/              # Multi-arch server image (Dockerfile + entrypoint)
 ├── frontend/              # Vue 3 frontend
 │   ├── src/
 │   │   ├── views/         # PlayerView, LibraryView, DashboardView, admin views
@@ -337,6 +367,7 @@ fyom/
 │   ├── handler/           # HTTP handlers (Chi)
 │   ├── middleware/        # Auth, CORS, error, permissions
 │   ├── model/             # Data models
+│   ├── pathguard/           # Filesystem path validation (allowed roots, symlink-safe)
 │   ├── playback/          # External-player invoker (fire-and-forget)
 │   ├── provider/          # MediaProvider interface + registry (Local, S3)
 │   ├── repository/        # Database access layer
@@ -344,12 +375,14 @@ fyom/
 │   ├── version/           # Build-time version variables
 │   └── server/            # HTTP server setup & graceful shutdown
 ├── pkg/
-│   ├── errors/            # Taxonomy of 51 error codes across 7 domains
+│   ├── errors/            # Taxonomy of 53 error codes across 9 domains
 │   ├── locale/            # Supported locales validation
 │   ├── logger/            # slog setup
 │   ├── presign/           # HMAC-SHA256 path-bound URL signer
 │   └── response/          # Standard API response envelope (error_code + message)
 ├── migrations/            # Embedded SQL migrations
+├── scripts/             # Smoke test and helper scripts
+├── test/                # Integration tests
 └── Taskfile.yml           # Build, dev, test, lint, CI tasks
 ```
 
