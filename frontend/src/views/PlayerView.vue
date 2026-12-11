@@ -133,8 +133,8 @@
                 <span class="sr-only">{{ $t('player.subtitles') }}</span>
                 <select class="pill-select" :value="selectedSubtitleValue" :disabled="!ready || busy" @change="selectSubtitleFromInput">
                   <option value="off">{{ $t('player.subtitlesOff') }}</option>
-                  <option v-for="track in subtitleTracks" :key="track.id" :value="String(track.id)">{{ formatTrackLabel(track) }}</option>
                   <option v-for="sub in externalSubtitles" :key="`ext-${sub.index}`" :value="`ext:${sub.index}`">{{ formatExternalSubtitleLabel(sub) }}</option>
+                  <option v-for="track in subtitleTracks" :key="track.id" :value="String(track.id)">{{ formatTrackLabel(track) }}</option>
                 </select>
               </label>
 
@@ -172,9 +172,10 @@ import {
 } from '@/api/library';
 import type { ExternalSubtitle } from '@/api/library';
 import { resolveResourceUrl } from '@/lib/runtime/resource';
+import { pickDefaultExternalSubtitle } from '@/lib/player/externalSubtitle';
 
 const route = useRoute();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const mediaId = computed(() => {
   const id = route.params.id;
@@ -673,8 +674,11 @@ async function loadExternalSubtitles(player: LiberikaPlayer): Promise<void> {
     externalSubtitles.value = [];
     return;
   }
-  const defaultSub = externalSubtitles.value.find((sub) => sub.default);
-  if (defaultSub && (player.info?.subtitleTrack ?? null) === null) {
+  // External sidecars always outrank embedded tracks: apply the picked
+  // external subtitle even though liberika preselects the first embedded
+  // ASS track on open. A failure here leaves that preselection untouched.
+  const defaultSub = pickDefaultExternalSubtitle(externalSubtitles.value, locale.value);
+  if (defaultSub) {
     try {
       await applyExternalSubtitle(player, defaultSub.index);
     } catch (err) {
