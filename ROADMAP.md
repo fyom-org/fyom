@@ -542,7 +542,7 @@ replace it.
       keep real-media corpus coverage opt-in via environment variable
       (`FYOM_TEST_MEDIA_ROOT`) rather than hardcoded `/root/...` paths
 
-- [ ] Add API response snapshot tests for `MediaItemResponse`
+- [ ] Add API response snapshot tests for `MediaItemResponse` (no snapshot/golden tests in tree yet)
 
 - [ ] Add tests for:
       - actors filtering
@@ -550,6 +550,7 @@ replace it.
       - logo URL generation
       - extended metadata fields
       - admin media grouping
+     (status: actors filtering and logo presign/discovery covered; guest-star filtering, extended-metadata, and admin media grouping tests still missing)
 
 - [x] Ensure admin and non-admin authorization behavior is covered:
       - unauthenticated access to admin routes is rejected
@@ -572,6 +573,7 @@ replace it.
 
 - [ ] Ensure `MediaColumns` constant is used consistently
       for SELECT/Scan safety
+      (canonical `MediaColumns` is used by the paged/admin lists; JOIN/subset queries in `user_media_status.go`, `watch_progress.go`, and `media.go` still hand-list columns)
 
 > **Follow-up notes:**
 > - This section is intentionally focused on DB-backed auth truth and
@@ -598,6 +600,7 @@ replace it.
 - [ ] Add production-mode frontend smoke test:
       load app, login, open library, open media detail,
       open episode detail, open settings
+      (status: `task test:smoke` covers embedded assets only; existing Playwright e2e covers auth routing only — the login → library → detail → episode → settings flow is still missing)
 
 - [ ] Verify dynamic route chunks load correctly in fresh/incognito browser
 
@@ -609,6 +612,7 @@ replace it.
       - provider unavailable
       - failed import job
       - missing poster/backdrop/logo
+      (status: library empty state exists; per-surface audit incomplete)
 
 - [ ] Responsive design improvements (mobile-friendly catalog)
 
@@ -618,6 +622,7 @@ replace it.
       - detail backdrop
       - episode list
       - admin library page
+      (status: responsive `@media` rules present in grid/cards/detail/admin layouts; `EpisodeList` has none yet)
 
 - [ ] Normalize frontend API error handling
       with consistent toast/error display
@@ -634,7 +639,7 @@ replace it.
 ### 9.5 Observability & Diagnostics
 
 - [x] Add `/healthz` endpoint
-- [x] Add `/readyz` endpoint for future Tauri sidecar readiness
+- [x] Add `/readyz` endpoint for serve/desktop readiness checks
 - [x] Add `/version` endpoint:
       version, commit, build time, Go version, frontend asset hash
 - [ ] Add structured logs for:
@@ -644,6 +649,7 @@ replace it.
       - import warnings
       - static asset 404s
       - auth failures
+      (status: present — server start, database connected, `rbac_rejected`; missing — migrate log, library scan start/end logs, import-warning logs (persisted to the job summary instead), static-asset 404 logs, 401 auth-failure logs)
 
 - [x] Add debug-safe startup diagnostics:
       data directory, DB path, web asset mode, listening address
@@ -671,12 +677,15 @@ replace it.
 > understanding, especially for local-network, family/shared, and
 > accidentally-public self-hosted deployments.
 
-- [ ] Define production config precedence:
+- [x] Define production config precedence:
       CLI flags > env vars > config file > defaults
+      (documented in `docs/ARCHITECTURE.md` §9; implemented in `internal/config` via koanf)
 
 - [ ] Validate data directory permissions on startup
+      (status: data dirs are auto-created with `MkdirAll` 0755 on the db/bootstrap/run paths; no explicit writability/permission validation beyond open failures)
 
 - [ ] Add DB backup/export command or documented manual backup path
+      (status: no backup command or operator doc yet; manual DB+WAL copy is noted only in `docs/e2e-debug-guide.md` §2)
 
 - [x] Add safe shutdown handling:
       stop scheduler, finish in-flight import safely, close DB
@@ -705,13 +714,15 @@ replace it.
       - reverse proxy / TLS expectations
       - desktop sidecar vs browser runtime auth boundaries
       - safe handling of long-lived browser sessions
+      (status: no deployment/security doc in tree yet)
 
-- [ ] Add config documentation for:
+- [x] Add config documentation for:
       - data directory
       - server address
       - auth/session settings
       - library paths
       - object storage providers
+      (covered by README Configuration section + `docs/ARCHITECTURE.md` §9)
 
 > **Follow-up notes:**
 > - This section is not intended to introduce full enterprise-grade
@@ -1238,9 +1249,10 @@ errors), `web/src/main.ts`, `web/index.html`, `pkg/response/response.go`,
       embedded tracks: one is loaded by default on open (default
       flag → UI-language match → first), and manual selection can
       still switch to embedded tracks or Off
-- [ ] Browser codec limits apply (e.g. HEVC Rext undecodable in
-      Chrome/Linux WebCodecs); fyom does not transcode by design, so
-      such files surface a playback error instead of playing
+- [x] Browser codec limits accepted as a known limitation (e.g. HEVC
+      ReXt undecodable in Chrome/Linux WebCodecs); fyom does not
+      transcode by design, so such files surface a playback error
+      in-browser — desktop mitigates via the external-player fallback
 - [x] **Liberika in the MyGo desktop shell verified infeasible on
       Linux WebKitGTK (2026-12-11)** - in-page WASM playback does not
       work there; browser playback is unaffected
@@ -1276,8 +1288,9 @@ errors), `web/src/main.ts`, `web/index.html`, `pkg/response/response.go`,
 > `docs/ARCHITECTURE.md` §9 and `docs/desktop-config.md`). Where any
 > section below conflicts with the code, **the code wins**; the
 > living architecture doc is `docs/ARCHITECTURE.md`.
-> The external-player launcher (`open_external_player`) is likewise
-> gone: playback is in-page via Liberika (see 9.10).
+> The old external-player launcher (`open_external_player`) is likewise
+> gone; playback is in-page via Liberika by default, with a desktop-only
+> external-player fallback (see 9.10).
 
 ## Production Phase 1: Desktop Shell & Tauri & fyom-desktop config ✅
 
@@ -1468,36 +1481,36 @@ More info about this Phase:
 #### 1. Scaffolding & Core Integration
 - [x] Purge `src-tauri/` directory, Rust dependencies, and Tauri configuration files.
 - [x] Initialize Wails project structure (`desktop.go`, `wails.json`).
-- [ ] Bind Wails `OnStartup` and `OnShutdown` lifecycle hooks to Go's DB initialization and graceful shutdown logic.
-- [ ] Embed Vue `dist/` directory via `//go:embed` and register it with Wails `AssetServer`.
-- [ ] Enable tray for Wails in fyom desktop mode
+- [x] Bind Wails `OnStartup` and `OnShutdown` lifecycle hooks to Go's DB initialization and graceful shutdown logic (done via MyGo Phase 5: `cmd/fyom/desktop.go` lifecycle + `internal/app` bootstrap shutdown)
+- [x] Embed Vue `dist/` directory via `//go:embed` and register it with Wails `AssetServer`. (embedded via go:embed; served in-process through the `mygo://` protocol handler — see Phase 5)
+- [x] Enable tray for Wails in fyom desktop mode (MyGo tray Show/Quit, Phase 5)
 
 #### 2. API Routing & AssetServer Interception
-- [ ] Implement Wails custom `AssetServer` request handler.
-- [ ] Route all `/api/v1/*` requests directly to the existing Go Chi router in-memory.
-- [ ] Serve static frontend assets for all non-API routes directly from the embedded `fs.FS`.
-- [ ] Ensure frontend Vue code requires zero changes (standard `fetch('/api/v1/...')` works transparently).
-- [ ] Preserve dual-mode capability: `./fyom serve` (headless HTTP server) vs Wails desktop execution.
+- [x] Implement Wails custom `AssetServer` request handler. (`internal/desktop.NewHandler` served via the mygo protocol)
+- [x] Route all `/api/v1/*` requests directly to the existing Go Chi router in-memory. (desktop mode: in-process Chi handler, no TCP port)
+- [x] Serve static frontend assets for all non-API routes directly from the embedded `fs.FS`. (embedded frontend FS in the `internal/desktop` handler)
+- [x] Ensure frontend Vue code requires zero changes (standard `fetch('/api/v1/...')` works transparently). (same-origin requests at `mygo://localhost/` in desktop mode)
+- [x] Preserve dual-mode capability: `--mode serve` (headless HTTP server) vs desktop execution.
 
 #### 3. Build Workflow & Config Resolution
 - [x] Update `Taskfile.yml`: replace Tauri build commands with wails.
 - [x] Update `flake.nix`: remove Rust + Tauri toolchain and introduce `wails3`
-- [ ] Fix and maintain build & release workflows for all build targets.
-- [ ] Consolidate desktop player configuration into Go-native structs, loading from `fyom-desktop.json` or environment variables (`FYOM_EXTERNAL_PLAYER`, etc.) without Rust intervention.
+- [x] Fix and maintain build & release workflows for all build targets. (CI builds Linux amd64/arm64, macOS arm64/x64, Windows x64 plus multi-arch Docker; packaging in Phase 5)
+- [x] Consolidate desktop player configuration into Go-native structs, loading from `fyom-desktop.json` or environment variables (`FYOM_EXTERNAL_PLAYER`, etc.) without Rust intervention. (`internal/desktop/config.go` + `FYOM_EXTERNAL_PLAYER*` env overrides; see `docs/desktop-config.md`)
 
 > **Superseded (2026-12-11).** The lean file-URI playback below was not
 > adopted; playback unified on in-page Liberika (9.10) and the external
 > player launcher was removed. Its path-validation steps were adopted
-> for server-side file serving (9.6). An external-player fallback is a
-> planned later iteration, user-selected.
+> for server-side file serving (9.6). An external-player fallback has
+> since shipped as a later, user-selected iteration (see 9.10).
 
 #### 4. LocalProvider Lean Playback (Direct File URI)
-- [ ] Define `PlaybackURIResolver` interface and `PlaybackInfo` struct (simplified, no IPC fields).
-- [ ] Implement `LocalFileResolver` with strict security checks: `filepath.Clean` prefix validation + `filepath.EvalSymlinks` re-validation against `AllowedRoots`.
-- [ ] Implement cross-platform `localPathToFileURI` using `url.URL` for safe percent-encoding (handling Windows drive letters `C:/` and UNC paths `//NAS/`).
-- [ ] Implement lean `PlayerInvoker`: translates `PlaybackInfo` to `exec.Command`, calls `cmd.Start()`, and immediately detaches.
-- [ ] Remove all mpv JSON RPC, Unix Socket, and Windows Named Pipe communication code.
-- [ ] Remove backend logic for real-time progress polling and `watch_progress` auto-updating during local desktop playback.
+- [x] Define `PlaybackURIResolver` interface and `PlaybackInfo` struct (simplified, no IPC fields). (superseded — not adopted; resolution lives in the desktop handler + `internal/pathguard`)
+- [x] Implement `LocalFileResolver` with strict security checks: `filepath.Clean` prefix validation + `filepath.EvalSymlinks` re-validation against `AllowedRoots`. (equivalent checks in `internal/pathguard`; see 9.6)
+- [x] Implement cross-platform `localPathToFileURI` using `url.URL` for safe percent-encoding (handling Windows drive letters `C:/` and UNC paths `//NAS/`). (superseded — `file://` URIs rejected by decision; plain absolute argv paths are passed instead, see note above)
+- [x] Implement lean `PlayerInvoker`: translates `PlaybackInfo` to `exec.Command`, calls `cmd.Start()`, and immediately detaches. (`internal/playback` fire-and-forget launcher)
+- [x] Remove all mpv JSON RPC, Unix Socket, and Windows Named Pipe communication code. (no such code exists in the tree)
+- [x] Remove backend logic for real-time progress polling and `watch_progress` auto-updating during local desktop playback. (external playback has no live sync; resume position is seeded from the DB at launch)
 
 
 ### Positive Consequences
@@ -1530,14 +1543,14 @@ More info about this Phase:
 > database. Revisit only after alpha if the read-only stance changes.
 
 - [x] Server-side genre filtering (query param, not client-side; done via `json_each()` membership filters - see Architecture Note)
-- [ ] Show-level status aggregation
-- [ ] by-status pagination
-- [ ] Code signing / notarization
+- [ ] Show-level status aggregation (status is per media item today; no show-level rollup)
+- [ ] by-status pagination (`GetItemsByStatus` is limit-only; no page/offset)
+- [ ] Code signing / notarization (still unsigned — see `docs/ARCHITECTURE.md` §10)
 
 ## Production Phase 5: Desktop Migration: Wails3 to MyGo ✅
 
 > The desktop shell moved from Wails v3 (`github.com/wailsapp/wails/v3`,
-> alpha) to MyGo (`github.com/egoist/mygo v1.0.0-beta.9`, pure Go, no cgo).
+> alpha) to MyGo (`github.com/egoist/mygo v1.0.0-beta.11`, pure Go, no cgo).
 > Same single-binary, single-process shape: the Vue frontend and the Chi
 > API are served in-process — now through MyGo's `mygo` protocol scheme
 > (`mygo.Protocol.Handle("mygo", handler)`) instead of Wails' AssetServer.
@@ -1550,7 +1563,7 @@ More info about this Phase:
 - [x] Delete Wails scaffolding (`build/{darwin,windows,linux,android,ios,docker}`,
       `build/config.yml`, `cmd/fyom/wails.json`, `nix/wails3.nix`,
       generated `frontend/bindings`); remove wails3 from Taskfile/flake/CI
-- [x] CI platform jobs build with `task build:desktop` on native runners
+- [x] CI platform jobs build with `task build:desktop` (CGO off, cross-compiled per-arch on one runner per OS)
       (Tauri/Rust leftovers removed); artifact is the plain `dist/fyom` binary
 - [x] Go baseline raised 1.26.3 → 1.27.3 (MyGo requires Go ≥ 1.27)
 - [x] Release packaging: Linux `.deb`, macOS `.app` (+ zip, and dmg
@@ -1561,12 +1574,13 @@ More info about this Phase:
       BUILDPLATFORM stages and published by CI, plus per-arch
       tarballs
 
-> Trade-offs: Linux desktop requires GTK 4.14+ and WebKitGTK 6.0 at runtime
-> (the Nix dev shell provides them). Playback is now in-page via the
-> Liberika WASM player (the external launcher was removed); whether
-> WebKitGTK exposes sufficient WebCodecs support in the MyGo shell
-> remains to be verified on desktop (see 9.10). Packaging uses the
-> Taskfile packaging tasks above rather than the `mygo` CLI.
+> Trade-offs: Linux desktop requires GTK 4 and WebKitGTK 6.0 at runtime
+> (the Nix dev shell provides them). Liberika in-page playback was
+> verified infeasible on Linux WebKitGTK (2026-12-11, see 9.10); desktop
+> playback therefore falls back to a user-selected external player
+> (desktop runtime only), while browser playback remains in-page.
+> Packaging uses the Taskfile packaging tasks above rather than the
+> `mygo` CLI.
 > See [docs/move-wails-to-mygo.md](docs/move-wails-to-mygo.md).
 
 ---
@@ -1585,7 +1599,7 @@ More info about this Phase:
 
 - [ ] Local network discovery (find other fyom nodes on LAN via mDNS)
 - [ ] FTS5 full-text search (SQLite virtual table for sub-second search)
-- [ ] Collection / franchise grouping (from set_name field)
+- [ ] Collection / franchise grouping (from set_name field) (set/collection metadata is displayed on the detail page; collection browse/grouping not implemented)
 - [ ] Deduplication detection (same movie in multiple libraries)
 - [ ] Global search across local, object storage, and federated providers
 
