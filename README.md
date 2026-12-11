@@ -158,6 +158,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 - **MyGo desktop prerequisites** (Linux only): GTK 4 and WebKitGTK 6.0 (`nix develop` provides them)
 - **Task** — `go install github.com/go-task/task/v3/cmd/task@latest`
 - **Nix (Optional but recommended)** — <https://nixos.org> (Use `nix develop` to get into full development environment)
+  Nix dev shell covers Linux (amd64/arm64) and Apple Silicon; on Intel Macs install Go/Bun/Node/Task directly (versions as in the macOS CI job).
 
 ### Server / Headless Mode
 
