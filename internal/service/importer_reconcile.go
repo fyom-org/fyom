@@ -298,6 +298,16 @@ func (imp *Importer) reconcileMovie(ctx context.Context, c *ImportCandidate) (*R
 		movieItem.MetadataSource = metadataSource
 	}
 
+	if len(c.Versions) > 1 {
+		movieItem.VersionGroupID = movieID
+		movieItem.VersionIsDefault = true
+		for _, v := range c.Versions {
+			if v.Path == videoPath {
+				movieItem.VersionLabel = v.Label
+			}
+		}
+	}
+
 	if logoPath := FindLogoPath(c.RootPath); logoPath != "" {
 		movieItem.LogoPath = logoPath
 	}
@@ -308,6 +318,12 @@ func (imp *Importer) reconcileMovie(ctx context.Context, c *ImportCandidate) (*R
 		}
 	} else {
 		if err := imp.mediaRepo.Create(ctx, movieItem); err != nil {
+			return nil, err
+		}
+	}
+
+	if len(c.Versions) > 1 {
+		if err := imp.persistMovieVersions(ctx, c, movieItem); err != nil {
 			return nil, err
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/fyom/fyom/internal/model"
@@ -42,7 +43,7 @@ const MediaColumns = `id, type, title, sort_title, year, overview, rating, durat
         video_width, video_height, video_duration_seconds, audio_codec, audio_channels,
         subtitle_languages, aired, logo_path, language, country_code, custom_rating,
         collection_number, end_date, release_date, display_order, original_title,
-        user_rating, date_added, last_played, playcount`
+        user_rating, date_added, last_played, playcount, version_group_id, version_label, version_is_default`
 
 const mediaColumns = MediaColumns
 
@@ -54,9 +55,20 @@ const mediaInsertColumns = `(id, type, title, sort_title, year, overview, rating
         video_width, video_height, video_duration_seconds, audio_codec, audio_channels,
         subtitle_languages, aired, logo_path, language, country_code, custom_rating,
         collection_number, end_date, release_date, display_order, original_title,
-        user_rating, date_added, last_played, playcount)`
+        user_rating, date_added, last_played, playcount, version_group_id, version_label, version_is_default)`
 
-const mediaInsertPlaceholders = `(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+// mediaInsertPlaceholders is built in init() from mediaInsertColumns so
+// the placeholder count can never drift from the column list.
+var mediaInsertPlaceholders string
+
+func init() {
+	columns := strings.Count(mediaInsertColumns, ",") + 1
+	parts := make([]string, columns)
+	for i := range parts {
+		parts[i] = "?"
+	}
+	mediaInsertPlaceholders = "(" + strings.Join(parts, ", ") + ")"
+}
 
 func nullableParentID(parentID string) any {
 	if parentID == "" {
@@ -131,6 +143,8 @@ func scanMediaItem(scanner interface{ Scan(dest ...any) error }, m *model.MediaI
 	var userRating sql.NullFloat64
 	var dateAdded, lastPlayed sql.NullString
 	var playcount sql.NullInt64
+	var versionGroupID, versionLabel sql.NullString
+	var versionIsDefault sql.NullInt64
 
 	if err := scanner.Scan(
 		&m.ID,
@@ -191,6 +205,9 @@ func scanMediaItem(scanner interface{ Scan(dest ...any) error }, m *model.MediaI
 		&dateAdded,
 		&lastPlayed,
 		&playcount,
+		&versionGroupID,
+		&versionLabel,
+		&versionIsDefault,
 	); err != nil {
 		return err
 	}
@@ -249,6 +266,9 @@ func scanMediaItem(scanner interface{ Scan(dest ...any) error }, m *model.MediaI
 	m.DateAdded = stringFromNullString(dateAdded)
 	m.LastPlayed = stringFromNullString(lastPlayed)
 	m.Playcount = intFromNullInt64(playcount)
+	m.VersionGroupID = stringFromNullString(versionGroupID)
+	m.VersionLabel = stringFromNullString(versionLabel)
+	m.VersionIsDefault = versionIsDefault.Valid && versionIsDefault.Int64 == 1
 
 	return nil
 }
@@ -444,6 +464,9 @@ func (r *MediaRepository) Create(ctx context.Context, m *model.MediaItem) error 
 			m.DateAdded,
 			m.LastPlayed,
 			m.Playcount,
+			m.VersionGroupID,
+			m.VersionLabel,
+			boolToInt(m.VersionIsDefault),
 		)
 
 		return err
@@ -482,7 +505,7 @@ func (r *MediaRepository) Update(ctx context.Context, m *model.MediaItem) error 
             aired = ?, logo_path = ?, language = ?, country_code = ?,
             custom_rating = ?, collection_number = ?, end_date = ?, release_date = ?,
             display_order = ?, original_title = ?, user_rating = ?, date_added = ?,
-            last_played = ?, playcount = ?
+            last_played = ?, playcount = ?, version_group_id = ?, version_label = ?, version_is_default = ?
             WHERE id = ?`,
 			m.Title,
 			m.SortTitle,
@@ -538,6 +561,9 @@ func (r *MediaRepository) Update(ctx context.Context, m *model.MediaItem) error 
 			m.DateAdded,
 			m.LastPlayed,
 			m.Playcount,
+			m.VersionGroupID,
+			m.VersionLabel,
+			boolToInt(m.VersionIsDefault),
 			m.ID,
 		)
 
@@ -637,7 +663,7 @@ func (r *MediaRepository) Count(ctx context.Context) (int, error) {
 // GetEpisodesByShowID returns all episodes for a given show, sorted by season and episode.
 func (r *MediaRepository) GetEpisodesByShowID(ctx context.Context, showID string) ([]model.MediaItem, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT id, type, title, season, episode, duration, overview, poster_path, backdrop_path, provider_id, library_id, status
-        FROM media_items WHERE parent_id = ? AND type = 'episode'
+        FROM media_items WHERE parent_id = ? AND type = 'episode' AND (version_group_id IS NULL OR version_group_id = '' OR version_is_default = 1)
         ORDER BY season ASC, episode ASC`, showID)
 	if err != nil {
 		return nil, err

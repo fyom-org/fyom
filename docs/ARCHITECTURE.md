@@ -193,6 +193,11 @@ tables:
   fields (genres/actors/unique IDs/subtitle languages/...) are stored as
   JSON strings in SQLite and filtered server-side via `json_each()`
   membership queries (see ROADMAP "JSON Storage &amp; the Query Debt").
+  Multiple versions of one movie in a folder (Jellyfin-style naming)
+  are grouped via `version_group_id`/`version_label`/`version_is_default`
+  (migration 0023); only the default version is list-visible, detail
+  responses carry every version for source selection, and progress/
+  status are canonicalized to the default version.
 - `libraries` + `library_permissions` — DB-managed libraries and
   per-library access control.
 - `providers` — storage providers (`local` seeded; S3 etc. via admin API).

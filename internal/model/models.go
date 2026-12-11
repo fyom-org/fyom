@@ -72,6 +72,9 @@ type MediaItem struct {
 	DateAdded            string  `json:"date_added,omitempty" db:"date_added"`
 	LastPlayed           string  `json:"last_played,omitempty" db:"last_played"`
 	Playcount            int     `json:"playcount,omitempty" db:"playcount"`
+	VersionGroupID       string  `json:"version_group_id,omitempty" db:"version_group_id"`
+	VersionLabel         string  `json:"version_label,omitempty" db:"version_label"`
+	VersionIsDefault     bool    `json:"version_is_default,omitempty" db:"version_is_default"`
 }
 
 // ImportJob tracks an import operation.

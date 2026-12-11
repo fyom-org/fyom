@@ -121,6 +121,9 @@ func buildMediaListWhere(filter MediaListFilter, includeGenre bool) (string, []i
 		whereClauses = append(whereClauses, "media_items.status = 'available'")
 	}
 
+	// Only the default version of a multi-version group is list-visible.
+	whereClauses = append(whereClauses, "(media_items.version_group_id IS NULL OR media_items.version_group_id = '' OR media_items.version_is_default = 1)")
+
 	arrayFilters := []struct {
 		col string
 		val string

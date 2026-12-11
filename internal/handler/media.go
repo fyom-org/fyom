@@ -35,60 +35,76 @@ type ActorResponse struct {
 // Filesystem paths are never exposed; resource URLs are generated dynamically
 // via the Provider registry.
 type MediaItemResponse struct {
-	ID                string            `json:"id"`
-	Type              string            `json:"type"`
-	Title             string            `json:"title"`
-	SortTitle         string            `json:"sort_title,omitempty"`
-	Year              *int              `json:"year,omitempty"`
-	Overview          string            `json:"overview,omitempty"`
-	Rating            *float64          `json:"rating,omitempty"`
-	Duration          *int              `json:"duration,omitempty"`
-	PosterURL         *string           `json:"poster_url,omitempty"`
-	BackdropURL       *string           `json:"backdrop_url,omitempty"`
-	StreamURL         *string           `json:"stream_url,omitempty"`
-	Season            *int              `json:"season,omitempty"`
-	Episode           *int              `json:"episode,omitempty"`
-	ParentID          string            `json:"parent_id,omitempty"`
-	LibraryID         string            `json:"library_id,omitempty"`
-	MetadataSource    string            `json:"metadata_source,omitempty"`
-	Status            string            `json:"status"`
-	UserStatus        string            `json:"user_status,omitempty"`
-	MPAA              string            `json:"mpaa,omitempty"`
-	Genres            []string          `json:"genres,omitempty"`
-	Studios           []string          `json:"studios,omitempty"`
-	Actors            []ActorResponse   `json:"actors,omitempty"`
-	GuestStars        []ActorResponse   `json:"guest_stars,omitempty"`
-	UniqueIDs         map[string]string `json:"unique_ids,omitempty"`
-	ShowID            string            `json:"show_id,omitempty"`
-	Premiered         string            `json:"premiered,omitempty"`
-	Outline           string            `json:"outline,omitempty"`
-	Tagline           string            `json:"tagline,omitempty"`
-	Countries         []string          `json:"countries,omitempty"`
-	Directors         []string          `json:"directors,omitempty"`
-	Credits           []string          `json:"credits,omitempty"`
-	Tags              []string          `json:"tags,omitempty"`
-	SetName           string            `json:"set_name,omitempty"`
-	VideoCodec        string            `json:"video_codec,omitempty"`
-	VideoWidth        int               `json:"video_width,omitempty"`
-	VideoHeight       int               `json:"video_height,omitempty"`
-	AudioCodec        string            `json:"audio_codec,omitempty"`
-	AudioChannels     int               `json:"audio_channels,omitempty"`
-	SubtitleLanguages []string          `json:"subtitle_languages,omitempty"`
-	LogoURL           *string           `json:"logo_url,omitempty"`
-	Aired             string            `json:"aired,omitempty"`
-	Language          string            `json:"language,omitempty"`
-	CountryCode       string            `json:"country_code,omitempty"`
-	CustomRating      string            `json:"custom_rating,omitempty"`
-	CollectionNumber  string            `json:"collection_number,omitempty"`
-	EndDate           string            `json:"end_date,omitempty"`
-	ReleaseDate       string            `json:"release_date,omitempty"`
-	DisplayOrder      string            `json:"display_order,omitempty"`
-	OriginalTitle     string            `json:"original_title,omitempty"`
-	UserRating        *float64          `json:"user_rating,omitempty"`
-	DateAdded         string            `json:"date_added,omitempty"`
-	LastPlayed        string            `json:"last_played,omitempty"`
-	Playcount         int               `json:"playcount,omitempty"`
-	SetOverview       string            `json:"set_overview,omitempty"`
+	ID                string                 `json:"id"`
+	Type              string                 `json:"type"`
+	Title             string                 `json:"title"`
+	SortTitle         string                 `json:"sort_title,omitempty"`
+	Year              *int                   `json:"year,omitempty"`
+	Overview          string                 `json:"overview,omitempty"`
+	Rating            *float64               `json:"rating,omitempty"`
+	Duration          *int                   `json:"duration,omitempty"`
+	PosterURL         *string                `json:"poster_url,omitempty"`
+	BackdropURL       *string                `json:"backdrop_url,omitempty"`
+	StreamURL         *string                `json:"stream_url,omitempty"`
+	Season            *int                   `json:"season,omitempty"`
+	Episode           *int                   `json:"episode,omitempty"`
+	ParentID          string                 `json:"parent_id,omitempty"`
+	LibraryID         string                 `json:"library_id,omitempty"`
+	MetadataSource    string                 `json:"metadata_source,omitempty"`
+	Status            string                 `json:"status"`
+	UserStatus        string                 `json:"user_status,omitempty"`
+	MPAA              string                 `json:"mpaa,omitempty"`
+	Genres            []string               `json:"genres,omitempty"`
+	Studios           []string               `json:"studios,omitempty"`
+	Actors            []ActorResponse        `json:"actors,omitempty"`
+	GuestStars        []ActorResponse        `json:"guest_stars,omitempty"`
+	UniqueIDs         map[string]string      `json:"unique_ids,omitempty"`
+	ShowID            string                 `json:"show_id,omitempty"`
+	Premiered         string                 `json:"premiered,omitempty"`
+	Outline           string                 `json:"outline,omitempty"`
+	Tagline           string                 `json:"tagline,omitempty"`
+	Countries         []string               `json:"countries,omitempty"`
+	Directors         []string               `json:"directors,omitempty"`
+	Credits           []string               `json:"credits,omitempty"`
+	Tags              []string               `json:"tags,omitempty"`
+	SetName           string                 `json:"set_name,omitempty"`
+	VideoCodec        string                 `json:"video_codec,omitempty"`
+	VideoWidth        int                    `json:"video_width,omitempty"`
+	VideoHeight       int                    `json:"video_height,omitempty"`
+	AudioCodec        string                 `json:"audio_codec,omitempty"`
+	AudioChannels     int                    `json:"audio_channels,omitempty"`
+	SubtitleLanguages []string               `json:"subtitle_languages,omitempty"`
+	LogoURL           *string                `json:"logo_url,omitempty"`
+	Aired             string                 `json:"aired,omitempty"`
+	Language          string                 `json:"language,omitempty"`
+	CountryCode       string                 `json:"country_code,omitempty"`
+	CustomRating      string                 `json:"custom_rating,omitempty"`
+	CollectionNumber  string                 `json:"collection_number,omitempty"`
+	EndDate           string                 `json:"end_date,omitempty"`
+	ReleaseDate       string                 `json:"release_date,omitempty"`
+	DisplayOrder      string                 `json:"display_order,omitempty"`
+	OriginalTitle     string                 `json:"original_title,omitempty"`
+	UserRating        *float64               `json:"user_rating,omitempty"`
+	DateAdded         string                 `json:"date_added,omitempty"`
+	LastPlayed        string                 `json:"last_played,omitempty"`
+	Playcount         int                    `json:"playcount,omitempty"`
+	SetOverview       string                 `json:"set_overview,omitempty"`
+	Versions          []MediaVersionResponse `json:"versions,omitempty"`
+}
+
+// MediaVersionResponse describes one playable version (media source) of
+// a multi-version movie.
+type MediaVersionResponse struct {
+	ID                string   `json:"id"`
+	Label             string   `json:"label"`
+	IsDefault         bool     `json:"is_default"`
+	VideoWidth        int      `json:"video_width,omitempty"`
+	VideoHeight       int      `json:"video_height,omitempty"`
+	VideoCodec        string   `json:"video_codec,omitempty"`
+	AudioCodec        string   `json:"audio_codec,omitempty"`
+	AudioChannels     int      `json:"audio_channels,omitempty"`
+	SubtitleLanguages []string `json:"subtitle_languages,omitempty"`
+	StreamURL         *string  `json:"stream_url,omitempty"`
 }
 
 // MediaHandler handles media-related HTTP endpoints.
@@ -542,6 +558,82 @@ func (h *MediaHandler) ListGenres(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, map[string]interface{}{"genres": genres})
 }
 
+// canonicalVersionID maps any member of a multi-version group to the
+// group's default version, which owns progress and status rows.
+func (h *MediaHandler) canonicalVersionID(ctx context.Context, item *model.MediaItem) string {
+	if item == nil || item.VersionGroupID == "" {
+		if item == nil {
+			return ""
+		}
+		return item.ID
+	}
+	members, err := h.repo.ListVersions(ctx, item.VersionGroupID)
+	if err != nil {
+		h.logger.Error("failed to resolve version group", "group_id", item.VersionGroupID, "err", err)
+		return item.ID
+	}
+	for i := range members {
+		if members[i].VersionIsDefault {
+			return members[i].ID
+		}
+	}
+	return item.ID
+}
+
+func versionDisplayLabel(m model.MediaItem) string {
+	if m.VersionLabel != "" {
+		return m.VersionLabel
+	}
+	if m.VideoHeight >= 2000 {
+		return "2160p"
+	}
+	if m.VideoHeight >= 1000 {
+		return "1080p"
+	}
+	if m.VideoHeight >= 700 {
+		return "720p"
+	}
+	return "Version"
+}
+
+// attachVersions loads the version list for a grouped item. On failure
+// it writes a 500 response and returns ok=false.
+func (h *MediaHandler) attachVersions(w http.ResponseWriter, r *http.Request, item *model.MediaItem) ([]MediaVersionResponse, bool) {
+	if item.VersionGroupID == "" {
+		return nil, true
+	}
+	members, err := h.repo.ListVersions(r.Context(), item.VersionGroupID)
+	if err != nil {
+		h.logger.Error("failed to list media versions", "group_id", item.VersionGroupID, "err", err)
+		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
+		return nil, false
+	}
+	if len(members) > 1 {
+		presigned := attachPresignedURLsList(r.Context(), members, h.registry, h.logger)
+		streams := make(map[string]*string, len(presigned))
+		for i := range presigned {
+			streams[presigned[i].ID] = presigned[i].StreamURL
+		}
+		versions := make([]MediaVersionResponse, 0, len(members))
+		for i := range members {
+			m := members[i]
+			versions = append(versions, MediaVersionResponse{
+				ID:                m.ID,
+				Label:             versionDisplayLabel(m),
+				IsDefault:         m.VersionIsDefault,
+				VideoWidth:        m.VideoWidth,
+				VideoHeight:       m.VideoHeight,
+				VideoCodec:        m.VideoCodec,
+				AudioCodec:        m.AudioCodec,
+				SubtitleLanguages: decodeStrings(m.SubtitleLanguages),
+				StreamURL:         streams[m.ID],
+			})
+		}
+		return versions, true
+	}
+	return nil, true
+}
+
 // Get returns a single media item.
 func (h *MediaHandler) Get(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
@@ -553,8 +645,14 @@ func (h *MediaHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	result := attachPresignedURLs(r.Context(), item, h.registry, h.logger)
 
+	versions, ok := h.attachVersions(w, r, item)
+	if !ok {
+		return
+	}
+	result.Versions = versions
+
 	if userIDStr, ok := middleware.GetUserID(r).(string); ok && userIDStr != "" {
-		status, _ := h.statusRepo.GetStatus(r.Context(), userIDStr, id)
+		status, _ := h.statusRepo.GetStatus(r.Context(), userIDStr, h.canonicalVersionID(r.Context(), item))
 		result.UserStatus = status
 	}
 
@@ -615,6 +713,8 @@ func (h *MediaHandler) UpdateProgress(w http.ResponseWriter, r *http.Request) {
 		response.ErrorCode(w, http.StatusBadRequest, errors.CodeCannotUpdateProgressForShow, "")
 		return
 	}
+
+	id = h.canonicalVersionID(r.Context(), item)
 
 	userIDStr, ok := getAuthenticatedUserID(w, r)
 	if !ok {
@@ -823,9 +923,12 @@ func (h *MediaHandler) GetLibraries(w http.ResponseWriter, r *http.Request) {
 func (h *MediaHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
-	if _, ok := h.getAccessibleMediaItem(w, r, id); !ok {
+	item, ok := h.getAccessibleMediaItem(w, r, id)
+	if !ok {
 		return
 	}
+
+	id = h.canonicalVersionID(r.Context(), item)
 
 	userIDStr, ok := getAuthenticatedUserID(w, r)
 	if !ok {
@@ -867,9 +970,12 @@ func (h *MediaHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 func (h *MediaHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
-	if _, ok := h.getAccessibleMediaItem(w, r, id); !ok {
+	item, ok := h.getAccessibleMediaItem(w, r, id)
+	if !ok {
 		return
 	}
+
+	id = h.canonicalVersionID(r.Context(), item)
 
 	userIDStr, ok := getAuthenticatedUserID(w, r)
 	if !ok {
@@ -898,9 +1004,12 @@ func (h *MediaHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 func (h *MediaHandler) GetProgress(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
-	if _, ok := h.getAccessibleMediaItem(w, r, id); !ok {
+	item, ok := h.getAccessibleMediaItem(w, r, id)
+	if !ok {
 		return
 	}
+
+	id = h.canonicalVersionID(r.Context(), item)
 
 	userIDStr, ok := getAuthenticatedUserID(w, r)
 	if !ok {

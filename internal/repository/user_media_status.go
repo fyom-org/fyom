@@ -1,4 +1,5 @@
 package repository
+
 import (
 	"context"
 	"database/sql"
@@ -69,7 +70,7 @@ func (r *UserMediaStatusRepository) GetItemsByStatus(ctx context.Context, userID
 		m.subtitle_languages, m.aired
 		FROM media_items m
 		JOIN user_media_status s ON s.media_item_id = m.id
-		WHERE s.user_id = ? AND s.status = ? AND m.status = 'available'
+		WHERE s.user_id = ? AND s.status = ? AND m.status = 'available' AND (m.version_group_id IS NULL OR m.version_group_id = '' OR m.version_is_default = 1)
 		ORDER BY s.updated_at DESC
 		LIMIT ?`
 	rows, err := r.db.QueryContext(ctx, query, userID, status, limit)

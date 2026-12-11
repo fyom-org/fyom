@@ -83,7 +83,7 @@ func (r *MediaRepository) GetContinueWatching(ctx context.Context, userID string
 		query += fmt.Sprintf(" AND m.library_id IN (%s)", strings.Join(placeholders, ","))
 	}
 
-	query += " AND m.status = 'available'"
+	query += " AND m.status = 'available' AND (m.version_group_id IS NULL OR m.version_group_id = '' OR m.version_is_default = 1)"
 	query += " ORDER BY w.updated_at DESC LIMIT ?"
 	args = append(args, limit)
 

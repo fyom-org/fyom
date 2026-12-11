@@ -14,13 +14,13 @@ const ImportEntityMovie ImportEntityKind = "movie"
 
 const (
 	// ImportEntityShow represents a TV show media entity.
-	ImportEntityShow    ImportEntityKind = "show"
+	ImportEntityShow ImportEntityKind = "show"
 	// ImportEntitySeason represents a season within a TV show.
-	ImportEntitySeason  ImportEntityKind = "season"
+	ImportEntitySeason ImportEntityKind = "season"
 	// ImportEntityEpisode represents an episode within a season.
 	ImportEntityEpisode ImportEntityKind = "episode"
 	// ImportEntityExtra represents extra/supplementary media content.
-	ImportEntityExtra   ImportEntityKind = "extra"
+	ImportEntityExtra ImportEntityKind = "extra"
 )
 
 // ImportNodeKind represents the type of a filesystem node.
@@ -28,17 +28,17 @@ type ImportNodeKind string
 
 const (
 	// ImportNodeDir represents a directory node in the filesystem tree.
-	ImportNodeDir      ImportNodeKind = "dir"
+	ImportNodeDir ImportNodeKind = "dir"
 	// ImportNodeVideo represents a video file node.
-	ImportNodeVideo    ImportNodeKind = "video"
+	ImportNodeVideo ImportNodeKind = "video"
 	// ImportNodeNFO represents an NFO metadata file node.
-	ImportNodeNFO      ImportNodeKind = "nfo"
+	ImportNodeNFO ImportNodeKind = "nfo"
 	// ImportNodeImage represents an image file node (poster, thumbnail, etc.).
-	ImportNodeImage    ImportNodeKind = "image"
+	ImportNodeImage ImportNodeKind = "image"
 	// ImportNodeSubtitle represents a subtitle file node.
 	ImportNodeSubtitle ImportNodeKind = "subtitle"
 	// ImportNodeOther represents any other file type not categorized above.
-	ImportNodeOther    ImportNodeKind = "other"
+	ImportNodeOther ImportNodeKind = "other"
 )
 
 // ImportEvidence records why a classification decision was made.
@@ -59,15 +59,15 @@ type PathClaim struct {
 // It ensures that child nodes inherit parent semantics (e.g., a season directory
 // inside a show root knows its show ID and season number).
 type WalkContext struct {
-	ScanID        string
-	LibraryID     string
-	SourceRoot    string
-	CurrentPath   string
-	Depth         int
+	ScanID      string
+	LibraryID   string
+	SourceRoot  string
+	CurrentPath string
+	Depth       int
 
-	ParentKind    ImportEntityKind
-	ShowRootPath  string
-	ShowID        string
+	ParentKind   ImportEntityKind
+	ShowRootPath string
+	ShowID       string
 
 	SeasonRootPath string
 	SeasonNumber   *int
@@ -79,21 +79,30 @@ type WalkContext struct {
 
 // ImportCandidate represents a classified media entity before it is persisted.
 type ImportCandidate struct {
-	ID            string
-	LibraryID     string
-	Kind          ImportEntityKind
+	ID        string
+	LibraryID string
+	Kind      ImportEntityKind
 
-	RootPath      string
-	PrimaryPath   string
-	NFOPath       string
+	RootPath    string
+	PrimaryPath string
+	NFOPath     string
+	Versions    []CandidateVersion
 
 	ParentID      string
 	ShowID        string
 	SeasonNumber  *int
 	EpisodeNumber *int
 
-	Confidence    int
-	Evidence      []ImportEvidence
+	Confidence int
+	Evidence   []ImportEvidence
+}
+
+// CandidateVersion is one video file belonging to a movie candidate
+// (Jellyfin-style multiple versions in a single movie folder).
+type CandidateVersion struct {
+	Path    string
+	Label   string
+	NFOPath string
 }
 
 // FSNode represents a node in the filesystem snapshot tree.
@@ -108,10 +117,10 @@ type FSNode struct {
 
 // ClassificationResult holds the output of the classification phase.
 type ClassificationResult struct {
-	Candidates   []ImportCandidate
-	Rejected     []RejectedItem
-	Unknown      []ImportCandidate
-	ScannedDirs  int
+	Candidates  []ImportCandidate
+	Rejected    []RejectedItem
+	Unknown     []ImportCandidate
+	ScannedDirs int
 }
 
 // RejectedItem records a path that was explicitly rejected during classification.
@@ -130,7 +139,7 @@ const (
 	// ReconcileUpdate indicates an existing media item was updated during reconciliation.
 	ReconcileUpdate ReconcileAction = "update"
 	// ReconcileSkip indicates the candidate was skipped (already up-to-date).
-	ReconcileSkip   ReconcileAction = "skip"
+	ReconcileSkip ReconcileAction = "skip"
 	// ReconcileReject indicates the candidate was rejected during reconciliation.
 	ReconcileReject ReconcileAction = "reject"
 )

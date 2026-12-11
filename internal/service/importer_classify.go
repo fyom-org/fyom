@@ -158,11 +158,11 @@ func (imp *Importer) classifyShowDir(ctx context.Context, node *FSNode, walkCtx 
 	showID := uuid.New().String()
 
 	candidate := ImportCandidate{
-		ID:        showID,
-		LibraryID: imp.libraryID,
-		Kind:      ImportEntityShow,
-		RootPath:  node.Path,
-		NFOPath:   imp.fs.Join(node.Path, "tvshow.nfo"),
+		ID:         showID,
+		LibraryID:  imp.libraryID,
+		Kind:       ImportEntityShow,
+		RootPath:   node.Path,
+		NFOPath:    imp.fs.Join(node.Path, "tvshow.nfo"),
 		Confidence: 100,
 		Evidence: []ImportEvidence{
 			{Rule: "tvshow.nfo", Weight: 100, Message: "tvshow.nfo found"},
@@ -211,7 +211,24 @@ func (imp *Importer) classifyMovieDir(ctx context.Context, node *FSNode, nfoPath
 		return
 	}
 
-	videoPath := imp.findVideoFileInDir(ctx, node.Path, "")
+	versions := imp.movieVersionFiles(node, nfoPath)
+	unclaimed := make([]CandidateVersion, 0, len(versions))
+	for _, v := range versions {
+		if _, claimed := walkCtx.ClaimedPaths[v.Path]; claimed {
+			continue
+		}
+		unclaimed = append(unclaimed, v)
+	}
+	versions = unclaimed
+
+	var videoPath string
+	if len(versions) > 0 {
+		videoPath = versions[0].Path
+	}
+	if videoPath == "" {
+		videoPath = imp.findVideoFileInDir(ctx, node.Path, "")
+		versions = nil
+	}
 	if videoPath == "" {
 		result.Rejected = append(result.Rejected, RejectedItem{
 			Path:   node.Path,
@@ -232,6 +249,7 @@ func (imp *Importer) classifyMovieDir(ctx context.Context, node *FSNode, nfoPath
 		RootPath:    node.Path,
 		PrimaryPath: videoPath,
 		NFOPath:     nfoPath,
+		Versions:    versions,
 		Confidence:  100,
 		Evidence: []ImportEvidence{
 			{Rule: "movie_nfo", Weight: 100, Message: "movie NFO found: " + nfoPath},
@@ -243,6 +261,13 @@ func (imp *Importer) classifyMovieDir(ctx context.Context, node *FSNode, nfoPath
 		CandidateID: candidate.ID,
 		Kind:        ImportEntityMovie,
 		Path:        videoPath,
+	}
+	for _, v := range versions {
+		walkCtx.ClaimedPaths[v.Path] = PathClaim{
+			CandidateID: candidate.ID,
+			Kind:        ImportEntityMovie,
+			Path:        v.Path,
+		}
 	}
 }
 
@@ -259,12 +284,31 @@ func (imp *Importer) classifyMovieDirNoNFO(_ context.Context, node *FSNode, walk
 		return
 	}
 
-	var videoPath string
-	for _, child := range node.Children {
-		if !child.IsDir && child.Kind == ImportNodeVideo {
-			videoPath = child.Path
-			break
+	versions := imp.movieVersionFiles(node, "")
+	unclaimed := make([]CandidateVersion, 0, len(versions))
+	for _, v := range versions {
+		if _, claimed := walkCtx.ClaimedPaths[v.Path]; claimed {
+			continue
 		}
+		unclaimed = append(unclaimed, v)
+	}
+	versions = unclaimed
+
+	var videoPath string
+	if len(versions) > 0 {
+		videoPath = versions[0].Path
+	}
+	if videoPath == "" {
+		for _, child := range node.Children {
+			if child.IsDir {
+				continue
+			}
+			if child.Kind == ImportNodeVideo {
+				videoPath = child.Path
+				break
+			}
+		}
+		versions = nil
 	}
 	if videoPath == "" {
 		return
@@ -280,6 +324,7 @@ func (imp *Importer) classifyMovieDirNoNFO(_ context.Context, node *FSNode, walk
 		Kind:        ImportEntityMovie,
 		RootPath:    node.Path,
 		PrimaryPath: videoPath,
+		Versions:    versions,
 		Confidence:  50,
 		Evidence: []ImportEvidence{
 			{Rule: "filename_fallback", Weight: 50, Message: "no valid NFO, using filename"},
@@ -292,6 +337,13 @@ func (imp *Importer) classifyMovieDirNoNFO(_ context.Context, node *FSNode, walk
 		Kind:        ImportEntityMovie,
 		Path:        videoPath,
 	}
+	for _, v := range versions {
+		walkCtx.ClaimedPaths[v.Path] = PathClaim{
+			CandidateID: candidate.ID,
+			Kind:        ImportEntityMovie,
+			Path:        v.Path,
+		}
+	}
 }
 
 // classifySeasonDir creates season-level processing: scans child directories and files for episodes.
@@ -299,15 +351,15 @@ func (imp *Importer) classifySeasonDir(ctx context.Context, node *FSNode, walkCt
 	seasonNum := imp.extractSeasonNumber(node.Name)
 
 	childWalkCtx := &WalkContext{
-		ScanID:        walkCtx.ScanID,
-		LibraryID:     walkCtx.LibraryID,
-		SourceRoot:    walkCtx.SourceRoot,
-		ParentKind:    ImportEntitySeason,
-		ShowRootPath:  walkCtx.ShowRootPath,
-		ShowID:        walkCtx.ShowID,
+		ScanID:         walkCtx.ScanID,
+		LibraryID:      walkCtx.LibraryID,
+		SourceRoot:     walkCtx.SourceRoot,
+		ParentKind:     ImportEntitySeason,
+		ShowRootPath:   walkCtx.ShowRootPath,
+		ShowID:         walkCtx.ShowID,
 		SeasonRootPath: node.Path,
-		SeasonNumber:  seasonNum,
-		ClaimedPaths:  walkCtx.ClaimedPaths,
+		SeasonNumber:   seasonNum,
+		ClaimedPaths:   walkCtx.ClaimedPaths,
 	}
 
 	for _, child := range node.Children {
