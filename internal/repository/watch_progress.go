@@ -61,13 +61,7 @@ func (r *MediaRepository) GetProgress(ctx context.Context, userID, mediaItemID s
 // GetContinueWatching returns media items with unfinished progress for a user.
 // allowedLibraryIDs: nil means no filter (admin), non-empty filters by m.library_id IN (...).
 func (r *MediaRepository) GetContinueWatching(ctx context.Context, userID string, limit int, allowedLibraryIDs []string) ([]MediaItemWithProgress, error) {
-	query := `SELECT m.id, m.type, m.title, m.sort_title, m.year, m.overview,
-		m.rating, m.duration, m.file_path, m.poster_path, m.backdrop_path, m.parent_id,
-		m.season, m.episode, m.metadata_source, m.provider_id, m.library_id, m.status, m.created_at, m.updated_at,
-		m.mpaa, m.genres, m.studios, m.actors, m.unique_ids, m.premiered, m.outline, m.tagline,
-		m.countries, m.directors, m.credits, m.tags, m.set_name, m.video_codec, m.video_width,
-		m.video_height, m.video_duration_seconds, m.audio_codec, m.audio_channels,
-		m.subtitle_languages, m.aired,
+	query := "SELECT " + PrefixedMediaColumns("m") + `,
 		w.position, w.duration, w.finished
 		FROM watch_progress w
 		JOIN media_items m ON m.id = w.media_item_id
@@ -96,27 +90,99 @@ func (r *MediaRepository) GetContinueWatching(ctx context.Context, userID string
 	var items []MediaItemWithProgress
 	for rows.Next() {
 		var item MediaItemWithProgress
-		var season, episode int
+		// Scan order must match MediaColumns (see PrefixedMediaColumns),
+		// followed by the watch_progress columns. Nullable columns scan
+		// through sql.Null* temporaries, mirroring scanMediaItem.
 		var parentID sql.NullString
+		var season, episode sql.NullInt64
+		var sortTitle, overview, rootPath, primaryPath, nfoPath, posterPath, backdropPath sql.NullString
+		var year, duration sql.NullInt64
+		var rating sql.NullFloat64
+		var metadataSource, providerID, libraryID, status, createdAt, updatedAt sql.NullString
+		var mpaa, genres, studios, actors, uniqueIDs, premiered, outline, tagline sql.NullString
+		var countries, directors, credits, tags, setName, setOverview, videoCodec sql.NullString
+		var videoWidth, videoHeight, videoDurationSeconds sql.NullInt64
+		var audioCodec sql.NullString
+		var audioChannels sql.NullInt64
+		var subtitleLanguages, aired, logoPath, language, countryCode, customRating sql.NullString
+		var collectionNumber, endDate, releaseDate, displayOrder, originalTitle sql.NullString
+		var userRating sql.NullFloat64
+		var dateAdded, lastPlayed sql.NullString
+		var playcount sql.NullInt64
+		var versionGroupID, versionLabel sql.NullString
+		var versionIsDefault sql.NullInt64
 		if err := rows.Scan(
-			&item.ID, &item.Type, &item.Title, &item.SortTitle, &item.Year, &item.Overview,
-			&item.Rating, &item.Duration, &item.FilePath, &item.PosterPath, &item.BackdropPath,
-			&parentID, &season, &episode, &item.MetadataSource, &item.ProviderID,
-			&item.LibraryID, &item.Status, &item.CreatedAt, &item.UpdatedAt,
-			&item.MPAA, &item.Genres, &item.Studios, &item.Actors, &item.UniqueIDs,
-			&item.Premiered, &item.Outline, &item.Tagline, &item.Countries, &item.Directors,
-			&item.Credits, &item.Tags, &item.SetName, &item.VideoCodec, &item.VideoWidth,
-			&item.VideoHeight, &item.VideoDurationSeconds, &item.AudioCodec, &item.AudioChannels,
-			&item.SubtitleLanguages, &item.Aired,
+			&item.ID, &item.Type, &item.Title, &sortTitle, &year, &overview, &rating, &duration,
+			&item.FilePath, &rootPath, &primaryPath, &nfoPath, &posterPath, &backdropPath,
+			&parentID, &season, &episode,
+			&metadataSource, &providerID, &libraryID, &status, &createdAt, &updatedAt,
+			&mpaa, &genres, &studios, &actors, &uniqueIDs, &premiered, &outline, &tagline,
+			&countries, &directors, &credits, &tags, &setName, &setOverview, &videoCodec,
+			&videoWidth, &videoHeight, &videoDurationSeconds, &audioCodec, &audioChannels,
+			&subtitleLanguages, &aired, &logoPath, &language, &countryCode, &customRating,
+			&collectionNumber, &endDate, &releaseDate, &displayOrder, &originalTitle,
+			&userRating, &dateAdded, &lastPlayed, &playcount, &versionGroupID, &versionLabel, &versionIsDefault,
 			&item.Position, &item.Duration, &item.Finished,
 		); err != nil {
 			return nil, err
 		}
-		if parentID.Valid {
-			item.ParentID = parentID.String
-		}
-		item.Season = IntPtr(season)
-		item.Episode = IntPtr(episode)
+		item.SortTitle = stringFromNullString(sortTitle)
+		item.Year = intFromNullInt64(year)
+		item.Overview = stringFromNullString(overview)
+		item.Rating = floatFromNullFloat64(rating)
+		item.MediaItem.Duration = intFromNullInt64(duration)
+		item.RootPath = stringFromNullString(rootPath)
+		item.PrimaryPath = stringFromNullString(primaryPath)
+		item.NFOPath = stringFromNullString(nfoPath)
+		item.PosterPath = stringFromNullString(posterPath)
+		item.BackdropPath = stringFromNullString(backdropPath)
+		item.ParentID = stringFromNullString(parentID)
+		item.Season = intPtrFromNullInt64(season)
+		item.Episode = intPtrFromNullInt64(episode)
+		item.MetadataSource = stringFromNullString(metadataSource)
+		item.ProviderID = stringFromNullString(providerID)
+		item.LibraryID = stringFromNullString(libraryID)
+		item.Status = stringFromNullString(status)
+		item.CreatedAt = stringFromNullString(createdAt)
+		item.UpdatedAt = stringFromNullString(updatedAt)
+		item.MPAA = stringFromNullString(mpaa)
+		item.Genres = stringFromNullString(genres)
+		item.Studios = stringFromNullString(studios)
+		item.Actors = stringFromNullString(actors)
+		item.UniqueIDs = stringFromNullString(uniqueIDs)
+		item.Premiered = stringFromNullString(premiered)
+		item.Outline = stringFromNullString(outline)
+		item.Tagline = stringFromNullString(tagline)
+		item.Countries = stringFromNullString(countries)
+		item.Directors = stringFromNullString(directors)
+		item.Credits = stringFromNullString(credits)
+		item.Tags = stringFromNullString(tags)
+		item.SetName = stringFromNullString(setName)
+		item.SetOverview = stringFromNullString(setOverview)
+		item.VideoCodec = stringFromNullString(videoCodec)
+		item.VideoWidth = intFromNullInt64(videoWidth)
+		item.VideoHeight = intFromNullInt64(videoHeight)
+		item.VideoDurationSeconds = intFromNullInt64(videoDurationSeconds)
+		item.AudioCodec = stringFromNullString(audioCodec)
+		item.AudioChannels = intFromNullInt64(audioChannels)
+		item.SubtitleLanguages = stringFromNullString(subtitleLanguages)
+		item.Aired = stringFromNullString(aired)
+		item.LogoPath = stringFromNullString(logoPath)
+		item.Language = stringFromNullString(language)
+		item.CountryCode = stringFromNullString(countryCode)
+		item.CustomRating = stringFromNullString(customRating)
+		item.CollectionNumber = stringFromNullString(collectionNumber)
+		item.EndDate = stringFromNullString(endDate)
+		item.ReleaseDate = stringFromNullString(releaseDate)
+		item.DisplayOrder = stringFromNullString(displayOrder)
+		item.OriginalTitle = stringFromNullString(originalTitle)
+		item.UserRating = floatFromNullFloat64(userRating)
+		item.DateAdded = stringFromNullString(dateAdded)
+		item.LastPlayed = stringFromNullString(lastPlayed)
+		item.Playcount = intFromNullInt64(playcount)
+		item.VersionGroupID = stringFromNullString(versionGroupID)
+		item.VersionLabel = stringFromNullString(versionLabel)
+		item.VersionIsDefault = versionIsDefault.Valid && versionIsDefault.Int64 == 1
 		items = append(items, item)
 	}
 	return items, rows.Err()

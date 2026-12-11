@@ -45,6 +45,18 @@ const MediaColumns = `id, type, title, sort_title, year, overview, rating, durat
         collection_number, end_date, release_date, display_order, original_title,
         user_rating, date_added, last_played, playcount, version_group_id, version_label, version_is_default`
 
+// PrefixedMediaColumns returns MediaColumns with every column qualified
+// by the given table alias, for JOIN queries against media_items. The
+// column set and order always follow MediaColumns, so scans built in
+// MediaColumns order (see scanMediaItem) stay in sync by construction.
+func PrefixedMediaColumns(prefix string) string {
+	cols := strings.Split(MediaColumns, ",")
+	for i, c := range cols {
+		cols[i] = prefix + "." + strings.TrimSpace(c)
+	}
+	return strings.Join(cols, ", ")
+}
+
 const mediaColumns = MediaColumns
 
 const mediaInsertColumns = `(id, type, title, sort_title, year, overview, rating, duration,
