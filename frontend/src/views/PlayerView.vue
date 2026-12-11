@@ -8,6 +8,46 @@
         <button type="button" class="error-btn" @click="reloadCurrentMedia">
           {{ $t('player.retry') }}
         </button>
+        <button
+          v-if="isDesktop"
+          type="button"
+          :disabled="externalBusy"
+          class="error-btn"
+          :aria-label="$t('player.externalPlay')"
+          :title="$t('player.externalPlay')"
+          @click="launchExternalFromPlayer"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5v14l11-7z" fill="currentColor" stroke="none" />
+          </svg>
+          {{ $t('player.externalPlay') }}
+        </button>
+        <button
+          v-if="!isDesktop"
+          type="button"
+          class="error-btn"
+          :aria-label="$t('player.copyStreamUrl')"
+          :title="$t('player.copyStreamUrl')"
+          @click="copyStreamUrl"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5v14l11-7z" fill="currentColor" stroke="none" />
+          </svg>
+          {{ $t('player.copyStreamUrl') }}
+        </button>
+        <button
+          v-if="!isDesktop"
+          type="button"
+          class="error-btn"
+          :aria-label="$t('player.downloadOriginal')"
+          :title="$t('player.downloadOriginal')"
+          @click="downloadOriginal"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5v14l11-7z" fill="currentColor" stroke="none" />
+          </svg>
+          {{ $t('player.downloadOriginal') }}
+        </button>
 
         <router-link v-if="mediaId" :to="`/media/${mediaId}`" class="error-link">
           {{ $t('player.backToDetails') }}
@@ -19,8 +59,12 @@
       </div>
     </section>
 
-
-    <section v-else ref="playerShellEl" class="browser-player" :aria-label="$t('player.browserPlayback')">
+    <section
+      v-else
+      ref="playerShellEl"
+      class="browser-player"
+      :aria-label="$t('player.browserPlayback')"
+    >
       <div
         class="stage"
         :class="{ 'controls-hidden': !controlsVisible }"
@@ -28,16 +72,27 @@
         @pointermove="pokeControls"
         @keydown="onStageKeydown"
       >
-        <canvas :key="canvasKey" ref="canvasEl" class="video-canvas" @click="onStageClick" @dblclick="onStageDoubleClick"></canvas>
+        <canvas
+          :key="canvasKey"
+          ref="canvasEl"
+          class="video-canvas"
+          @click="onStageClick"
+          @dblclick="onStageDoubleClick"
+        ></canvas>
 
         <div class="top-bar">
-          <router-link v-if="mediaId" :to="`/media/${mediaId}`" class="icon-btn topbar-btn" :aria-label="$t('player.backToDetails')" :title="$t('player.backToDetails')">
+          <router-link
+            v-if="mediaId"
+            :to="`/media/${mediaId}`"
+            class="icon-btn topbar-btn"
+            :aria-label="$t('player.backToDetails')"
+            :title="$t('player.backToDetails')"
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
           </router-link>
           <span class="media-title">{{ mediaTitle || $t('player.browserPlayback') }}</span>
           <span v-if="mediaInfo?.decoder" class="decoder-chip">{{ mediaInfo.decoder }}</span>
         </div>
-
         <button
           v-if="ready && !playing && !loading"
           type="button"
@@ -46,7 +101,9 @@
           :title="$t('player.play')"
           @click="togglePlayback"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none" /></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5v14l11-7z" fill="currentColor" stroke="none" />
+          </svg>
         </button>
 
         <div v-if="loading" class="canvas-overlay">
@@ -54,7 +111,9 @@
           <span>{{ $t('player.loadingMedia') }}</span>
         </div>
 
-        <div v-if="statusMessage && !loading" class="status-chip" aria-live="polite">{{ statusMessage }}</div>
+        <div v-if="statusMessage && !loading" class="status-chip" aria-live="polite">
+          {{ statusMessage }}
+        </div>
 
         <div class="bottom-bar">
           <div
@@ -76,79 +135,266 @@
           >
             <div class="seek-track">
               <div class="seek-buffered" :style="{ width: `${bufferedPercent}%` }"></div>
-              <div class="seek-progress" :style="{ width: `${progressPercent}%` }"><span class="seek-knob"></span></div>
+              <div class="seek-progress" :style="{ width: `${progressPercent}%` }">
+                <span class="seek-knob"></span>
+              </div>
             </div>
-            <div v-if="scrubbing" class="seek-tooltip" :style="{ left: `${progressPercent}%` }">{{ formatTime(displayTime) }}</div>
+            <div v-if="scrubbing" class="seek-tooltip" :style="{ left: `${progressPercent}%` }">
+              {{ formatTime(displayTime) }}
+            </div>
           </div>
 
           <div class="controls-row" :aria-label="$t('player.controls')">
             <div class="control-group">
-              <button type="button" class="icon-btn" :disabled="!ready || busy" :aria-label="playing ? $t('player.pause') : $t('player.play')" :title="playing ? $t('player.pause') : $t('player.play')" @click="togglePlayback">
-                <svg v-if="playing" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" /><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" /></svg>
-                <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none" /></svg>
+              <button
+                type="button"
+                class="icon-btn"
+                :disabled="!ready || busy"
+                :aria-label="playing ? $t('player.pause') : $t('player.play')"
+                :title="playing ? $t('player.pause') : $t('player.play')"
+                @click="togglePlayback"
+              >
+                <svg v-if="playing" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect
+                    x="6"
+                    y="5"
+                    width="4"
+                    height="14"
+                    rx="1"
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                  <rect
+                    x="14"
+                    y="5"
+                    width="4"
+                    height="14"
+                    rx="1"
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                </svg>
+                <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 5v14l11-7z" fill="currentColor" stroke="none" />
+                </svg>
               </button>
 
-              <button type="button" class="icon-btn" :disabled="!ready || busy" :aria-label="$t('player.seekBackward')" :title="$t('player.seekBackward')" @click="skipBy(-10)">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5" /><path d="M4.6 9a8 8 0 1 1-.4 5" /><text x="12" y="15.5" text-anchor="middle" font-size="7" font-weight="600" fill="currentColor" stroke="none">10</text></svg>
+              <button
+                type="button"
+                class="icon-btn"
+                :disabled="!ready || busy"
+                :aria-label="$t('player.seekBackward')"
+                :title="$t('player.seekBackward')"
+                @click="skipBy(-10)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 4v5h5" />
+                  <path d="M4.6 9a8 8 0 1 1-.4 5" />
+                  <text
+                    x="12"
+                    y="15.5"
+                    text-anchor="middle"
+                    font-size="7"
+                    font-weight="600"
+                    fill="currentColor"
+                    stroke="none"
+                  >
+                    10
+                  </text>
+                </svg>
               </button>
 
-              <button type="button" class="icon-btn" :disabled="!ready || busy" :aria-label="$t('player.seekForward')" :title="$t('player.seekForward')" @click="skipBy(10)">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v5h-5" /><path d="M19.4 9a8 8 0 1 0 .4 5" /><text x="12" y="15.5" text-anchor="middle" font-size="7" font-weight="600" fill="currentColor" stroke="none">10</text></svg>
+              <button
+                type="button"
+                class="icon-btn"
+                :disabled="!ready || busy"
+                :aria-label="$t('player.seekForward')"
+                :title="$t('player.seekForward')"
+                @click="skipBy(10)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20 4v5h-5" />
+                  <path d="M19.4 9a8 8 0 1 0 .4 5" />
+                  <text
+                    x="12"
+                    y="15.5"
+                    text-anchor="middle"
+                    font-size="7"
+                    font-weight="600"
+                    fill="currentColor"
+                    stroke="none"
+                  >
+                    10
+                  </text>
+                </svg>
               </button>
 
-              <span class="time-readout">{{ formatTime(displayTime) }} / {{ formatTime(duration) }}</span>
+              <span class="time-readout"
+                >{{ formatTime(displayTime) }} / {{ formatTime(duration) }}</span
+              >
 
               <div class="volume-group">
-                <button type="button" class="icon-btn" :disabled="!ready" :aria-label="$t('player.mute')" :title="$t('player.mute')" @click="toggleMute">
-                  <svg v-if="volume > 0" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none" /><path d="M16 8.5a5 5 0 0 1 0 7" /><path d="M18.5 6a8.5 8.5 0 0 1 0 12" /></svg>
-                  <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none" /><path d="M16 9.5l5 5M21 9.5l-5 5" /></svg>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  :disabled="!ready"
+                  :aria-label="$t('player.mute')"
+                  :title="$t('player.mute')"
+                  @click="toggleMute"
+                >
+                  <svg v-if="volume > 0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none" />
+                    <path d="M16 8.5a5 5 0 0 1 0 7" />
+                    <path d="M18.5 6a8.5 8.5 0 0 1 0 12" />
+                  </svg>
+                  <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none" />
+                    <path d="M16 9.5l5 5M21 9.5l-5 5" />
+                  </svg>
                 </button>
-                <input class="volume-slider" type="range" min="0" max="1" step="0.01" :value="volume" :aria-label="$t('player.volume')" :disabled="!ready" @input="setVolumeFromInput" />
+                <input
+                  class="volume-slider"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  :value="volume"
+                  :aria-label="$t('player.volume')"
+                  :disabled="!ready"
+                  @input="setVolumeFromInput"
+                />
               </div>
             </div>
 
             <div class="control-group">
               <label v-if="chapters.length > 0" class="pill-control" :title="$t('player.chapters')">
                 <span class="sr-only">{{ $t('player.chapters') }}</span>
-                <select class="pill-select" :value="currentChapterIndex" :disabled="!ready || busy" @change="seekToChapter">
-                  <option v-for="(chapter, index) in chapters" :key="index" :value="index">{{ chapter.title || formatTime(chapter.start) }}</option>
+                <select
+                  class="pill-select"
+                  :value="currentChapterIndex"
+                  :disabled="!ready || busy"
+                  @change="seekToChapter"
+                >
+                  <option v-for="(chapter, index) in chapters" :key="index" :value="index">
+                    {{ chapter.title || formatTime(chapter.start) }}
+                  </option>
                 </select>
               </label>
 
               <label class="pill-control" :title="$t('player.speed')">
                 <span class="sr-only">{{ $t('player.speed') }}</span>
-                <select class="pill-select" :value="rate" :disabled="!ready || busy" @change="setRateFromInput">
-                  <option v-for="option in RATE_OPTIONS" :key="option" :value="option">{{ option }}×</option>
+                <select
+                  class="pill-select"
+                  :value="rate"
+                  :disabled="!ready || busy"
+                  @change="setRateFromInput"
+                >
+                  <option v-for="option in RATE_OPTIONS" :key="option" :value="option">
+                    {{ option }}×
+                  </option>
                 </select>
               </label>
 
-              <label v-if="audioTracks.length > 1" class="pill-control" :title="$t('player.audioTracks')">
+              <label
+                v-if="audioTracks.length > 1"
+                class="pill-control"
+                :title="$t('player.audioTracks')"
+              >
                 <span class="sr-only">{{ $t('player.audioTracks') }}</span>
-                <select class="pill-select" :value="selectedAudioValue" :disabled="!ready || busy" @change="selectAudioFromInput">
-                  <option v-for="track in audioTracks" :key="track.id" :value="String(track.id)">{{ formatTrackLabel(track) }}</option>
+                <select
+                  class="pill-select"
+                  :value="selectedAudioValue"
+                  :disabled="!ready || busy"
+                  @change="selectAudioFromInput"
+                >
+                  <option v-for="track in audioTracks" :key="track.id" :value="String(track.id)">
+                    {{ formatTrackLabel(track) }}
+                  </option>
                 </select>
               </label>
 
-              <label v-if="subtitleTracks.length > 0 || externalSubtitles.length > 0" class="pill-control" :title="$t('player.subtitles')">
+              <label
+                v-if="subtitleTracks.length > 0 || externalSubtitles.length > 0"
+                class="pill-control"
+                :title="$t('player.subtitles')"
+              >
                 <span class="sr-only">{{ $t('player.subtitles') }}</span>
-                <select class="pill-select" :value="selectedSubtitleValue" :disabled="!ready || busy" @change="selectSubtitleFromInput">
+                <select
+                  class="pill-select"
+                  :value="selectedSubtitleValue"
+                  :disabled="!ready || busy"
+                  @change="selectSubtitleFromInput"
+                >
                   <option value="off">{{ $t('player.subtitlesOff') }}</option>
-                  <option v-for="sub in externalSubtitles" :key="`ext-${sub.index}`" :value="`ext:${sub.index}`">{{ formatExternalSubtitleLabel(sub) }}</option>
-                  <option v-for="track in subtitleTracks" :key="track.id" :value="String(track.id)">{{ formatTrackLabel(track) }}</option>
+                  <option
+                    v-for="sub in externalSubtitles"
+                    :key="`ext-${sub.index}`"
+                    :value="`ext:${sub.index}`"
+                  >
+                    {{ formatExternalSubtitleLabel(sub) }}
+                  </option>
+                  <option v-for="track in subtitleTracks" :key="track.id" :value="String(track.id)">
+                    {{ formatTrackLabel(track) }}
+                  </option>
                 </select>
               </label>
 
-              <button type="button" class="icon-btn" :disabled="!ready || busy" :aria-label="$t('player.screenshot')" :title="$t('player.screenshot')" @click="captureScreenshot">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7l1.5-2.5h5L16 7" /><circle cx="12" cy="13.5" r="3.5" /></svg>
+              <button
+                type="button"
+                class="icon-btn"
+                :disabled="!ready || busy"
+                :aria-label="$t('player.screenshot')"
+                :title="$t('player.screenshot')"
+                @click="captureScreenshot"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="7" width="18" height="13" rx="2" />
+                  <path d="M8 7l1.5-2.5h5L16 7" />
+                  <circle cx="12" cy="13.5" r="3.5" />
+                </svg>
               </button>
 
-              <button v-if="pipSupported" type="button" class="icon-btn" :disabled="!ready || busy" :aria-label="pipActive ? $t('player.exitPictureInPicture') : $t('player.pictureInPicture')" :title="pipActive ? $t('player.exitPictureInPicture') : $t('player.pictureInPicture')" @click="togglePictureInPicture">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><rect x="12" y="12" width="6" height="4" rx="1" fill="currentColor" stroke="none" /></svg>
+              <button
+                v-if="pipSupported"
+                type="button"
+                class="icon-btn"
+                :disabled="!ready || busy"
+                :aria-label="
+                  pipActive ? $t('player.exitPictureInPicture') : $t('player.pictureInPicture')
+                "
+                :title="
+                  pipActive ? $t('player.exitPictureInPicture') : $t('player.pictureInPicture')
+                "
+                @click="togglePictureInPicture"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <rect
+                    x="12"
+                    y="12"
+                    width="6"
+                    height="4"
+                    rx="1"
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                </svg>
               </button>
 
-              <button type="button" class="icon-btn" :disabled="(!ready && !isFullscreen) || busy" :aria-label="isFullscreen ? $t('player.exitFullscreen') : $t('player.fullscreen')" :title="isFullscreen ? $t('player.exitFullscreen') : $t('player.fullscreen')" @click="toggleFullscreen">
-                <svg v-if="isFullscreen" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg>
-                <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+              <button
+                type="button"
+                class="icon-btn"
+                :disabled="(!ready && !isFullscreen) || busy"
+                :aria-label="isFullscreen ? $t('player.exitFullscreen') : $t('player.fullscreen')"
+                :title="isFullscreen ? $t('player.exitFullscreen') : $t('player.fullscreen')"
+                @click="toggleFullscreen"
+              >
+                <svg v-if="isFullscreen" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+                </svg>
+                <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+                </svg>
               </button>
             </div>
           </div>
@@ -161,20 +407,29 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
-import type { MediaInfo, Player as LiberikaPlayer, PlayerStats, Track } from '@aimessoft/liberika-web';
+import { useRoute, useRouter } from 'vue-router';
+import type {
+  MediaInfo,
+  Player as LiberikaPlayer,
+  PlayerStats,
+  Track,
+} from '@aimessoft/liberika-web';
 import {
   getApiErrorMessage,
   getExternalSubtitleText,
   getExternalSubtitles,
   getMediaDetail,
   setMediaProgress,
+  playExternalMedia,
 } from '@/api/library';
 import type { ExternalSubtitle } from '@/api/library';
 import { resolveResourceUrl } from '@/lib/runtime/resource';
 import { pickDefaultExternalSubtitle } from '@/lib/player/externalSubtitle';
+import { probePlaybackCapability, probeWebGL2InWorker } from '@/lib/player/capability';
+import { isDesktopMode } from '@/lib/runtime/env';
 
 const route = useRoute();
+const router = useRouter();
 const { t, locale } = useI18n();
 
 const mediaId = computed(() => {
@@ -201,6 +456,9 @@ const rate = ref(1);
 const isFullscreen = ref(false);
 const pipActive = ref(false);
 const mediaTitle = ref('');
+const streamUrl = ref('');
+const externalBusy = ref(false);
+const isDesktop = isDesktopMode();
 const controlsVisible = ref(true);
 const bufferedUntil = ref(0);
 const scrubbing = ref(false);
@@ -225,14 +483,15 @@ let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let clickTimer: ReturnType<typeof setTimeout> | undefined;
 let prevVolume = 1;
 
-const audioTracks = computed(() => mediaInfo.value?.tracks.filter((track) => track.type === 'audio') ?? []);
+const audioTracks = computed(
+  () => mediaInfo.value?.tracks.filter((track) => track.type === 'audio') ?? []
+);
 // Liberika's WASM subtitle path only accepts ASS/SSA embedded tracks
 // (media.c erika_subtitle_select returns ENOSYS for any other codec).
 const subtitleTracks = computed(
   () =>
     mediaInfo.value?.tracks.filter(
-      (track) =>
-        track.type === 'subtitle' && ['ass', 'ssa'].includes(track.codec.toLowerCase())
+      (track) => track.type === 'subtitle' && ['ass', 'ssa'].includes(track.codec.toLowerCase())
     ) ?? []
 );
 const chapters = computed(() => mediaInfo.value?.chapters ?? []);
@@ -303,6 +562,7 @@ async function initializeBrowserPlayback(): Promise<void> {
     const item = await getMediaDetail(id);
     mediaTitle.value = typeof item.title === 'string' ? item.title : '';
     const rawStreamUrl = item['stream_url'] as string | undefined;
+    streamUrl.value = rawStreamUrl ?? '';
 
     if (!rawStreamUrl) {
       error.value = t('player.noStream');
@@ -321,7 +581,9 @@ async function initializeBrowserPlayback(): Promise<void> {
     const player = await Player.create({ canvas, audioSession });
     browserPlayer = player;
 
-    player.addEventListener('loaded', (event) => updateMediaInfo((event as CustomEvent<MediaInfo>).detail));
+    player.addEventListener('loaded', (event) =>
+      updateMediaInfo((event as CustomEvent<MediaInfo>).detail)
+    );
     player.addEventListener('timeupdate', (event) => {
       const seconds = (event as CustomEvent<number>).detail;
       if (Number.isFinite(seconds)) currentTime.value = seconds;
@@ -406,6 +668,38 @@ function reloadCurrentMedia(): void {
     await destroyBrowserPlayer(true);
     await initializeBrowserPlayback();
   })();
+}
+
+async function launchExternalFromPlayer(): Promise<void> {
+  if (externalBusy.value) return;
+  if (!mediaId.value) return;
+  externalBusy.value = true;
+  try {
+    await playExternalMedia(mediaId.value);
+    error.value = '';
+    await router.replace('/media/' + mediaId.value);
+  } catch (err) {
+    error.value = errorMessage(err, t('api_error.playback_launch_failed'));
+  } finally {
+    externalBusy.value = false;
+  }
+}
+
+function copyStreamUrl(): void {
+  if (!streamUrl.value) return;
+  if (navigator.clipboard) {
+    void navigator.clipboard.writeText(streamUrl.value).catch(function () {
+      return undefined;
+    });
+  }
+}
+
+function downloadOriginal(): void {
+  if (!streamUrl.value) return;
+  const anchor = document.createElement('a');
+  anchor.href = streamUrl.value;
+  anchor.download = '';
+  anchor.click();
 }
 
 async function togglePlayback(): Promise<void> {
@@ -927,8 +1221,28 @@ function formatExternalSubtitleLabel(sub: ExternalSubtitle): string {
   return parts.length > 0 ? parts.join(' · ') : sub.file_name;
 }
 
-onMounted(() => {
+onMounted(async () => {
   document.addEventListener('fullscreenchange', onFullscreenChange);
+  const missing = [...probePlaybackCapability().missing];
+  if (missing.length === 0) {
+    const workerWebGL2 = await probeWebGL2InWorker();
+    if (!workerWebGL2) {
+      missing.push('webgl2');
+    }
+  }
+  if (missing.length > 0) {
+    error.value = t('player.capabilityMissing', { missing: missing.join(', ') });
+    loading.value = false;
+    if (!isDesktop) {
+      try {
+        const item = await getMediaDetail(mediaId.value);
+        streamUrl.value = (item['stream_url'] as string | undefined) ?? '';
+      } catch {
+        streamUrl.value = '';
+      }
+    }
+    return;
+  }
   void initializeBrowserPlayback();
 });
 
@@ -985,6 +1299,12 @@ onBeforeUnmount(() => {
   border: none;
 }
 
+.error-actions svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
 .error-btn:disabled,
 .icon-btn:disabled,
 .pill-select:disabled {
@@ -997,7 +1317,6 @@ onBeforeUnmount(() => {
   color: var(--accent, #3b82f6);
   border: 1px solid var(--accent, #3b82f6);
 }
-
 
 .spinner {
   display: inline-block;
@@ -1014,7 +1333,6 @@ onBeforeUnmount(() => {
     transform: rotate(360deg);
   }
 }
-
 
 .browser-player {
   width: min(1280px, 100%);
@@ -1124,7 +1442,9 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(8px);
   color: #fff;
   cursor: pointer;
-  transition: transform 0.15s ease, background 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease;
 }
 
 .center-play:hover {
@@ -1151,7 +1471,9 @@ onBeforeUnmount(() => {
   color: #fff;
   cursor: pointer;
   text-decoration: none;
-  transition: background 0.15s ease, opacity 0.15s ease;
+  transition:
+    background 0.15s ease,
+    opacity 0.15s ease;
 }
 
 .icon-btn:hover {
@@ -1336,7 +1658,10 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: rgb(255 255 255 / 30%);
   opacity: 0;
-  transition: width 0.2s ease, opacity 0.2s ease, margin 0.2s ease;
+  transition:
+    width 0.2s ease,
+    opacity 0.2s ease,
+    margin 0.2s ease;
   -webkit-appearance: none;
   appearance: none;
 }

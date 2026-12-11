@@ -269,6 +269,13 @@
     "speed": "再生速度",
     "audioTracks": "音声トラック",
     "subtitles": "字幕",
+    "externalPlay": "外部プレーヤーで再生",
+    "externalPlayers": "外部プレーヤー",
+    "copyStreamUrl": "ストリームURLをコピー",
+    "downloadOriginal": "元のファイルをダウンロード",
+    "noExternalPlayer": "このマシンに外部プレーヤーが見つかりません。",
+    "capabilityMissing": "このランタイムではページ内再生に対応していません（不足: {missing}）。",
+    "externalStarted": "外部プレーヤーを起動しました。",
     "subtitlesOff": "オフ",
     "subtitleDefault": "デフォルト",
     "subtitleForced": "強制",
@@ -665,7 +672,12 @@
     "refresh_already_in_progress": "このライブラリの更新は既に進行中です。",
     "orphan_mode_delete_items_first": "orphan モード: まずアイテムを削除してから、空のライブラリを削除してください。",
     "media_item_not_show": "このメディアアイテムはショーではありません。",
-    "cannot_update_progress_for_show": "ショーの進捗は更新できません。エピソードを開いてください。"
+    "cannot_update_progress_for_show": "ショーの進捗は更新できません。エピソードを開いてください。",
+    "playback_not_playable": "このアイテムは外部プレーヤーで再生できません。",
+    "playback_file_not_found": "メディアファイルが見つかりません。",
+    "playback_path_not_allowed": "メディアパスが許可されたライブラリルート外です。",
+    "playback_player_not_found": "外部プレーヤーが見つかりません。",
+    "playback_launch_failed": "外部プレーヤーの起動に失敗しました。"
   },
   "validation": {
     "required": "この項目は必須です。",

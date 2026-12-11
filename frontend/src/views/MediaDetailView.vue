@@ -112,6 +112,16 @@
             <router-link :to="`/play/${item.id}`" class="play-btn">
               <span class="play-text">{{ playLabel }}</span>
             </router-link>
+            <button
+              v-if="canExternal"
+              :disabled="externalBusy"
+              type="button"
+              class="status-btn ext-toggle-btn"
+              :class="{ active: showExternalPicker }"
+              @click="toggleExternalPicker"
+            >
+              {{ $t('player.externalPlay') }}
+            </button>
           </div>
           <section
             v-if="versionOptions.length > 0"
@@ -128,6 +138,19 @@
               @click="selectVersion(version)"
             >
               {{ versionLabel(version) }}
+            </button>
+          </section>
+          <section v-if="showExternalPicker" class="versions-section" aria-label="External players">
+            <button
+              v-for="player in externalPlayers"
+              :key="player.id"
+              type="button"
+              class="status-btn version-btn"
+              :class="{ active: preferredPlayerId === player.id }"
+              :disabled="externalBusy"
+              @click="launchExternal(player.id)"
+            >
+              {{ player.name }}
             </button>
           </section>
 
@@ -301,10 +324,17 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { getMediaDetail, setMediaStatus } from '@/api/library';
+import {
+  getExternalPlayers,
+  getMediaDetail,
+  playExternalMedia,
+  setMediaStatus,
+} from '@/api/library';
+import type { ExternalPlayerInfo } from '@/api/library';
 import EpisodeList from '@/components/EpisodeList.vue';
 import { getSafeApiErrorMessage, isRecord } from '@/lib/api/errors';
 import { resolveResourceUrl } from '@/lib/runtime/resource';
+import { isDesktopMode } from '@/lib/runtime/env';
 import { useLocaleFormat } from '@/composables/useLocaleFormat';
 
 interface CastMember {
@@ -425,6 +455,10 @@ const overviewExpanded = ref(false);
 
 const userStatus = ref(STATUS_NONE);
 const selectedVersionId = ref('');
+const externalPlayers = ref([] as ExternalPlayerInfo[]);
+const showExternalPicker = ref(false);
+const externalBusy = ref(false);
+const preferredPlayerId = ref(localStorage.getItem('fyom-external-player') || '');
 const versionOptions = computed(() => {
   const versions = item.value?.versions ?? [];
   return versions.length > 1 ? versions : [];
@@ -450,6 +484,43 @@ function selectVersion(version: MediaVersionItem): void {
   selectedVersionId.value = version.id;
   if (item.value) {
     item.value.id = version.id;
+  }
+}
+
+async function toggleExternalPicker(): Promise<void> {
+  if (showExternalPicker.value) {
+    showExternalPicker.value = false;
+    return;
+  }
+  if (externalPlayers.value.length === 0) {
+    try {
+      const players = await getExternalPlayers();
+      externalPlayers.value = players.filter(function (player) {
+        return player.found;
+      });
+      if (externalPlayers.value.length === 0) {
+        statusError.value = t('player.noExternalPlayer');
+      }
+    } catch {
+      externalPlayers.value = [];
+    }
+  }
+  showExternalPicker.value = true;
+}
+
+async function launchExternal(playerId: string): Promise<void> {
+  if (externalBusy.value) return;
+  if (!item.value) return;
+  externalBusy.value = true;
+  try {
+    await playExternalMedia(item.value.id, playerId);
+    localStorage.setItem('fyom-external-player', playerId);
+    preferredPlayerId.value = playerId;
+    statusError.value = '';
+  } catch (err) {
+    statusError.value = getSafeApiErrorMessage(err, 'api_error.playback_launch_failed');
+  } finally {
+    externalBusy.value = false;
   }
 }
 
@@ -486,6 +557,12 @@ const posterInitial = computed(() => getInitial(item.value?.title || 'F'));
 
 const canPlayItem = computed(() => {
   return item.value?.type !== 'show';
+});
+const canExternal = computed(() => {
+  if (!isDesktopMode()) {
+    return false;
+  }
+  return canPlayItem.value;
 });
 
 const typeLabel = computed(() => {
@@ -1275,6 +1352,10 @@ function isFiniteNumber(value: unknown): value is number {
   padding: 9px 14px;
   text-align: left;
   font-size: 13px;
+}
+
+.ext-toggle-btn {
+  margin-left: 8px;
 }
 
 .version-btn.active {

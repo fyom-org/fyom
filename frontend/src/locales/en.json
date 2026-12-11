@@ -269,6 +269,13 @@
     "speed": "Playback speed",
     "audioTracks": "Audio tracks",
     "subtitles": "Subtitles",
+    "externalPlay": "Play with external player",
+    "externalPlayers": "External player",
+    "copyStreamUrl": "Copy stream URL",
+    "downloadOriginal": "Download original file",
+    "noExternalPlayer": "No external player found on this machine.",
+    "capabilityMissing": "In-page playback is not supported in this runtime (missing: {missing}).",
+    "externalStarted": "External player launched.",
     "subtitlesOff": "Off",
     "subtitleDefault": "Default",
     "subtitleForced": "Forced",
@@ -665,7 +672,12 @@
     "refresh_already_in_progress": "A refresh is already in progress for this library.",
     "orphan_mode_delete_items_first": "Orphan mode: delete the items first, then delete the empty library.",
     "media_item_not_show": "This media item is not a show.",
-    "cannot_update_progress_for_show": "Progress cannot be updated for a show. Open an episode instead."
+    "cannot_update_progress_for_show": "Progress cannot be updated for a show. Open an episode instead.",
+    "playback_not_playable": "This item cannot be played in an external player.",
+    "playback_file_not_found": "Media file not found.",
+    "playback_path_not_allowed": "Media path is outside the allowed library roots.",
+    "playback_player_not_found": "No external player found on this machine.",
+    "playback_launch_failed": "Failed to start the external player."
   },
   "validation": {
     "required": "This field is required.",

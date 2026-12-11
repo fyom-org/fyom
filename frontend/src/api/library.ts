@@ -85,6 +85,13 @@ export interface MediaVersion {
   stream_url?: string;
 }
 
+export interface ExternalPlayerInfo {
+  id: string;
+  name: string;
+  found: boolean;
+  start_supported?: boolean;
+}
+
 export interface MediaItem {
   id: string;
   type: 'movie' | 'show' | 'episode' | string;
@@ -690,7 +697,45 @@ export async function getMediaGenres(params: LibraryParams = {}) {
   const data = unwrapUnknownEnvelope(response.data);
   if (!isRecord(data)) return [];
   const genres = data.genres as string[] | undefined;
-  return Array.isArray(genres) ? genres.filter(function (genre) { return typeof genre === 'string'; }) : [];
+  return Array.isArray(genres)
+    ? genres.filter(function (genre) {
+        return typeof genre === 'string';
+      })
+    : [];
+}
+
+export async function getExternalPlayers(): Promise<ExternalPlayerInfo[]> {
+  const response = await authRequest.get('/media/external-players', {
+    authFailureMode: 'soft',
+  });
+  const data = unwrapUnknownEnvelope(response.data);
+  if (!isRecord(data)) return [];
+  const players = data.players as ExternalPlayerInfo[] | undefined;
+  return Array.isArray(players)
+    ? players.filter(function (player) {
+        return isRecord(player);
+      })
+    : [];
+}
+
+export async function playExternalMedia(
+  id: string,
+  playerId?: string
+): Promise<{ player: string; position: number }> {
+  const body = playerId ? { player: playerId } : {};
+  const response = await authRequest.post(
+    '/media/' + encodeURIComponent(id) + '/external-play',
+    body,
+    {
+      authFailureMode: 'soft',
+    }
+  );
+  const data = unwrapUnknownEnvelope(response.data);
+  if (!isRecord(data)) throw new Error('external play failed');
+  return {
+    player: typeof data.player === 'string' ? data.player : '',
+    position: typeof data.position === 'number' ? data.position : 0,
+  };
 }
 
 export async function getMediaDetail(id: string): Promise<MediaItem> {

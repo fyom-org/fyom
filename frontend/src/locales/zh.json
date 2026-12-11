@@ -269,6 +269,13 @@
     "speed": "播放速度",
     "audioTracks": "音轨",
     "subtitles": "字幕",
+    "externalPlay": "使用外部播放器播放",
+    "externalPlayers": "外部播放器",
+    "copyStreamUrl": "复制流地址",
+    "downloadOriginal": "下载原文件",
+    "noExternalPlayer": "本机未找到外部播放器。",
+    "capabilityMissing": "当前运行时不支持页内播放（缺少：{missing}）。",
+    "externalStarted": "已启动外部播放器。",
     "subtitlesOff": "关闭",
     "subtitleDefault": "默认",
     "subtitleForced": "强制",
@@ -665,7 +672,12 @@
     "refresh_already_in_progress": "此媒体库正在刷新中，请稍后再试。",
     "orphan_mode_delete_items_first": "孤立模式：请先删除媒体项，再删除空的媒体库。",
     "media_item_not_show": "此媒体项不是剧集。",
-    "cannot_update_progress_for_show": "无法为剧集更新进度，请打开具体分集。"
+    "cannot_update_progress_for_show": "无法为剧集更新进度，请打开具体分集。",
+    "playback_not_playable": "该条目无法用外部播放器播放。",
+    "playback_file_not_found": "媒体文件不存在。",
+    "playback_path_not_allowed": "媒体路径不在允许的媒体库根目录内。",
+    "playback_player_not_found": "本机未找到外部播放器。",
+    "playback_launch_failed": "启动外部播放器失败。"
   },
   "validation": {
     "required": "此字段为必填项。",
