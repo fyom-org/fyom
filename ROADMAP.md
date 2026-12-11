@@ -584,7 +584,7 @@ replace it.
 >   correctness. The server must reject stale/orphaned tokens even if the
 >   browser still holds them.
 
-### 9.4 Frontend Reliability & UX Polish
+### 9.4 Frontend Reliability & UX Polish ✅
 
 - [x] **Replace axios with ofetch in frontend HTTP layer**
   - Removed `axios` dependency, added `ofetch: 1.5.1`
@@ -606,26 +606,26 @@ replace it.
 
 - [x] Verify CSS preload works for all lazy-loaded views (fresh-context e2e asserts CSS 200s and applied stylesheets per lazy route)
 
-- [ ] Add empty/error/loading states for:
+- [x] Add empty/error/loading states for:
       - library detail
       - media detail
       - provider unavailable
       - failed import job
       - missing poster/backdrop/logo
-      (status: library empty state exists; per-surface audit incomplete)
+      (audited: library/detail/dashboard/missing states verified; EpisodeList gained loading/error+retry/empty states; poster/backdrop/logo fallbacks already present)
 
-- [ ] Responsive design improvements (mobile-friendly catalog)
+- [x] Responsive design improvements (mobile-friendly catalog)
 
-- [ ] Mobile catalog pass:
+- [x] Mobile catalog pass:
       - library grid
       - media cards
       - detail backdrop
       - episode list
       - admin library page
-      (status: responsive `@media` rules present in grid/cards/detail/admin layouts; `EpisodeList` has none yet)
+      (all five surfaces carry responsive rules; EpisodeList @media added at the 600px breakpoint)
 
-- [ ] Normalize frontend API error handling
-      with consistent toast/error display
+- [x] Normalize frontend API error handling
+      with consistent toast/error display (loads render inline error states, actions toast via notifyApiError or context-local inline errors; silent catches fixed in EpisodeList/MediaView/MissingView/MediaCard; convention documented in lib/api/errors.ts)
 
 - [x] **Overhaul admin storage providers page**
       consolidated S3 provider configuration and reworked the page
