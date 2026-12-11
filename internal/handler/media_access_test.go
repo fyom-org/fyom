@@ -179,6 +179,7 @@ func setupMediaAccessRouter(t *testing.T) *mediaAccessFixtures {
 	reg.Register(provider.NewLocalProvider(signer))
 
 	mediaHandler := NewMediaHandler(reg, db, mediaRepo, jobRepo, providerRepo, libRepo, statusRepo, slog.Default(), &mockRefreshCoordinator{})
+	adminHandler := NewAdminHandler(repository.NewAdminRepository(db), mediaRepo, repository.NewSystemSettingRepository(db), libPermRepo, db)
 
 	// Router mirrors internal/server/server.go registerUserRoutes +
 	// registerPresignedMediaRoutes exactly (including route ordering, since chi
@@ -202,6 +203,9 @@ func setupMediaAccessRouter(t *testing.T) *mediaAccessFixtures {
 		r.Get("/api/v1/media/{id}/status", mediaHandler.GetStatus)
 		r.Get("/api/v1/media/{id}/subtitles", mediaHandler.ListSubtitles)
 		r.Get("/api/v1/media/{id}/subtitles/{index}", mediaHandler.ServeSubtitle)
+		r.With(middleware.RequireAdmin).Get("/api/v1/admin/permissions", adminHandler.ListPermissions)
+		r.With(middleware.RequireAdmin).Put("/api/v1/admin/permissions", adminHandler.UpdatePermission)
+		r.With(middleware.RequireAdmin).Put("/api/v1/admin/permissions/batch", adminHandler.UpdatePermissionsBatch)
 
 		r.With(middleware.RequireAdmin).Post("/api/v1/library/import", mediaHandler.Import)
 		r.With(middleware.RequireAdmin).Delete("/api/v1/library/{id}", mediaHandler.Delete)

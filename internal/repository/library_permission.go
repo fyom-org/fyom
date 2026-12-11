@@ -19,6 +19,7 @@ func NewLibraryPermissionRepository(db *DB) *LibraryPermissionRepository {
 type UserLibraryPermission struct {
 	UserID      string `json:"user_id" db:"user_id"`
 	Username    string `json:"username" db:"username"`
+	Role        string `json:"role,omitempty" db:"role"`
 	LibraryID   string `json:"library_id" db:"library_id"`
 	LibraryName string `json:"library_name" db:"library_name"`
 	CanView     bool   `json:"can_view" db:"can_view"`
@@ -94,12 +95,14 @@ func (r *LibraryPermissionRepository) GetUserPermissions(ctx context.Context, us
 	return perms, rows.Err()
 }
 
-// GetAllPermissions returns all permissions with user and library names.
+// GetAllPermissions returns the full user x library permission matrix,
+// including users and libraries that have no permission rows yet
+// (can_view=false) and each user's role.
 func (r *LibraryPermissionRepository) GetAllPermissions(ctx context.Context) ([]UserLibraryPermission, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT lp.user_id, u.username, lp.library_id, l.name as library_name, lp.can_view
-		FROM library_permissions lp
-		JOIN users u ON u.id = lp.user_id
-		JOIN libraries l ON l.id = lp.library_id
+	rows, err := r.db.QueryContext(ctx, `SELECT u.id AS user_id, u.username, u.role, l.id AS library_id, l.name AS library_name, COALESCE(lp.can_view, 0) AS can_view
+		FROM users u
+		CROSS JOIN libraries l
+		LEFT JOIN library_permissions lp ON lp.user_id = u.id AND lp.library_id = l.id
 		ORDER BY u.username, l.name`)
 	if err != nil {
 		return nil, err
@@ -110,13 +113,47 @@ func (r *LibraryPermissionRepository) GetAllPermissions(ctx context.Context) ([]
 	for rows.Next() {
 		var p UserLibraryPermission
 		var canView int
-		if err := rows.Scan(&p.UserID, &p.Username, &p.LibraryID, &p.LibraryName, &canView); err != nil {
+		if err := rows.Scan(&p.UserID, &p.Username, &p.Role, &p.LibraryID, &p.LibraryName, &canView); err != nil {
 			return nil, err
 		}
 		p.CanView = canView == 1
 		perms = append(perms, p)
 	}
 	return perms, rows.Err()
+}
+
+// PermissionUpdate is a single grant/revoke entry in a batch update.
+type PermissionUpdate struct {
+	UserID    string `json:"user_id"`
+	LibraryID string `json:"library_id"`
+	CanView   bool   `json:"can_view"`
+}
+
+// SetPermissions applies a batch of grant/revoke updates atomically:
+// either every update lands or none does.
+func (r *LibraryPermissionRepository) SetPermissions(ctx context.Context, updates []PermissionUpdate) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	stmt, err := tx.PrepareContext(ctx, "INSERT INTO library_permissions (user_id, library_id, can_view) VALUES (?, ?, ?) ON CONFLICT(user_id, library_id) DO UPDATE SET can_view = excluded.can_view")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = stmt.Close() }()
+
+	for _, update := range updates {
+		cv := 0
+		if update.CanView {
+			cv = 1
+		}
+		if _, err := stmt.Exec(update.UserID, update.LibraryID, cv); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // GrantAllLibraries grants a user access to all existing libraries.

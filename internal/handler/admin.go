@@ -264,6 +264,34 @@ func (h *AdminHandler) UpdatePermission(w http.ResponseWriter, r *http.Request) 
 	response.NoContent(w)
 }
 
+// UpdatePermissionsBatch applies multiple grant/revoke updates atomically
+// (admin only). Used by bulk actions such as "grant all libraries".
+func (h *AdminHandler) UpdatePermissionsBatch(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Updates []repository.PermissionUpdate `json:"updates"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.ErrorCode(w, http.StatusBadRequest, errors.CodeInvalidJSON, "")
+		return
+	}
+	if len(req.Updates) == 0 || len(req.Updates) > 1000 {
+		response.ErrorCode(w, http.StatusBadRequest, errors.CodeBadRequest, "")
+		return
+	}
+	for _, update := range req.Updates {
+		if update.UserID == "" || update.LibraryID == "" {
+			response.ErrorCode(w, http.StatusBadRequest, errors.CodeUserIDAndLibraryIDRequired, "")
+			return
+		}
+	}
+
+	if err := h.libPermRepo.SetPermissions(r.Context(), req.Updates); err != nil {
+		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
+		return
+	}
+	response.NoContent(w)
+}
+
 // ListMissing returns paginated missing items (admin only).
 func (h *AdminHandler) ListMissing(w http.ResponseWriter, r *http.Request) {
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))

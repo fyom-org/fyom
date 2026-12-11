@@ -21,39 +21,136 @@
     <div v-if="loading" class="loading">{{ $t('admin.permissions.loadingPermissions') }}</div>
 
     <template v-else-if="users.length > 0 && libraries.length > 0">
-      <div class="summary-row">
-        <span>{{ users.length }} {{ $t('admin.permissions.userCount', users.length) }}</span>
-        <span>{{ libraries.length }} {{ $t('admin.permissions.libraryCount', libraries.length) }}</span>
+      <div class="stats-row">
+        <span class="stat-chip">
+          <strong>{{ users.length }}</strong> {{ $t('admin.permissions.userCount', users.length) }}
+        </span>
+        <span class="stat-chip">
+          <strong>{{ libraries.length }}</strong> {{ $t('admin.permissions.libraryCount', libraries.length) }}
+        </span>
+        <span class="stat-chip">
+          <strong>{{ usersWithAccessCount }}</strong> {{ $t('admin.permissions.usersWithAccess') }}
+        </span>
+        <span class="stat-chip" :class="{ warn: usersWithoutAccessCount > 0 }">
+          <strong>{{ usersWithoutAccessCount }}</strong> {{ $t('admin.permissions.usersWithoutAccess') }}
+        </span>
       </div>
 
-      <div class="permissions-matrix">
+      <div class="toolbar">
+        <input
+          v-model.trim="userSearch"
+          type="search"
+          class="search-input"
+          :placeholder="$t('admin.permissions.searchUsers')"
+          :aria-label="$t('admin.permissions.searchUsers')"
+        />
+        <input
+          v-model.trim="librarySearch"
+          type="search"
+          class="search-input"
+          :placeholder="$t('admin.permissions.searchLibraries')"
+          :aria-label="$t('admin.permissions.searchLibraries')"
+        />
+        <select v-model="roleFilter" class="role-select" :aria-label="$t('admin.permissions.roleAll')">
+          <option value="all">{{ $t('admin.permissions.roleAll') }}</option>
+          <option value="admin">{{ $t('admin.permissions.roleAdmins') }}</option>
+          <option value="regular">{{ $t('admin.permissions.roleRegular') }}</option>
+        </select>
+        <button v-if="filtersActive" type="button" class="ghost-btn" @click="clearFilters">
+          {{ $t('admin.permissions.clearFilters') }}
+        </button>
+      </div>
+
+      <div v-if="filteredUsers.length > 0 && filteredLibraries.length > 0" class="permissions-matrix">
         <table>
           <thead>
             <tr>
-              <th class="user-header">{{ $t('admin.permissions.userHeader') }}</th>
+              <th class="user-header">
+                {{ $t('admin.permissions.userHeader') }}
+                <span class="header-count">{{ filteredUsers.length }}/{{ users.length }}</span>
+              </th>
               <th
-                v-for="library in libraries"
+                v-for="library in filteredLibraries"
                 :key="library.id"
                 class="lib-header"
-                :title="library.name"
               >
-                {{ library.name }}
+                <div class="lib-name" :title="library.name">{{ library.name }}</div>
+                <div class="lib-meta">
+                  <span class="type-badge">{{ libraryTypeLabel(library.type) }}</span>
+                  <span>{{ $t('admin.permissions.libraryAccessSummary', { granted: libraryGrantCount(library.id), total: regularUsers.length }) }}</span>
+                </div>
+                <div class="lib-actions">
+                  <button
+                    type="button"
+                    class="bulk-btn"
+                    :disabled="bulkBusy || regularUsers.length === 0"
+                    :aria-label="$t('admin.permissions.ariaGrantAllUsers', { library: library.name })"
+                    :title="$t('admin.permissions.ariaGrantAllUsers', { library: library.name })"
+                    @click="grantLibraryToAll(library)"
+                  >
+                    {{ $t('admin.permissions.grantAll') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="bulk-btn danger"
+                    :disabled="bulkBusy || regularUsers.length === 0"
+                    :aria-label="$t('admin.permissions.ariaRevokeLibraryAll', { library: library.name })"
+                    :title="$t('admin.permissions.ariaRevokeLibraryAll', { library: library.name })"
+                    @click="revokeLibraryFromAll(library)"
+                  >
+                    {{ $t('admin.permissions.revokeAll') }}
+                  </button>
+                </div>
               </th>
             </tr>
           </thead>
 
           <tbody>
-            <tr v-for="user in users" :key="user.id">
+            <tr v-for="user in filteredUsers" :key="user.id">
               <td class="user-cell">
-                <div class="user-name-row">
-                  <span class="user-name">{{ user.username }}</span>
-                  <span v-if="isPrivilegedUser(user)" class="role-badge">
-                    {{ user.role }}
-                  </span>
+                <div class="user-main">
+                  <span class="avatar" aria-hidden="true">{{ avatarInitial(user.username) }}</span>
+                  <div class="user-text">
+                    <div class="user-name-row">
+                      <span class="user-name" :title="user.username">{{ user.username }}</span>
+                      <span v-if="isPrivilegedUser(user)" class="role-badge">
+                        {{ user.role }}
+                      </span>
+                      <span v-if="isSelf(user)" class="you-badge">{{ $t('admin.permissions.you') }}</span>
+                    </div>
+                    <div class="access-meter" role="img" :aria-label="accessibleLabel(user)">
+                      <span class="access-bar" aria-hidden="true">
+                        <span class="access-fill" :style="{ width: `${accessPercent(user)}%` }"></span>
+                      </span>
+                      <span class="access-text">{{ accessibleLabel(user) }}</span>
+                    </div>
+                  </div>
+                </div>
+                <div v-if="!isPrivilegedUser(user)" class="user-actions">
+                  <button
+                    type="button"
+                    class="bulk-btn"
+                    :disabled="bulkBusy"
+                    :aria-label="$t('admin.permissions.ariaGrantAllUser', { username: user.username })"
+                    :title="$t('admin.permissions.ariaGrantAllUser', { username: user.username })"
+                    @click="grantUserAll(user)"
+                  >
+                    {{ $t('admin.permissions.grantAll') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="bulk-btn danger"
+                    :disabled="bulkBusy"
+                    :aria-label="$t('admin.permissions.ariaRevokeAllUser', { username: user.username })"
+                    :title="$t('admin.permissions.ariaRevokeAllUser', { username: user.username })"
+                    @click="revokeUserAll(user)"
+                  >
+                    {{ $t('admin.permissions.revokeAll') }}
+                  </button>
                 </div>
               </td>
 
-              <td v-for="library in libraries" :key="library.id" class="perm-cell">
+              <td v-for="library in filteredLibraries" :key="library.id" class="perm-cell">
                 <button
                   type="button"
                   class="perm-toggle"
@@ -62,13 +159,14 @@
                     locked: isPrivilegedUser(user),
                   }"
                   :disabled="isToggleDisabled(user, library.id)"
+                  :aria-pressed="isPrivilegedUser(user) ? true : canView(user.id, library.id)"
                   :aria-label="permissionAriaLabel(user, library)"
                   @click="togglePermission(user, library)"
                 >
                   <span v-if="isPending(user.id, library.id)">...</span>
                   <span v-else-if="isPrivilegedUser(user)">{{ $t('admin.permissions.all') }}</span>
-                  <span v-else-if="canView(user.id, library.id)">{{ $t('admin.permissions.yes') }}</span>
-                  <span v-else>{{ $t('admin.permissions.no') }}</span>
+                  <span v-else-if="canView(user.id, library.id)">✓</span>
+                  <span v-else>—</span>
                 </button>
               </td>
             </tr>
@@ -76,17 +174,27 @@
         </table>
       </div>
 
+      <section v-else class="empty">
+        <p>{{ $t('admin.permissions.noFilterMatch') }}</p>
+        <button type="button" class="reload-btn" @click="clearFilters">
+          {{ $t('admin.permissions.clearFilters') }}
+        </button>
+      </section>
+
       <p v-if="statusMessage" class="status-message" role="status">
         {{ statusMessage }}
       </p>
     </template>
 
-    <section v-else class="empty">
-      <p>{{ $t('admin.permissions.noConfig') }}</p>
+    <section v-else-if="libraries.length === 0" class="empty">
+      <p>{{ $t('admin.permissions.noLibraries') }}</p>
       <button type="button" class="reload-btn" @click="loadPermissionsData">{{ $t('admin.permissions.reload') }}</button>
     </section>
 
-
+    <section v-else class="empty">
+      <p>{{ $t('admin.permissions.noUsers') }}</p>
+      <button type="button" class="reload-btn" @click="loadPermissionsData">{{ $t('admin.permissions.reload') }}</button>
+    </section>
   </main>
 </template>
 
@@ -100,8 +208,12 @@ import {
   isRecord,
 } from '@/lib/api/errors';
 import type { ApiEnvelope } from '@/api/types';
+import { useNotifications } from '@/composables/useNotifications';
+import { useUserStore } from '@/stores/user';
 
 const { t } = useI18n();
+const { confirmDialog } = useNotifications();
+const userStore = useUserStore();
 
 interface PermissionEntry {
   user_id: string;
@@ -115,6 +227,7 @@ interface PermissionEntry {
 interface Library {
   id: string;
   name: string;
+  type?: string;
 }
 
 interface MatrixUser {
@@ -129,12 +242,18 @@ interface PermissionUpdatePayload {
   can_view: boolean;
 }
 
+type RoleFilter = 'all' | 'admin' | 'regular';
+
 const permissions = ref<PermissionEntry[]>([]);
 const libraries = ref<Library[]>([]);
 const loading = ref(true);
 const error = ref('');
 const statusMessage = ref('');
 const pendingKeys = ref<Set<string>>(new Set());
+const bulkBusy = ref(false);
+const userSearch = ref('');
+const librarySearch = ref('');
+const roleFilter = ref<RoleFilter>('all');
 
 const users = computed<MatrixUser[]>(() => {
   const userMap = new Map<string, MatrixUser>();
@@ -166,6 +285,57 @@ const permissionMap = computed<Record<string, boolean>>(() => {
   return map;
 });
 
+const regularUsers = computed(() => users.value.filter((user) => !isPrivilegedUser(user)));
+
+const accessCounts = computed<Record<string, number>>(() => {
+  const counts: Record<string, number> = {};
+  for (const entry of permissions.value) {
+    if (entry.can_view === true) {
+      counts[entry.user_id] = (counts[entry.user_id] ?? 0) + 1;
+    }
+  }
+  return counts;
+});
+
+const libraryGrantCounts = computed<Record<string, number>>(() => {
+  const counts: Record<string, number> = {};
+  const regularIds = new Set(regularUsers.value.map((user) => user.id));
+  for (const entry of permissions.value) {
+    if (entry.can_view === true && regularIds.has(entry.user_id)) {
+      counts[entry.library_id] = (counts[entry.library_id] ?? 0) + 1;
+    }
+  }
+  return counts;
+});
+
+const usersWithAccessCount = computed(() =>
+  regularUsers.value.filter((user) => accessCount(user.id) > 0).length
+);
+const usersWithoutAccessCount = computed(() =>
+  regularUsers.value.filter((user) => accessCount(user.id) === 0).length
+);
+
+const currentUserId = computed(() => userStore.user?.id ?? '');
+
+const filteredUsers = computed(() => {
+  const query = userSearch.value.trim().toLowerCase();
+  return users.value.filter((user) => {
+    if (roleFilter.value === 'admin' && !isPrivilegedUser(user)) return false;
+    if (roleFilter.value === 'regular' && isPrivilegedUser(user)) return false;
+    return !query || user.username.toLowerCase().includes(query);
+  });
+});
+
+const filteredLibraries = computed(() => {
+  const query = librarySearch.value.trim().toLowerCase();
+  if (!query) return libraries.value;
+  return libraries.value.filter((library) => library.name.toLowerCase().includes(query));
+});
+
+const filtersActive = computed(
+  () => userSearch.value.trim() !== '' || librarySearch.value.trim() !== '' || roleFilter.value !== 'all'
+);
+
 onMounted(() => {
   void loadPermissionsData();
 });
@@ -188,8 +358,56 @@ function isPrivilegedUser(user: MatrixUser): boolean {
   return role === 'admin' || role === 'owner';
 }
 
+function isSelf(user: MatrixUser): boolean {
+  return currentUserId.value !== '' && user.id === currentUserId.value;
+}
+
 function isToggleDisabled(user: MatrixUser, libraryId: string): boolean {
-  return isPrivilegedUser(user) || isPending(user.id, libraryId);
+  return bulkBusy.value || isPrivilegedUser(user) || isPending(user.id, libraryId);
+}
+
+function accessCount(userId: string): number {
+  return accessCounts.value[userId] ?? 0;
+}
+
+function accessPercent(user: MatrixUser): number {
+  if (isPrivilegedUser(user) || libraries.value.length === 0) {
+    return isPrivilegedUser(user) ? 100 : 0;
+  }
+  return Math.round((accessCount(user.id) / libraries.value.length) * 100);
+}
+
+function accessibleLabel(user: MatrixUser): string {
+  return t('admin.permissions.accessibleCount', {
+    granted: isPrivilegedUser(user) ? libraries.value.length : accessCount(user.id),
+    total: libraries.value.length,
+  });
+}
+
+function libraryGrantCount(libraryId: string): number {
+  return libraryGrantCounts.value[libraryId] ?? 0;
+}
+
+function libraryTypeLabel(type: string | undefined): string {
+  switch (type?.toLowerCase()) {
+    case 'movie':
+      return t('admin.libraries.typeMovies');
+    case 'show':
+      return t('admin.libraries.typeShows');
+    default:
+      return t('admin.libraries.typeMixed');
+  }
+}
+
+function avatarInitial(username: string): string {
+  const initial = username.trim().charAt(0);
+  return initial ? initial.toUpperCase() : '?';
+}
+
+function clearFilters(): void {
+  userSearch.value = '';
+  librarySearch.value = '';
+  roleFilter.value = 'all';
 }
 
 function permissionAriaLabel(user: MatrixUser, library: Library): string {
@@ -215,6 +433,7 @@ async function loadPermissionsData(): Promise<void> {
   error.value = '';
   statusMessage.value = '';
   pendingKeys.value = new Set();
+  bulkBusy.value = false;
 
   try {
     const [permissionResponse, libraryResponse] = await Promise.all([
@@ -242,7 +461,7 @@ async function loadPermissionsData(): Promise<void> {
 }
 
 async function togglePermission(user: MatrixUser, library: Library): Promise<void> {
-  if (isPrivilegedUser(user)) return;
+  if (isPrivilegedUser(user) || bulkBusy.value) return;
 
   const key = makePermissionKey(user.id, library.id);
 
@@ -287,6 +506,80 @@ async function updatePermission(payload: PermissionUpdatePayload): Promise<void>
   await authRequest.put<ApiEnvelope<null>>('/admin/permissions', payload, {
     authFailureMode: 'forbidden',
   });
+}
+
+function buildUserUpdates(user: MatrixUser, canViewNext: boolean): PermissionUpdatePayload[] {
+  return libraries.value
+    .filter((library) => canView(user.id, library.id) !== canViewNext)
+    .map((library) => ({ user_id: user.id, library_id: library.id, can_view: canViewNext }));
+}
+
+function buildLibraryUpdates(library: Library, canViewNext: boolean): PermissionUpdatePayload[] {
+  return regularUsers.value
+    .filter((user) => canView(user.id, library.id) !== canViewNext)
+    .map((user) => ({ user_id: user.id, library_id: library.id, can_view: canViewNext }));
+}
+
+async function grantUserAll(user: MatrixUser): Promise<void> {
+  if (isPrivilegedUser(user)) return;
+  const updates = buildUserUpdates(user, true);
+  await applyBulkUpdates(updates);
+}
+
+async function revokeUserAll(user: MatrixUser): Promise<void> {
+  if (isPrivilegedUser(user)) return;
+  const updates = buildUserUpdates(user, false);
+  if (updates.length === 0) return;
+  if (!(await confirmDialog(t('admin.permissions.confirmRevokeUser', { username: user.username })))) return;
+  await applyBulkUpdates(updates);
+}
+
+async function grantLibraryToAll(library: Library): Promise<void> {
+  await applyBulkUpdates(buildLibraryUpdates(library, true));
+}
+
+async function revokeLibraryFromAll(library: Library): Promise<void> {
+  const updates = buildLibraryUpdates(library, false);
+  if (updates.length === 0) return;
+  if (!(await confirmDialog(t('admin.permissions.confirmRevokeLibrary', { library: library.name })))) return;
+  await applyBulkUpdates(updates);
+}
+
+async function applyBulkUpdates(updates: PermissionUpdatePayload[]): Promise<void> {
+  if (updates.length === 0 || bulkBusy.value) return;
+
+  const previousPermissions = permissions.value.slice();
+  const userById = new Map(users.value.map((user) => [user.id, user]));
+  const libraryById = new Map(libraries.value.map((library) => [library.id, library]));
+
+  statusMessage.value = '';
+  error.value = '';
+  bulkBusy.value = true;
+
+  for (const update of updates) {
+    const user = userById.get(update.user_id);
+    const library = libraryById.get(update.library_id);
+    if (user && library) applyPermissionLocally(user, library, update.can_view);
+  }
+
+  try {
+    await authRequest.put<ApiEnvelope<null>>('/admin/permissions/batch', { updates }, {
+      authFailureMode: 'forbidden',
+    });
+    statusMessage.value = t('admin.permissions.bulkUpdated', { count: updates.length });
+  } catch (unknownError) {
+    permissions.value = previousPermissions;
+
+    if (isUnauthorizedOrForbidden(unknownError)) {
+      error.value = t('admin.permissions.updateNoPermission');
+      return;
+    }
+
+    console.error('[fyom] bulk update permissions failed:', unknownError);
+    error.value = getSafeApiErrorMessage(unknownError, 'admin.permissions.updateFailed');
+  } finally {
+    bulkBusy.value = false;
+  }
 }
 
 function applyPermissionLocally(user: MatrixUser, library: Library, canViewNext: boolean): void {
@@ -366,6 +659,7 @@ function normalizeLibraries(value: ApiEnvelope<Library[]> | Library[] | unknown)
       (entry): Library => ({
         id: toStringValue(entry.id),
         name: toStringValue(entry.name) || t('admin.permissions.untitledLibrary'),
+        type: typeof entry.type === 'string' ? entry.type : undefined,
       })
     )
     .filter((library) => library.id)
@@ -443,6 +737,23 @@ h2 {
   opacity: 0.6;
 }
 
+.ghost-btn {
+  min-height: 34px;
+  padding: 7px 12px;
+  color: #b9b9d9;
+  background: transparent;
+  border: 1px solid #2a2a3e;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ghost-btn:hover {
+  color: #e0e0f5;
+  border-color: #3d3d5c;
+}
+
 .loading {
   padding: 40px 0;
   color: #555577;
@@ -464,16 +775,68 @@ h2 {
   font-size: 13px;
 }
 
-.summary-row {
+.stats-row {
   display: flex;
-  gap: 12px;
-  margin-bottom: 12px;
-  color: #666688;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.stat-chip {
+  padding: 8px 12px;
+  color: #8888aa;
+  background: #10101b;
+  border: 1px solid #1a1a2e;
+  border-radius: 999px;
   font-size: 12px;
 }
 
+.stat-chip strong {
+  color: #e0e0f5;
+  font-size: 13px;
+}
+
+.stat-chip.warn {
+  color: #f0c98a;
+  border-color: #4a3a22;
+}
+
+.stat-chip.warn strong {
+  color: #f5d9a8;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.search-input,
+.role-select {
+  min-height: 36px;
+  padding: 7px 12px;
+  color: #ddddef;
+  background: #10101b;
+  border: 1px solid #23233a;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.search-input {
+  width: 220px;
+}
+
+.search-input:focus,
+.role-select:focus {
+  border-color: #6c63ff;
+  outline: none;
+}
+
 .permissions-matrix {
-  overflow-x: auto;
+  max-height: calc(100vh - 330px);
+  overflow: auto;
   background: #10101b;
   border: 1px solid #1a1a2e;
   border-radius: 12px;
@@ -482,7 +845,8 @@ h2 {
 table {
   width: 100%;
   min-width: 640px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
 th {
@@ -496,17 +860,68 @@ th {
   text-transform: uppercase;
 }
 
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #10101b;
+}
+
 .user-header {
-  min-width: 180px;
+  min-width: 220px;
+}
+
+thead .user-header {
+  z-index: 4;
+}
+
+.header-count {
+  color: #555577;
+  font-weight: 600;
 }
 
 .lib-header {
-  min-width: 110px;
-  max-width: 180px;
-  overflow: hidden;
+  min-width: 132px;
+  max-width: 190px;
   text-align: center;
+  vertical-align: top;
+}
+
+.lib-name {
+  overflow: hidden;
+  color: #c9c9e8;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.lib-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  margin-top: 5px;
+  color: #666688;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.type-badge {
+  padding: 1px 7px;
+  color: #9fd8ff;
+  background: rgb(80 160 255 / 12%);
+  border: 1px solid rgb(80 160 255 / 25%);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.lib-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 8px;
 }
 
 td {
@@ -518,10 +933,48 @@ tbody tr:last-child td {
   border-bottom: 0;
 }
 
+tbody tr:hover td {
+  background: #12121f;
+}
+
 .user-cell {
+  position: sticky;
+  left: 0;
+  z-index: 2;
   color: #ccccee;
+  background: #10101b;
   font-size: 14px;
   white-space: nowrap;
+}
+
+tbody tr:hover .user-cell {
+  background: #141424;
+}
+
+.user-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  color: #b9b4ff;
+  background: rgb(108 99 255 / 14%);
+  border: 1px solid rgb(108 99 255 / 28%);
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.user-text {
+  min-width: 0;
 }
 
 .user-name-row {
@@ -547,6 +1000,84 @@ tbody tr:last-child td {
   text-transform: capitalize;
 }
 
+.you-badge {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  color: #7bd88f;
+  background: #142515;
+  border: 1px solid #2a4a2a;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.access-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.access-bar {
+  display: inline-block;
+  width: 84px;
+  height: 5px;
+  overflow: hidden;
+  background: #1a1a2e;
+  border-radius: 999px;
+}
+
+.access-fill {
+  display: block;
+  height: 100%;
+  background: #6c63ff;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.access-text {
+  color: #666688;
+  font-size: 11px;
+}
+
+.user-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  margin-left: 44px;
+}
+
+.bulk-btn {
+  min-height: 26px;
+  padding: 3px 9px;
+  color: #9fd8ff;
+  background: rgb(80 160 255 / 10%);
+  border: 1px solid rgb(80 160 255 / 25%);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.bulk-btn:hover:not(:disabled) {
+  background: rgb(80 160 255 / 20%);
+}
+
+.bulk-btn.danger {
+  color: #ffb3b3;
+  background: rgb(255 90 90 / 8%);
+  border-color: rgb(255 90 90 / 25%);
+}
+
+.bulk-btn.danger:hover:not(:disabled) {
+  background: rgb(255 90 90 / 18%);
+}
+
+.bulk-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .perm-cell {
   text-align: center;
 }
@@ -560,7 +1091,7 @@ tbody tr:last-child td {
   border: 1px solid #1a1a2e;
   border-radius: 7px;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   transition:
     color 0.15s ease,
@@ -592,9 +1123,21 @@ tbody tr:last-child td {
   border-color: #3b6a3b;
 }
 
+.perm-toggle:focus-visible,
+.bulk-btn:focus-visible,
+.search-input:focus-visible,
+.role-select:focus-visible {
+  outline: 2px solid #6c63ff;
+  outline-offset: 1px;
+}
+
 .perm-toggle:disabled {
   cursor: wait;
   opacity: 0.65;
+}
+
+.perm-toggle.locked:disabled {
+  cursor: not-allowed;
 }
 
 .status-message {
@@ -612,13 +1155,24 @@ tbody tr:last-child td {
 
 @media (max-width: 720px) {
   .page-header,
-  .error-banner {
+  .error-banner,
+  .toolbar {
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  .search-input,
+  .role-select {
+    width: 100%;
   }
 
   .reload-btn,
   .error-action {
     width: 100%;
+  }
+
+  .permissions-matrix {
+    max-height: calc(100vh - 420px);
   }
 }
 </style>

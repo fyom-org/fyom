@@ -268,6 +268,7 @@ func registerAdminRoutes(
 
 		r.Get("/permissions", adminHandler.ListPermissions)
 		r.Put("/permissions", adminHandler.UpdatePermission)
+		r.Put("/permissions/batch", adminHandler.UpdatePermissionsBatch)
 
 		r.Get("/providers", adminProviderHandler.ListProviders)
 		r.Post("/providers", adminProviderHandler.CreateProvider)
