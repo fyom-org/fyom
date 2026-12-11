@@ -148,6 +148,16 @@ func ensureDatabaseParentDir(dbPath string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("create database directory %q: %w", dir, err)
 	}
+	// Validate the directory is actually writable for the running user:
+	// a pre-existing read-only directory (e.g. a volume mount) would
+	// otherwise only fail later with an opaque SQLite locking error.
+	probe, err := os.CreateTemp(dir, ".fyom-write-check-*")
+	if err != nil {
+		return fmt.Errorf("data directory %q is not writable: %w", dir, err)
+	}
+	probeName := probe.Name()
+	_ = probe.Close()
+	_ = os.Remove(probeName)
 
 	return nil
 }
