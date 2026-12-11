@@ -10,6 +10,10 @@
         :aria-label="$t('nav.mainNavigation')"
       >
         <div class="sidebar-content">
+          <router-link to="/" class="brand-link" @click="handleNavClick">
+            <span class="brand-word">fyom</span><span class="brand-dot">.</span>
+          </router-link>
+
           <router-link
             to="/"
             class="nav-link"
@@ -55,6 +59,15 @@
             </router-link>
           </div>
         </div>
+      <div v-if="username" class="sidebar-footer">
+        <div class="user-summary">
+          <span class="username" :title="username">{{ username }}</span>
+          <span v-if="roleLabel" class="role">{{ roleLabel }}</span>
+        </div>
+        <button type="button" class="logout-btn" :disabled="loggingOut" @click="handleLogout">
+          {{ loggingOut ? $t('nav.signingOut') : $t('nav.logout') }}
+        </button>
+      </div>
       </aside>
 
       <div
@@ -65,6 +78,7 @@
       ></div>
 
       <button
+        v-if="isMobile || !sidebarOpen"
         type="button"
         class="floating-sidebar-toggle"
         :aria-expanded="sidebarOpen"
@@ -83,6 +97,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { getLibraries, type Library } from '@/api/library';
 import { useUserStore } from '@/stores/user';
 
@@ -95,6 +110,23 @@ const isMobile = ref(getInitialIsMobile());
 const sidebarOpen = ref(!isMobile.value);
 
 const isAdmin = computed(() => userStore.isAdmin);
+
+const router = useRouter();
+const loggingOut = ref(false);
+
+const username = computed(() => userStore.user?.username?.trim() || '');
+const roleLabel = computed(() => userStore.user?.role || '');
+
+async function handleLogout(): Promise<void> {
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  try {
+    userStore.logout();
+    await router.replace({ path: '/login' });
+  } finally {
+    loggingOut.value = false;
+  }
+}
 
 onMounted(() => {
   window.addEventListener('resize', handleResize);
@@ -176,14 +208,14 @@ function libraryIcon(type: string): string {
 }
 
 .sidebar {
-  width: 180px;
-  min-width: 180px;
+  width: var(--sidebar-w);
+  min-width: var(--sidebar-w);
   z-index: 100;
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
-  background: #1a1a2e;
-  border-right: 1px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  border-right: 1px solid var(--color-border-soft);
   transition:
     width 0.2s ease,
     min-width 0.2s ease,
@@ -206,7 +238,7 @@ function libraryIcon(type: string): string {
   padding: var(--spacing-xs) var(--spacing-sm);
   color: #8888aa;
   border-left: 2px solid transparent;
-  border-radius: 0 6px 6px 0;
+  border-radius: 8px;
   text-decoration: none;
   font-size: var(--font-size-sm);
   line-height: 1.35;
@@ -218,13 +250,13 @@ function libraryIcon(type: string): string {
 
 .nav-link:hover {
   color: var(--color-text);
-  background: #12121e;
+  background: var(--color-surface-hover);
 }
 
 .nav-link.router-link-active,
 .nav-link.router-link-exact-active {
   color: #fff;
-  background: #14142a;
+  background: var(--color-accent-soft);
   border-left-color: rgb(108 99 255 / 65%);
 }
 
@@ -232,16 +264,55 @@ function libraryIcon(type: string): string {
   color: var(--color-primary);
 }
 
+.brand-link {
+  display: block;
+  padding: 10px 12px 14px;
+  color: var(--color-text);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.brand-dot {
+  color: var(--color-accent);
+}
+
+.logout-btn {
+  width: 100%;
+  padding: 6px var(--spacing-sm);
+  color: var(--color-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  text-align: left;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.logout-btn:hover:not(:disabled) {
+  color: var(--color-danger);
+  background: var(--color-surface-hover);
+}
+
+.logout-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
 .library-section {
   margin-top: var(--spacing-sm);
   padding-top: var(--spacing-sm);
-  border-top: 1px solid #252542;
+  border-top: 1px solid var(--color-border-soft);
 }
 
 .section-label {
   margin-bottom: var(--spacing-xs);
   padding: 0 var(--spacing-sm);
-  color: #555577;
+  color: var(--color-faint);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -266,7 +337,7 @@ function libraryIcon(type: string): string {
 
 .sidebar-footer {
   padding: 12px var(--spacing-sm);
-  border-top: 1px solid #252542;
+  border-top: 1px solid var(--color-border-soft);
 }
 
 .user-summary {
@@ -279,7 +350,7 @@ function libraryIcon(type: string): string {
 }
 
 .username {
-  color: #aaaacc;
+  color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;
   overflow: hidden;
@@ -288,7 +359,7 @@ function libraryIcon(type: string): string {
 }
 
 .role {
-  color: #555577;
+  color: var(--color-faint);
   font-size: 11px;
   text-transform: capitalize;
 }
@@ -304,7 +375,7 @@ function libraryIcon(type: string): string {
   align-items: center;
   justify-content: center;
   color: var(--color-text);
-  background: rgb(26 26 46 / 88%);
+  background: var(--color-bg-elevated);
   border: 1px solid rgb(255 255 255 / 7%);
   border-left: 0;
   border-bottom: 0;

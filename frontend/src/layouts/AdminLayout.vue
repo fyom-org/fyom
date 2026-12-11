@@ -114,18 +114,18 @@ async function handleLogout(): Promise<void> {
 .admin-layout {
   min-height: 100vh;
   display: flex;
-  color: #e0e0e0;
-  background: #0a0a14;
+  color: var(--color-text);
+  background: var(--color-bg);
 }
 
 .admin-sidebar {
-  width: 230px;
-  min-width: 230px;
+  width: var(--sidebar-w-admin);
+  min-width: var(--sidebar-w-admin);
   display: flex;
   flex-direction: column;
   padding: 20px 0;
-  background: #0e0e1a;
-  border-right: 1px solid #1a1a2e;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border-soft);
 }
 
 .brand {
@@ -134,7 +134,7 @@ async function handleLogout(): Promise<void> {
 }
 
 .brand-link {
-  color: #6c63ff;
+  color: var(--color-accent);
   font-size: 16px;
   font-weight: 900;
   letter-spacing: 0.08em;
@@ -153,7 +153,7 @@ async function handleLogout(): Promise<void> {
 .nav-link {
   display: block;
   padding: 10px 20px;
-  color: #777799;
+  color: var(--color-muted);
   text-decoration: none;
   font-size: 13px;
   line-height: 1.35;
@@ -165,25 +165,25 @@ async function handleLogout(): Promise<void> {
 }
 
 .nav-link:hover {
-  color: #aaaacc;
-  background: #12121e;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-hover);
 }
 
 .nav-link.router-link-active,
 .nav-link.router-link-exact-active {
   color: #ffffff;
-  background: #14142a;
+  background: var(--color-accent-soft);
   border-left-color: rgb(108 99 255 / 65%);
 }
 
 .sidebar-bottom {
   margin-top: auto;
   padding-top: 12px;
-  border-top: 1px solid #1a1a2e;
+  border-top: 1px solid var(--color-border-soft);
 }
 
 .back-link {
-  color: #666688;
+  color: var(--color-faint);
   font-size: 12px;
 }
 
@@ -208,7 +208,7 @@ async function handleLogout(): Promise<void> {
 
 .username {
   max-width: 120px;
-  color: #777799;
+  color: var(--color-muted);
   font-size: 12px;
   font-weight: 700;
   overflow: hidden;
@@ -217,7 +217,7 @@ async function handleLogout(): Promise<void> {
 }
 
 .role {
-  color: #555577;
+  color: var(--color-faint);
   font-size: 11px;
   text-transform: capitalize;
 }
@@ -225,7 +225,7 @@ async function handleLogout(): Promise<void> {
 .logout-btn {
   flex: 0 0 auto;
   padding: 4px 0;
-  color: #777799;
+  color: var(--color-muted);
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -262,7 +262,7 @@ async function handleLogout(): Promise<void> {
     min-width: 0;
     padding: 14px 0;
     border-right: 0;
-    border-bottom: 1px solid #1a1a2e;
+    border-bottom: 1px solid var(--color-border-soft);
   }
 
   .brand {

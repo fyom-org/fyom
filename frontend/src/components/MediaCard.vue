@@ -127,22 +127,21 @@ async function cycleStatus() {
 .media-card {
   cursor: pointer;
   position: relative;
-  transition: transform 0.2s ease;
-  transform-origin: center;
 }
 
 @media (hover: none) {
-  .media-card:hover {
+  .media-card:hover .poster-wrap img {
     transform: none;
   }
 }
 
 .poster-wrap {
   aspect-ratio: 2 / 3;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
-  background: #2a2a3e;
+  background: var(--color-surface-hover);
   position: relative;
+  transition: box-shadow 0.2s ease;
 }
 
 .poster-wrap img {
@@ -150,6 +149,7 @@ async function cycleStatus() {
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 0.3s ease;
 }
 
 .poster-fallback {
@@ -230,9 +230,11 @@ async function cycleStatus() {
   .media-card:hover .hover-overlay {
     opacity: 1;
   }
-  .media-card:hover {
-    transform: scale(1.08);
-    z-index: 10;
+  .media-card:hover .poster-wrap {
+    box-shadow: var(--shadow-md);
+  }
+  .media-card:hover .poster-wrap img {
+    transform: scale(1.06);
   }
 }
 
