@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<movie>
+    <title>Example Film</title>
+    <originaltitle>Example Film</originaltitle>
+    <sorttitle>Example Film</sorttitle>
+    <year>2021</year>
+    <outline>An overview of the example film.</outline>
+    <plot>An overview of the example film.</plot>
+    <runtime>120</runtime>
+    <rating>8.8</rating>
+    <genre>Drama</genre>
+    <studio>Example Studio</studio>
+    <country>US</country>
+    <director>Dee Director</director>
+    <writer>Writer One</writer>
+    <tag>classic</tag>
+    <mpaa>PG-13</mpaa>
+    <premiered>2021-01-01</premiered>
+    <uniqueid type="imdb">tt1234567</uniqueid>
+    <actor>
+        <name>Ada Lovelace</name>
+        <role>Lead</role>
+        <type>Actor</type>
+        <order>0</order>
+    </actor>
+    <actor>
+        <name>Grace Guest</name>
+        <role>Herself</role>
+        <type>GuestStar</type>
+        <order>1</order>
+    </actor>
+    <fileinfo>
+        <streamdetails>
+            <video>
+                <codec>h264</codec>
+                <width>1920</width>
+                <height>1080</height>
+                <durationinseconds>7200</durationinseconds>
+            </video>
+            <audio>
+                <codec>aac</codec>
+                <language>eng</language>
+                <channels>2</channels>
+            </audio>
+        </streamdetails>
+    </fileinfo>
+</movie>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tvshow>
+    <title>Example Show</title>
+    <plot>An example show overview.</plot>
+    <genre>Drama</genre>
+    <uniqueid type="tvdb">12345</uniqueid>
+</tvshow>
