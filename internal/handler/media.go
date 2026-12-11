@@ -1252,7 +1252,13 @@ func (h *MediaHandler) ServeBackdrop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	f, err := os.Open(item.BackdropPath)
+	realPath, ok := validateServePath(item.BackdropPath, h.serveRootsFor(r.Context(), item, item.BackdropPath))
+	if !ok {
+		response.ErrorCode(w, http.StatusForbidden, errors.CodeForbidden, "")
+		return
+	}
+
+	f, err := os.Open(realPath)
 	if err != nil {
 		jsonError(w, 500, "cannot open backdrop file")
 		return
@@ -1274,15 +1280,86 @@ func (h *MediaHandler) ServeBackdrop(w http.ResponseWriter, r *http.Request) {
 // HTTP 302 rather than embedding the URL in JSON. This applies to the
 // GetByID and stream-initiation paths, not to these serve handlers.
 
+// mediaServeRoots returns the allowed filesystem roots for serving an
+// item's local files: the owning library's source_path when configured,
+// falling back to the item's import root.
+func (h *MediaHandler) mediaServeRoots(ctx context.Context, item *model.MediaItem) []string {
+	roots := make([]string, 0, 2)
+	if item.LibraryID != "" {
+		if lib, err := h.libRepo.GetByID(ctx, item.LibraryID); err == nil {
+			if lib != nil {
+				if lib.SourcePath != "" {
+					roots = append(roots, lib.SourcePath)
+				}
+			}
+		}
+	}
+	if item.RootPath != "" {
+		roots = append(roots, item.RootPath)
+	}
+	return roots
+}
+
+// serveRootsFor is mediaServeRoots with a last-resort fallback to the
+// served file's own directory (legacy items without a library row or
+// import root).
+func (h *MediaHandler) serveRootsFor(ctx context.Context, item *model.MediaItem, filePath string) []string {
+	roots := h.mediaServeRoots(ctx, item)
+	if len(roots) == 0 {
+		roots = []string{filepath.Dir(filePath)}
+	}
+	return roots
+}
+
+func underAnyRoot(path string, roots []string) bool {
+	for _, root := range roots {
+		cleanedRoot := filepath.Clean(root)
+		if path == cleanedRoot {
+			return true
+		}
+		if strings.HasPrefix(path, cleanedRoot+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
+}
+
+// validateServePath verifies path stays under an allowed root both
+// textually (after Clean) and after symlink resolution, returning the
+// resolved real path to open.
+func validateServePath(path string, roots []string) (string, bool) {
+	clean := filepath.Clean(path)
+	realRoots := make([]string, 0, len(roots))
+	for _, root := range roots {
+		if resolved, err := filepath.EvalSymlinks(root); err == nil {
+			realRoots = append(realRoots, resolved)
+		} else {
+			realRoots = append(realRoots, filepath.Clean(root))
+		}
+	}
+	if !underAnyRoot(clean, roots) {
+		if !underAnyRoot(clean, realRoots) {
+			return "", false
+		}
+	}
+	realPath, err := filepath.EvalSymlinks(clean)
+	if err != nil {
+		return "", false
+	}
+	if !underAnyRoot(realPath, realRoots) {
+		return "", false
+	}
+	return realPath, true
+}
+
 // ServeContent streams a media file with full HTTP Range Request support.
 //
 // ServeContent is a low-level primitive and performs NO permission checks.
 // Every caller (Stream, Poster, ...) MUST verify library access via
 // getAccessibleMediaItem (or an equivalent IsLibraryAllowed check) before
-// invoking ServeContent.
+// invoking ServeContent. The served path is additionally restricted to
+// the owning library's allowed roots (source_path / import root).
 func (h *MediaHandler) ServeContent(w http.ResponseWriter, r *http.Request, item *model.MediaItem) {
-	// TODO: re-add path restriction when multi-user mode is implemented
-
 	info, err := os.Stat(item.FilePath)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -1293,7 +1370,13 @@ func (h *MediaHandler) ServeContent(w http.ResponseWriter, r *http.Request, item
 		return
 	}
 
-	f, err := os.Open(item.FilePath)
+	realPath, ok := validateServePath(item.FilePath, h.serveRootsFor(r.Context(), item, item.FilePath))
+	if !ok {
+		response.ErrorCode(w, http.StatusForbidden, errors.CodeForbidden, "")
+		return
+	}
+
+	f, err := os.Open(realPath)
 	if err != nil {
 		jsonError(w, 500, "cannot open media file")
 		return
@@ -1333,7 +1416,13 @@ func (h *MediaHandler) ServeLogo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.ServeFile(w, r, item.LogoPath)
+	realPath, ok := validateServePath(item.LogoPath, h.serveRootsFor(r.Context(), item, item.LogoPath))
+	if !ok {
+		response.ErrorCode(w, http.StatusForbidden, errors.CodeForbidden, "")
+		return
+	}
+
+	http.ServeFile(w, r, realPath)
 }
 
 // Stream serves a media file with Range request support.
@@ -1370,6 +1459,8 @@ func (h *MediaHandler) Poster(w http.ResponseWriter, r *http.Request) {
 	h.ServeContent(w, r, &model.MediaItem{
 		FilePath:  item.PosterPath,
 		UpdatedAt: item.UpdatedAt,
+		LibraryID: item.LibraryID,
+		RootPath:  item.RootPath,
 	})
 }
 
@@ -1455,7 +1546,13 @@ func (h *MediaHandler) ServeSubtitle(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, 500, "internal server error")
 		return
 	}
-	f, err := os.Open(sub.Path)
+	realPath, ok := validateServePath(sub.Path, h.serveRootsFor(r.Context(), item, item.FilePath))
+	if !ok {
+		response.ErrorCode(w, http.StatusForbidden, errors.CodeForbidden, "")
+		return
+	}
+
+	f, err := os.Open(realPath)
 	if err != nil {
 		jsonError(w, 500, "cannot open subtitle file")
 		return
