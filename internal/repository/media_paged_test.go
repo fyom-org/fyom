@@ -28,7 +28,7 @@ func seedPagedCatalog(t *testing.T) (*MediaRepository, context.Context) {
 			Directors:         `["Dee Director"]`,
 			Credits:           `["Writer One"]`,
 			Tags:              `["classic"]`,
-			Actors:            `[{"name":"Ada Lovelace","type":"Actor","sort_order":0},{"name":"Bob","type":"Director","sort_order":1}]`,
+			Actors:            `[{"name":"Ada Lovelace","type":"Actor","sort_order":0},{"name":"Bob","type":"Director","sort_order":1},{"name":"Grace Guest","type":"GuestStar","sort_order":2}]`,
 			UniqueIDs:         `{"imdb":"tt0000001","tmdb":"101"}`,
 			SubtitleLanguages: `["eng","spa"]`,
 		},
@@ -149,6 +149,9 @@ func TestListPaged_ActorFilter(t *testing.T) {
 
 	// Any credited person matches, not only type=Actor entries.
 	ids, _ = listPagedIDs(ctx, t, repo, MediaListFilter{Actor: "Bob"})
+	require.ElementsMatch(t, []string{"a"}, ids)
+	// GuestStar entries live in the same actors JSON and match too.
+	ids, _ = listPagedIDs(ctx, t, repo, MediaListFilter{Actor: "grace guest"})
 	require.ElementsMatch(t, []string{"a"}, ids)
 }
 
