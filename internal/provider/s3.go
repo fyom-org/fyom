@@ -18,6 +18,15 @@ import (
 // Kept short because stream URLs may be shared or logged.
 const streamURLTTL = 1 * time.Hour
 
+// streamTTL resolves the presigned stream URL lifetime: the configured
+// sign_url_expire (hours) when set, otherwise the 1h default.
+func (p *S3Provider) streamTTL() time.Duration {
+	if p.cfg.SignURLExpire > 0 {
+		return time.Duration(p.cfg.SignURLExpire) * time.Hour
+	}
+	return streamURLTTL
+}
+
 // assetURLTTL is the lifetime of presigned poster/backdrop URLs.
 // Longer TTL reduces re-signing overhead for static assets.
 const assetURLTTL = 24 * time.Hour
@@ -49,7 +58,7 @@ func NewS3Provider(rec model.ProviderRecord) (*S3Provider, error) {
 			credentials.NewStaticCredentialsProvider(
 				cfg.AccessKeyID,
 				cfg.SecretAccessKey,
-				"", // session token — not used for static credentials
+				cfg.SessionToken,
 			),
 		),
 	)
@@ -60,10 +69,8 @@ func NewS3Provider(rec model.ProviderRecord) (*S3Provider, error) {
 	s3Client := s3.NewFromConfig(awsCfg, func(o *s3.Options) {
 		if cfg.Endpoint != "" {
 			o.BaseEndpoint = aws.String(cfg.Endpoint)
-			// Path-style addressing is required for MinIO and most
-			// S3-compatible services. Harmless for AWS S3.
-			o.UsePathStyle = true
 		}
+		o.UsePathStyle = cfg.UsePathStyle()
 	})
 
 	return &S3Provider{
@@ -89,7 +96,7 @@ func (p *S3Provider) StreamURL(ctx context.Context, item *model.MediaItem) (stri
 	if item.FilePath == "" {
 		return "", nil
 	}
-	return p.presignKey(ctx, item.FilePath, streamURLTTL)
+	return p.presignKey(ctx, item.FilePath, p.streamTTL())
 }
 
 // PosterURL generates a presigned URL for the media item's poster image from S3.

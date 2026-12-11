@@ -150,3 +150,54 @@ func (r *ProviderRepository) EnsureLocalProvider(ctx context.Context) error {
 	)
 	return err
 }
+
+// ProviderUsage holds how much content references a provider.
+type ProviderUsage struct {
+	ItemCount    int
+	LibraryCount int
+}
+
+// UsageCounts returns per-provider media item and library reference counts.
+func (r *ProviderRepository) UsageCounts(ctx context.Context) (map[string]ProviderUsage, error) {
+	usage := make(map[string]ProviderUsage)
+
+	rows, err := r.db.QueryContext(ctx, "SELECT provider_id, COUNT(*) FROM media_items GROUP BY provider_id")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var providerID string
+		var count int
+		if err := rows.Scan(&providerID, &count); err != nil {
+			return nil, err
+		}
+		u := usage[providerID]
+		u.ItemCount = count
+		usage[providerID] = u
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	rows2, err := r.db.QueryContext(ctx, "SELECT provider_id, COUNT(*) FROM libraries GROUP BY provider_id")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows2.Close() }()
+	for rows2.Next() {
+		var providerID string
+		var count int
+		if err := rows2.Scan(&providerID, &count); err != nil {
+			return nil, err
+		}
+		u := usage[providerID]
+		u.LibraryCount = count
+		usage[providerID] = u
+	}
+	if err := rows2.Err(); err != nil {
+		return nil, err
+	}
+
+	return usage, nil
+}

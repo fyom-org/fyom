@@ -35,7 +35,7 @@ func NewS3ImportFS(ctx context.Context, rec *model.ProviderRecord, prefix string
 
 	awsCfg, err := config.LoadDefaultConfig(ctx,
 		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(
-			cfgData.AccessKeyID, cfgData.SecretAccessKey, "",
+			cfgData.AccessKeyID, cfgData.SecretAccessKey, cfgData.SessionToken,
 		)),
 		config.WithRegion(cfgData.Region),
 	)
@@ -46,8 +46,8 @@ func NewS3ImportFS(ctx context.Context, rec *model.ProviderRecord, prefix string
 	client := s3.NewFromConfig(awsCfg, func(o *s3.Options) {
 		if cfgData.Endpoint != "" {
 			o.BaseEndpoint = aws.String(cfgData.Endpoint)
-			o.UsePathStyle = true
 		}
+		o.UsePathStyle = cfgData.UsePathStyle()
 	})
 
 	if prefix != "" && !strings.HasSuffix(prefix, "/") {
