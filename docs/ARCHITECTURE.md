@@ -346,10 +346,10 @@ staged into tagged GitHub Releases:
 
 | Artifact | Task | Produced by |
 |---|---|---|
-| Linux tarball (`fyom-linux-x86_64.tar.gz`, binary + desktop entry + icon) | `task build:tarball` | nix CI job |
-| Linux `.deb` (`fyom_<version>_<arch>.deb`, `/usr/bin/fyom` + desktop entry + icon) | `task package:linux:deb` (needs `dpkg-deb`, in the Nix shell) | nix CI job |
-| macOS app zip + dmg (`fyom-<ver>-macos-<arch>.zip/.dmg`, `fyom.app` bundle; `.icns` generated when `iconutil` is present) | `task package:macos:app` | macOS CI job |
-| Windows zip (`fyom-<ver>-windows-<arch>.zip` containing `fyom.exe`) | `task package:windows:zip` | Windows CI job |
+| Linux tarball (`fyom-VERSION-linux-ARCH.tar.gz`, binary + desktop entry + icon; release ARCH is amd64/arm64, staging dir uses x86_64/arm64) | `task build:tarball` | nix CI job (cross-compiled, CGO off) |
+| Linux `.deb` (`fyom_VERSION_ARCH.deb`, `/usr/bin/fyom` + desktop entry + icon; ARCH is amd64/arm64) | `task package:linux:deb` (needs `dpkg-deb`, in the Nix shell) | nix CI job (cross-compiled, CGO off) |
+| macOS app zip + dmg (`fyom-VERSION-macos-ARCH.zip/.dmg`, `fyom.app` bundle; `.icns` generated when `iconutil` is present; ARCH is arm64/x64) | `task package:macos:app` | macOS CI job (cross-compiled, CGO off) |
+| Windows zip (`fyom-VERSION-windows-ARCH.zip` containing `fyom.exe`) | `task package:windows:zip` | Windows CI job |
 
 Artifact file names embed `VERSION` (Taskfile var, from the git tag
 in CI; `.deb` versions are normalized to start with a digit).

@@ -54,7 +54,7 @@ tasks:
   # ================================================
 
   build:
-    desc: "Build MyGo desktop application for current OS"
+    desc: "Build MyGo desktop application for current OS (CGO off; honors GOOS/GOARCH env to cross-compile)"
     deps:
       - build:frontend:dist
     cmds:
@@ -112,7 +112,7 @@ tasks:
   package:linux:deb:
     desc: "Build Linux .deb package under release/ (needs dpkg-deb; provided by nix develop)"
     deps:
-      - build:backend
+      - build
     cmds:
       - |
         bash <<'EOF'
@@ -127,9 +127,11 @@ tasks:
           [0-9]*) deb_ver="$ver" ;;
           *) deb_ver="0.0.0~$ver" ;;
         esac
-        arch="$(uname -m)"
+        # FYOM_ARCH (amd64/arm64 or uname form) overrides the host arch so
+        # cross-compiled packages are labeled for the target, not the runner.
+        arch="${FYOM_ARCH:-$(uname -m)}"
         case "$arch" in
-          x86_64) arch="amd64" ;;
+          x86_64|amd64) arch="amd64" ;;
           aarch64|arm64) arch="arm64" ;;
         esac
 
@@ -175,9 +177,11 @@ tasks:
         set -euo pipefail
 
         ver="{{.VERSION}}"
-        arch="$(uname -m)"
+        # FYOM_ARCH overrides the host arch for cross-compiled bundles.
+        arch="${FYOM_ARCH:-$(uname -m)}"
         case "$arch" in
-          x86_64|arm64) ;;
+          amd64|x86_64) arch="x86_64" ;;
+          aarch64|arm64) arch="arm64" ;;
           *) arch="x86_64" ;;
         esac
 
@@ -566,31 +570,36 @@ tasks:
   build:tarball:
     desc: "Build Linux tar.gz artifact"
     deps:
-      - build:backend
+      - build
     cmds:
       - |
-        bash <<'EOF'
-        set -euo pipefail
+        set -eu
 
         binary="{{.BUILD_DIR}}/{{.BINARY_NAME}}"
 
         if [ ! -f "$binary" ]; then
           echo "Binary not found: $binary"
-          echo "Run: task build:backend"
+          echo "Run: task build"
           exit 1
         fi
 
-        rm -rf release/fyom-linux-x86_64
-        mkdir -p release/fyom-linux-x86_64/share/applications \
-                 release/fyom-linux-x86_64/share/icons/hicolor/512x512/apps
+        # FYOM_ARCH overrides the host arch for cross-compiled tarballs.
+        arch="${FYOM_ARCH:-$(uname -m)}"
+        case "$arch" in
+          amd64|x86_64) arch="x86_64" ;;
+          aarch64|arm64) arch="arm64" ;;
+        esac
 
-        cp "$binary" release/fyom-linux-x86_64/
-        cp packaging/linux/fyom.desktop release/fyom-linux-x86_64/share/applications/
-        cp build/appicon.png release/fyom-linux-x86_64/share/icons/hicolor/512x512/apps/fyom.png
-        tar -czf release/fyom-linux-x86_64.tar.gz -C release fyom-linux-x86_64
+        rm -rf "release/fyom-linux-${arch}"
+        mkdir -p "release/fyom-linux-${arch}/share/applications" \
+                 "release/fyom-linux-${arch}/share/icons/hicolor/512x512/apps"
 
-        echo "Created release/fyom-linux-x86_64.tar.gz"
-        EOF
+        cp "$binary" "release/fyom-linux-${arch}/"
+        cp packaging/linux/fyom.desktop "release/fyom-linux-${arch}/share/applications/"
+        cp build/appicon.png "release/fyom-linux-${arch}/share/icons/hicolor/512x512/apps/fyom.png"
+        tar -czf "release/fyom-linux-${arch}.tar.gz" -C release "fyom-linux-${arch}"
+
+        echo "Created release/fyom-linux-${arch}.tar.gz"
 
   # ================================================
   # Docker build

@@ -94,8 +94,14 @@ jobs:
           '
 
   build-linux-nix:
-    name: build-linux
+    name: build-linux (${{ matrix.arch }})
     runs-on: ubuntu-latest
+    # Cross-compiled (CGO off, pure Go): both arches build on the amd64
+    # runner; the collect step verifies the binary architecture.
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
     needs:
       - preflight
       - lint-test-nix
@@ -116,6 +122,9 @@ jobs:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ github.run_id }}
+          GOOS: linux
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: "0"
         run: |
           set -euo pipefail
           nix develop --command task build:desktop
@@ -126,6 +135,10 @@ jobs:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ github.run_id }}
+          GOOS: linux
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: "0"
+          FYOM_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
 
@@ -139,11 +152,25 @@ jobs:
         shell: bash
         env:
           TAG_NAME: ${{ github.ref_name }}
+          TARGET_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
 
           version="${TAG_NAME#v}"
-          asset_prefix="fyom-${version}-linux-amd64"
+          asset_prefix="fyom-${version}-linux-${TARGET_ARCH}"
+          # Guard against arch mislabeling (e.g. GOARCH not reaching the
+          # Nix shell): the packaged binary must match the target arch.
+          case "$TARGET_ARCH" in
+            amd64) expected_file_arch="x86_64" ;;
+            arm64) expected_file_arch="aarch64" ;;
+            *) echo "Unsupported Linux target arch: $TARGET_ARCH"; exit 1 ;;
+          esac
+          file dist/fyom
+          if ! file dist/fyom | grep -q "$expected_file_arch"; then
+            echo "dist/fyom is not a $TARGET_ARCH binary (expected file match: $expected_file_arch)."
+            exit 1
+          fi
+
 
           rm -rf release-assets
           mkdir -p release-assets
@@ -171,14 +198,25 @@ jobs:
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: release-assets-linux
+          name: release-assets-linux-${{ matrix.arch }}
           path: release-assets/*
           if-no-files-found: error
           retention-days: 7
 
   build-macos:
-    name: build-macos
+    name: build-macos (${{ matrix.goarch }})
     runs-on: macos-latest
+    # Cross-compiled (CGO off, pure Go): the Intel (amd64) binary is built
+    # on the Apple Silicon runner, avoiding deprecated/scarce Intel runners;
+    # the collect step verifies the Mach-O architecture.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goarch: arm64
+            asset_arch: arm64
+          - goarch: amd64
+            asset_arch: x64
     needs:
       - preflight
       - lint-test-nix
@@ -227,6 +265,9 @@ jobs:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ github.run_id }}
+          GOOS: darwin
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
         run: |
           set -euo pipefail
           task build:desktop
@@ -237,6 +278,10 @@ jobs:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ github.run_id }}
+          GOOS: darwin
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+          FYOM_ARCH: ${{ matrix.goarch }}
         run: |
           set -euo pipefail
           task package:macos:app
@@ -245,24 +290,26 @@ jobs:
         shell: bash
         env:
           TAG_NAME: ${{ github.ref_name }}
+          ASSET_ARCH: ${{ matrix.asset_arch }}
+          TARGET_GOARCH: ${{ matrix.goarch }}
         run: |
           set -euo pipefail
 
           version="${TAG_NAME#v}"
-          architecture="$(uname -m)"
+          asset_architecture="$ASSET_ARCH"
 
-          case "$architecture" in
-            arm64)
-              asset_architecture="arm64"
-              ;;
-            x86_64)
-              asset_architecture="x64"
-              ;;
-            *)
-              echo "Unsupported macOS architecture: $architecture"
-              exit 1
-              ;;
+          # Guard against arch mislabeling: the bundled binary must match
+          # the target Mach-O architecture.
+          case "$TARGET_GOARCH" in
+            amd64) expected_file_arch="x86_64" ;;
+            arm64) expected_file_arch="arm64" ;;
+            *) echo "Unsupported macOS target arch: $TARGET_GOARCH"; exit 1 ;;
           esac
+          file "release/fyom.app/Contents/MacOS/fyom"
+          if ! file "release/fyom.app/Contents/MacOS/fyom" | grep -q "$expected_file_arch"; then
+            echo "Bundled binary is not a $TARGET_GOARCH binary (expected file match: $expected_file_arch)."
+            exit 1
+          fi
 
           asset_prefix="fyom-${version}-macos-${asset_architecture}"
 
@@ -304,7 +351,7 @@ jobs:
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: release-assets-macos
+          name: release-assets-macos-${{ matrix.asset_arch }}
           path: release-assets/*
           if-no-files-found: error
           retention-days: 7
@@ -477,8 +524,10 @@ jobs:
 
           asset_count="$(find staged -maxdepth 1 -type f | wc -l)"
 
-          if [ "$asset_count" -lt 4 ] || [ "$asset_count" -gt 5 ]; then
-            echo "Expected 4 or 5 release assets, found $asset_count."
+          # Core assets: linux deb+tar (amd64, arm64), windows zip, macos
+          # zip (arm64, x64) = 7; macOS dmg is optional per arch (+0-2).
+          if [ "$asset_count" -lt 7 ] || [ "$asset_count" -gt 9 ]; then
+            echo "Expected 7 to 9 release assets, found $asset_count."
             find staged -maxdepth 1 -type f -printf '%f\n'
             exit 1
           fi
@@ -486,7 +535,11 @@ jobs:
           required_assets=(
             "fyom-${version}-linux-amd64.deb"
             "fyom-${version}-linux-amd64.tar.gz"
+            "fyom-${version}-linux-arm64.deb"
+            "fyom-${version}-linux-arm64.tar.gz"
             "fyom-${version}-windows-x64.zip"
+            "fyom-${version}-macos-arm64.zip"
+            "fyom-${version}-macos-x64.zip"
           )
 
           for asset in "${required_assets[@]}"; do
@@ -502,8 +555,8 @@ jobs:
               wc -l
           )"
 
-          if [ "$macos_zip_count" -ne 1 ]; then
-            echo "Expected exactly one macOS .zip asset, found $macos_zip_count."
+          if [ "$macos_zip_count" -ne 2 ]; then
+            echo "Expected exactly two macOS .zip assets, found $macos_zip_count."
             exit 1
           fi
 
