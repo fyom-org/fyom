@@ -200,6 +200,8 @@ func setupMediaAccessRouter(t *testing.T) *mediaAccessFixtures {
 		r.Put("/api/v1/media/{id}/progress", mediaHandler.UpdateProgress)
 		r.Put("/api/v1/media/{id}/status", mediaHandler.SetStatus)
 		r.Get("/api/v1/media/{id}/status", mediaHandler.GetStatus)
+		r.Get("/api/v1/media/{id}/subtitles", mediaHandler.ListSubtitles)
+		r.Get("/api/v1/media/{id}/subtitles/{index}", mediaHandler.ServeSubtitle)
 
 		r.With(middleware.RequireAdmin).Post("/api/v1/library/import", mediaHandler.Import)
 		r.With(middleware.RequireAdmin).Delete("/api/v1/library/{id}", mediaHandler.Delete)

@@ -678,6 +678,36 @@ export async function getEpisodes(showId: string): Promise<MediaItem[]> {
   );
 }
 
+/** One external subtitle file recognized next to a media file (Jellyfin naming). */
+export interface ExternalSubtitle {
+  index: number;
+  file_name: string;
+  language?: string;
+  title?: string;
+  format: string;
+  default?: boolean;
+  forced?: boolean;
+  hearing_impaired?: boolean;
+}
+
+export async function getExternalSubtitles(id: string): Promise<ExternalSubtitle[]> {
+  const data = await unwrap<{ subtitles?: ExternalSubtitle[] }>(
+    authRequest.get<ApiEnvelope<{ subtitles?: ExternalSubtitle[] }>>(
+      `/media/${encodeURIComponent(id)}/subtitles`,
+      { authFailureMode: 'soft' }
+    )
+  );
+  return Array.isArray(data?.subtitles) ? data.subtitles : [];
+}
+
+export async function getExternalSubtitleText(id: string, index: number): Promise<string> {
+  const response = await authRequest.get<string>(
+    `/media/${encodeURIComponent(id)}/subtitles/${index}`,
+    { authFailureMode: 'soft', timeout: 30000 }
+  );
+  return typeof response.data === 'string' ? response.data : String(response.data ?? '');
+}
+
 export async function setMediaStatus(
   id: string,
   status: MediaStatus | string

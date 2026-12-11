@@ -129,11 +129,12 @@
                 </select>
               </label>
 
-              <label v-if="subtitleTracks.length > 0" class="pill-control" :title="$t('player.subtitles')">
+              <label v-if="subtitleTracks.length > 0 || externalSubtitles.length > 0" class="pill-control" :title="$t('player.subtitles')">
                 <span class="sr-only">{{ $t('player.subtitles') }}</span>
                 <select class="pill-select" :value="selectedSubtitleValue" :disabled="!ready || busy" @change="selectSubtitleFromInput">
                   <option value="off">{{ $t('player.subtitlesOff') }}</option>
                   <option v-for="track in subtitleTracks" :key="track.id" :value="String(track.id)">{{ formatTrackLabel(track) }}</option>
+                  <option v-for="sub in externalSubtitles" :key="`ext-${sub.index}`" :value="`ext:${sub.index}`">{{ formatExternalSubtitleLabel(sub) }}</option>
                 </select>
               </label>
 
@@ -162,7 +163,14 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import type { MediaInfo, Player as LiberikaPlayer, PlayerStats, Track } from '@aimessoft/liberika-web';
-import { getApiErrorMessage, getMediaDetail, setMediaProgress } from '@/api/library';
+import {
+  getApiErrorMessage,
+  getExternalSubtitleText,
+  getExternalSubtitles,
+  getMediaDetail,
+  setMediaProgress,
+} from '@/api/library';
+import type { ExternalSubtitle } from '@/api/library';
 import { resolveResourceUrl } from '@/lib/runtime/resource';
 
 const route = useRoute();
@@ -185,6 +193,8 @@ const statusMessage = ref('');
 const canvasEl = ref<HTMLCanvasElement | null>(null);
 const canvasKey = ref(0);
 const mediaInfo = ref<MediaInfo | null>(null);
+const externalSubtitles = ref<ExternalSubtitle[]>([]);
+const selectedExternalIndex = ref<number | null>(null);
 const playerShellEl = ref<HTMLElement | null>(null);
 const rate = ref(1);
 const isFullscreen = ref(false);
@@ -197,6 +207,7 @@ const scrubTime = ref(0);
 const seekBarEl = ref<HTMLElement | null>(null);
 
 let browserPlayer: LiberikaPlayer | null = null;
+const externalSubtitleTexts = new Map<number, string>();
 let markedPlayed = false;
 
 const RATE_OPTIONS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
@@ -236,6 +247,7 @@ const selectedAudioValue = computed(() => {
   return typeof id === 'number' ? String(id) : 'off';
 });
 const selectedSubtitleValue = computed(() => {
+  if (selectedExternalIndex.value !== null) return `ext:${selectedExternalIndex.value}`;
   const id = mediaInfo.value?.subtitleTrack;
   return typeof id === 'number' ? String(id) : 'off';
 });
@@ -338,6 +350,7 @@ async function initializeBrowserPlayback(): Promise<void> {
 
     const info = await player.open(resolveResourceUrl(rawStreamUrl));
     updateMediaInfo(info);
+    await loadExternalSubtitles(player);
     ready.value = true;
     statusMessage.value = t('player.readyToPlay');
   } catch (err) {
@@ -354,6 +367,9 @@ async function destroyBrowserPlayer(replaceCanvas: boolean): Promise<void> {
   ready.value = false;
   playing.value = false;
   mediaInfo.value = null;
+  externalSubtitles.value = [];
+  selectedExternalIndex.value = null;
+  externalSubtitleTexts.clear();
   currentTime.value = 0;
   duration.value = 0;
   bufferedUntil.value = 0;
@@ -590,25 +606,40 @@ async function selectAudioFromInput(event: Event): Promise<void> {
 
 async function selectSubtitleFromInput(event: Event) {
   const target = event.target as HTMLSelectElement;
-  const id = target.value === 'off' ? null : Number(target.value);
-  if (!browserPlayer || (id !== null && !Number.isInteger(id))) return;
+  const value = target.value;
+  if (!browserPlayer) return;
 
   const player = browserPlayer;
+  const previousExternalIndex = selectedExternalIndex.value;
   const previousId = mediaInfo.value?.subtitleTrack ?? null;
   const wasPlaying = playing.value;
 
   busy.value = true;
   try {
-    await player.selectSubtitle(id);
-    mediaInfo.value = player.info;
+    if (value.startsWith('ext:')) {
+      const index = Number(value.slice('ext:'.length));
+      if (!Number.isInteger(index)) return;
+      await applyExternalSubtitle(player, index);
+    } else {
+      const id = value === 'off' ? null : Number(value);
+      if (id !== null && !Number.isInteger(id)) return;
+      selectedExternalIndex.value = null;
+      await player.selectSubtitle(id);
+      mediaInfo.value = player.info;
+    }
   } catch (err) {
-    // A failed switch (e.g. ENOSYS from the WASM worker) pauses playback and
-    // clears the worker's subtitle track before throwing. Roll back to the
-    // previous track instead of tearing down the player.
+    // A failed switch can pause playback and clear the worker's active
+    // subtitle before throwing. Roll back to the previous selection
+    // (external script or embedded track) instead of tearing down.
     console.warn('[player] subtitle switch failed, rolling back:', err);
     try {
-      await player.selectSubtitle(previousId);
-      mediaInfo.value = player.info;
+      if (previousExternalIndex !== null) {
+        await applyExternalSubtitle(player, previousExternalIndex);
+      } else {
+        selectedExternalIndex.value = null;
+        await player.selectSubtitle(previousId);
+        mediaInfo.value = player.info;
+      }
       if (wasPlaying) await player.play();
       statusMessage.value = t('player.subtitleSwitchFailed');
     } catch (rollbackErr) {
@@ -617,6 +648,38 @@ async function selectSubtitleFromInput(event: Event) {
     }
   } finally {
     busy.value = false;
+  }
+}
+
+async function applyExternalSubtitle(player: LiberikaPlayer, index: number): Promise<void> {
+  let text = externalSubtitleTexts.get(index);
+  if (text === undefined) {
+    text = await getExternalSubtitleText(mediaId.value, index);
+    externalSubtitleTexts.set(index, text);
+  }
+  // Liberika loads the script as the active subtitle source (ASS/SSA/SRT/VTT
+  // text); re-adding a cached script restores it after an embedded track
+  // was selected in between.
+  await player.addSubtitle(text);
+  selectedExternalIndex.value = index;
+}
+
+async function loadExternalSubtitles(player: LiberikaPlayer): Promise<void> {
+  // Best-effort: external sidecars are optional, failures must not block playback.
+  try {
+    externalSubtitles.value = await getExternalSubtitles(mediaId.value);
+  } catch (err) {
+    console.warn('[player] failed to list external subtitles:', err);
+    externalSubtitles.value = [];
+    return;
+  }
+  const defaultSub = externalSubtitles.value.find((sub) => sub.default);
+  if (defaultSub && (player.info?.subtitleTrack ?? null) === null) {
+    try {
+      await applyExternalSubtitle(player, defaultSub.index);
+    } catch (err) {
+      console.warn('[player] failed to apply default external subtitle:', err);
+    }
   }
 }
 
@@ -850,6 +913,14 @@ function formatTime(seconds: number): string {
 function formatTrackLabel(track: Track): string {
   const parts = [track.name, track.language, track.codec].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : `#${track.id}`;
+}
+
+function formatExternalSubtitleLabel(sub: ExternalSubtitle): string {
+  const parts = [sub.language, sub.title].filter(Boolean);
+  if (sub.default) parts.push(t('player.subtitleDefault'));
+  if (sub.forced) parts.push(t('player.subtitleForced'));
+  if (sub.hearing_impaired) parts.push(t('player.subtitleHearingImpaired'));
+  return parts.length > 0 ? parts.join(' · ') : sub.file_name;
 }
 
 onMounted(() => {

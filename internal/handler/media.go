@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -1206,6 +1207,118 @@ func (h *MediaHandler) Poster(w http.ResponseWriter, r *http.Request) {
 		FilePath:  item.PosterPath,
 		UpdatedAt: item.UpdatedAt,
 	})
+}
+
+// ExternalSubtitleResponse is the JSON DTO for one external subtitle
+// discovered next to a media file. Index addresses the file in
+// ServeSubtitle; filesystem paths are never exposed.
+type ExternalSubtitleResponse struct {
+	Index           int    `json:"index"`
+	FileName        string `json:"file_name"`
+	Language        string `json:"language,omitempty"`
+	Title           string `json:"title,omitempty"`
+	Format          string `json:"format"`
+	Default         bool   `json:"default,omitempty"`
+	Forced          bool   `json:"forced,omitempty"`
+	HearingImpaired bool   `json:"hearing_impaired,omitempty"`
+}
+
+// ExternalSubtitleListResponse wraps ListSubtitles results.
+type ExternalSubtitleListResponse struct {
+	Subtitles []ExternalSubtitleResponse `json:"subtitles"`
+}
+
+// externalSubtitlesFor discovers external subtitles sitting next to the
+// item's media file (Jellyfin naming). Non-local items (e.g. S3 object
+// keys) have no local directory listing and simply yield none.
+func externalSubtitlesFor(item *model.MediaItem) []service.ExternalSubtitle {
+	if item == nil || item.FilePath == "" {
+		return nil
+	}
+	dir := filepath.Dir(item.FilePath)
+	base := strings.TrimSuffix(filepath.Base(item.FilePath), filepath.Ext(item.FilePath))
+	return service.FindExternalSubtitles(dir, base)
+}
+
+// ListSubtitles returns the external subtitles recognized for a media item.
+func (h *MediaHandler) ListSubtitles(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	item, ok := h.getAccessibleMediaItem(w, r, id)
+	if !ok {
+		return
+	}
+	subs := externalSubtitlesFor(item)
+	resp := ExternalSubtitleListResponse{Subtitles: make([]ExternalSubtitleResponse, 0, len(subs))}
+	for i, sub := range subs {
+		resp.Subtitles = append(resp.Subtitles, ExternalSubtitleResponse{
+			Index:           i,
+			FileName:        sub.FileName,
+			Language:        sub.Language,
+			Title:           sub.Title,
+			Format:          sub.Format,
+			Default:         sub.Default,
+			Forced:          sub.Forced,
+			HearingImpaired: sub.HearingImpaired,
+		})
+	}
+	response.Success(w, resp)
+}
+
+// ServeSubtitle serves one external subtitle file by its list index.
+func (h *MediaHandler) ServeSubtitle(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	item, ok := h.getAccessibleMediaItem(w, r, id)
+	if !ok {
+		return
+	}
+	index, err := strconv.Atoi(r.PathValue("index"))
+	if err != nil || index < 0 {
+		response.ErrorCode(w, http.StatusNotFound, errors.CodeResourceNotFound, "")
+		return
+	}
+	subs := externalSubtitlesFor(item)
+	if index >= len(subs) {
+		response.ErrorCode(w, http.StatusNotFound, errors.CodeResourceNotFound, "")
+		return
+	}
+	sub := subs[index]
+	info, err := os.Stat(sub.Path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			jsonError(w, 404, "subtitle file not found on disk")
+			return
+		}
+		jsonError(w, 500, "internal server error")
+		return
+	}
+	f, err := os.Open(sub.Path)
+	if err != nil {
+		jsonError(w, 500, "cannot open subtitle file")
+		return
+	}
+	defer func() { _ = f.Close() }()
+
+	// Subtitle sidecars are often legacy-encoded (UTF-16LE, GBK,
+	// Shift_JIS); browsers fetch them as UTF-8 text, so transcode to
+	// UTF-8 instead of serving raw bytes. Oversized files fall back to
+	// serving the original bytes.
+	const subtitleMaxBytes = 32 << 20
+	data, err := io.ReadAll(io.LimitReader(f, subtitleMaxBytes+1))
+	if err != nil {
+		jsonError(w, 500, "cannot read subtitle file")
+		return
+	}
+	if len(data) > subtitleMaxBytes {
+		if _, err := f.Seek(0, io.SeekStart); err == nil {
+			http.ServeContent(w, r, sub.FileName, info.ModTime(), f)
+			return
+		}
+		jsonError(w, 500, "cannot read subtitle file")
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(service.DecodeSubtitleToUTF8(data))
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
