@@ -1,5 +1,11 @@
 <template>
-  <div v-if="seasons.length" class="episode-list">
+  <div class="episode-list">
+    <div v-if="loading" class="episode-state">{{ $t('common.loading') }}</div>
+    <div v-else-if="error" class="episode-state episode-error">
+      <p>{{ error }}</p>
+      <button type="button" class="episode-retry" @click="loadEpisodes">{{ $t('library.retry') }}</button>
+    </div>
+    <p v-else-if="!seasons.length" class="episode-state">{{ $t('library.noEpisodes') }}</p>
     <div v-for="s in seasons" :key="s.season" class="season-group">
       <button class="season-header" @click="toggleSeason(s.season)">
         <span class="season-name">
@@ -29,6 +35,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { getEpisodes } from '@/api/library';
 import { useLocaleFormat } from '@/composables/useLocaleFormat';
+import { getSafeApiErrorMessage } from '@/lib/api/errors';
 
 // Phase 8: locale-aware duration formatting. Previously this component
 // hand-rolled "1h 23m" strings which were English-only.
@@ -48,6 +55,8 @@ interface Episode {
 
 const episodes = ref<Episode[]>([]);
 const expandedSeasons = ref(new Set<number>());
+const loading = ref(false);
+const error = ref('');
 
 // Read user preference: default expanded or collapsed
 const defaultCollapsed = (() => {
@@ -58,7 +67,9 @@ const defaultCollapsed = (() => {
   }
 })();
 
-onMounted(async () => {
+async function loadEpisodes(): Promise<void> {
+  loading.value = true;
+  error.value = '';
   try {
     episodes.value = await getEpisodes(props.showId);
     // Pre-expand all seasons by default
@@ -69,9 +80,16 @@ onMounted(async () => {
       }
       expandedSeasons.value = allSeasons;
     }
-  } catch {
+  } catch (err) {
     episodes.value = [];
+    error.value = getSafeApiErrorMessage(err, 'library.loadFailedEpisodes');
+  } finally {
+    loading.value = false;
   }
+}
+
+onMounted(() => {
+  void loadEpisodes();
 });
 
 const seasons = computed(() => {
@@ -217,5 +235,50 @@ function epLabel(ep: Episode) {
 
 .ep-play:hover {
   background: #2a2a3e;
+}
+.episode-state {
+  padding: 16px 4px;
+  color: #9999bb;
+  font-size: 14px;
+}
+
+.episode-error {
+  color: #ff6b6b;
+}
+
+.episode-retry {
+  margin-top: 8px;
+  padding: 6px 14px;
+  background: #6c63ff;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .season-header {
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+
+  .season-episodes {
+    padding-left: 8px;
+  }
+
+  .episode-row {
+    gap: 8px;
+    padding: 10px 8px;
+  }
+
+  .ep-duration {
+    display: none;
+  }
+
+  .ep-label {
+    min-width: 40px;
+  }
 }
 </style>
