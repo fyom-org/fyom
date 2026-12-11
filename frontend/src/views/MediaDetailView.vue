@@ -25,7 +25,9 @@
 
       <div v-if="error" class="error-banner" role="alert">
         <span>{{ error }}</span>
-        <button type="button" class="error-action" @click="reloadCurrentMedia">{{ $t('library.retry') }}</button>
+        <button type="button" class="error-action" @click="reloadCurrentMedia">
+          {{ $t('library.retry') }}
+        </button>
       </div>
 
       <section class="hero-section">
@@ -110,6 +112,12 @@
             <router-link :to="`/play/${item.id}`" class="play-btn">
               <span class="play-text">{{ playLabel }}</span>
             </router-link>
+          </div>
+          <section
+            v-if="versionOptions.length > 0"
+            class="versions-section"
+            aria-label="Media versions"
+          >
             <button
               v-for="version in versionOptions"
               :key="version.id"
@@ -121,7 +129,7 @@
             >
               {{ versionLabel(version) }}
             </button>
-          </div>
+          </section>
 
           <p v-if="hasProgress && canPlayItem" class="resume-info">
             {{ resumeLabel }}
@@ -140,7 +148,6 @@
             >
               {{ status.label }}
             </button>
-
 
             <button
               v-if="userStatus !== STATUS_NONE"
@@ -186,7 +193,9 @@
             {{ episodeCode }}
           </h2>
 
-          <span v-if="item.aired" class="episode-aired"> {{ $t('library.aired') }}{{ formatDateForLocale(item.aired, item.aired) }} </span>
+          <span v-if="item.aired" class="episode-aired">
+            {{ $t('library.aired') }}{{ formatDateForLocale(item.aired, item.aired) }}
+          </span>
 
           <span v-if="isFiniteNumber(item.rating)" class="episode-rating">
             ★ {{ formatRating(item.rating) }}
@@ -241,7 +250,6 @@
           </article>
         </div>
       </section>
-
       <section
         v-if="item.set_name || item.collection_number || item.set_overview"
         class="collection-section"
@@ -277,9 +285,13 @@
       <p>{{ error || $t('library.mediaNotFoundDetail') }}</p>
 
       <div class="state-actions">
-        <button type="button" class="state-btn" @click="reloadCurrentMedia">{{ $t('library.retry') }}</button>
+        <button type="button" class="state-btn" @click="reloadCurrentMedia">
+          {{ $t('library.retry') }}
+        </button>
 
-        <router-link to="/library" class="state-link"> {{ $t('library.backToLibrary') }} </router-link>
+        <router-link to="/library" class="state-link">
+          {{ $t('library.backToLibrary') }}
+        </router-link>
       </div>
     </div>
   </main>
@@ -392,7 +404,11 @@ const { t } = useI18n();
 // Phase 8: locale-aware duration formatting. Previously this view hand-rolled
 // "1h 23m" strings which were English-only even when the UI was Japanese/Chinese.
 // Phase 11: extended to also format date chips and play counts locale-aware.
-const { formatDuration: formatDurationLocale, formatDate: formatDateForLocale, formatNumber } = useLocaleFormat();
+const {
+  formatDuration: formatDurationLocale,
+  formatDate: formatDateForLocale,
+  formatNumber,
+} = useLocaleFormat();
 
 const item = ref<MediaItem | null>(null);
 const progress = ref<ProgressState | null>(null);
@@ -422,6 +438,9 @@ function versionLabel(version: MediaVersionItem): string {
   }
   if (version.video_codec) {
     parts.push(version.video_codec.toUpperCase());
+  }
+  if (version.is_default) {
+    parts.push(t('player.subtitleDefault'));
   }
   return parts.filter(Boolean).join(' · ');
 }
@@ -1238,6 +1257,30 @@ function isFiniteNumber(value: unknown): value is number {
 .status-btn.active.dropped {
   background: #c62828;
   border-color: #ff6b6b;
+}
+
+.versions-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 560px;
+  margin-top: 16px;
+}
+
+.version-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 14px;
+  text-align: left;
+  font-size: 13px;
+}
+
+.version-btn.active {
+  color: #fff;
+  background: #5a52e0;
+  border-color: #6c63ff;
 }
 
 .clear-btn {
