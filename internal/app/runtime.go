@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/fyom/fyom/internal/config"
+	"github.com/fyom/fyom/internal/desktop"
 	"github.com/fyom/fyom/internal/repository"
 	"github.com/fyom/fyom/internal/server"
 	"github.com/fyom/fyom/internal/version"
@@ -88,6 +89,14 @@ func NewDesktopRuntime(ctx context.Context, dbPath, logLevel, logFormat string) 
 	log := newStderrLogger(cfg.Log.Level, cfg.Log.Format)
 	slog.SetDefault(log)
 
+	desktopCfg := desktop.DefaultConfig()
+	if loaded, loadErr := desktop.LoadConfig(""); loadErr == nil {
+		desktopCfg = loaded
+	} else {
+		log.Warn("failed to load desktop config, using defaults", "err", loadErr)
+	}
+	desktop.ApplyDesktopEnvOverrides(desktopCfg)
+
 	srv := server.New(
 		cfg,
 		log,
@@ -96,6 +105,7 @@ func NewDesktopRuntime(ctx context.Context, dbPath, logLevel, logFormat string) 
 		version.Commit,
 		version.BuildTime,
 		runtime.Version(),
+		server.WithExternalPlayback(desktopCfg.Player),
 	)
 
 	return &DesktopRuntime{

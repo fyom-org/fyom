@@ -24,9 +24,9 @@ func TestAssetServerHandler_APIRequests(t *testing.T) {
 	handler := NewAssetServerHandler(apiHandler, staticHandler)
 
 	tests := []struct {
-		name       string
-		path       string
-		wantAPI    bool
+		name        string
+		path        string
+		wantAPI     bool
 		wantAPIPath string
 	}{
 		{"health endpoint", "/api/v1/health", true, "/api/v1/health"},
@@ -97,7 +97,7 @@ func TestAssetServerHandler_StaticFallback(t *testing.T) {
 	})
 
 	assets := fstest.MapFS{
-		"index.html":     &fstest.MapFile{Data: []byte("<html>spa</html>")},
+		"index.html":    &fstest.MapFile{Data: []byte("<html>spa</html>")},
 		"assets/app.js": &fstest.MapFile{Data: []byte("console.log('app')")},
 	}
 	staticHandler := NewStaticAssetHandler(assets)

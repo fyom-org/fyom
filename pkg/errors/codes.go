@@ -165,6 +165,24 @@ const (
 	// CodeCannotUpdateProgressForShow is returned when watch progress is
 	// attempted on a show (must be on an episode).
 	CodeCannotUpdateProgressForShow Code = "cannot_update_progress_for_show"
+
+	// ----- External playback -----
+
+	// CodePlaybackNotPlayable is returned when external playback is
+	// requested for a non-playable item (a show).
+	CodePlaybackNotPlayable Code = "playback_not_playable"
+	// CodePlaybackFileNotFound is returned when the media file is
+	// missing on disk or the item is flagged missing.
+	CodePlaybackFileNotFound Code = "playback_file_not_found"
+	// CodePlaybackPathNotAllowed is returned when the media path
+	// escapes the allowed library roots.
+	CodePlaybackPathNotAllowed Code = "playback_path_not_allowed"
+	// CodePlaybackPlayerNotFound is returned when no usable external
+	// player could be resolved on this machine.
+	CodePlaybackPlayerNotFound Code = "playback_player_not_found"
+	// CodePlaybackLaunchFailed is returned when starting the external
+	// player process fails.
+	CodePlaybackLaunchFailed Code = "playback_launch_failed"
 )
 
 // defaultMessages maps each Code to its canonical English fallback message.
@@ -232,6 +250,12 @@ var defaultMessages = map[Code]string{
 
 	CodeMediaItemNotShow:            "media item is not a show",
 	CodeCannotUpdateProgressForShow: "cannot update progress for show",
+
+	CodePlaybackNotPlayable:    "item is not playable in an external player",
+	CodePlaybackFileNotFound:   "media file not found",
+	CodePlaybackPathNotAllowed: "media path is outside the allowed library roots",
+	CodePlaybackPlayerNotFound: "no external player found on this machine",
+	CodePlaybackLaunchFailed:   "failed to start external player",
 }
 
 // DefaultMessage returns the canonical English fallback message for a code.

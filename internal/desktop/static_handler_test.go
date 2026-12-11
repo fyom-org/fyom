@@ -29,7 +29,7 @@ func TestStaticAssetHandler_ServesIndex(t *testing.T) {
 
 func TestStaticAssetHandler_ServesExistingAsset(t *testing.T) {
 	assets := fstest.MapFS{
-		"index.html":     &fstest.MapFile{Data: []byte("<html>index</html>")},
+		"index.html":    &fstest.MapFile{Data: []byte("<html>index</html>")},
 		"assets/app.js": &fstest.MapFile{Data: []byte("console.log('app')")},
 	}
 	handler := NewStaticAssetHandler(assets)

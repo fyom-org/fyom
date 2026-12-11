@@ -15,6 +15,8 @@ import (
 
 	"github.com/fyom/fyom/internal/middleware"
 	"github.com/fyom/fyom/internal/model"
+	"github.com/fyom/fyom/internal/pathguard"
+	"github.com/fyom/fyom/internal/playback"
 	"github.com/fyom/fyom/internal/provider"
 	"github.com/fyom/fyom/internal/repository"
 	"github.com/fyom/fyom/internal/service"
@@ -118,6 +120,7 @@ type MediaHandler struct {
 	db                 *repository.DB
 	logger             *slog.Logger
 	refreshCoordinator RefreshCoordinator
+	externalLauncher   *playback.Service
 }
 
 // RefreshCoordinator defines the interface for coordinating refresh jobs.
@@ -140,6 +143,18 @@ func NewMediaHandler(registry *provider.Registry, db *repository.DB, mediaRepo *
 		logger:             logger,
 		refreshCoordinator: refreshCoordinator,
 	}
+}
+
+// SetExternalLauncher enables external-player playback endpoints.
+// Only the desktop runtime calls this; in serve mode the launcher
+// stays nil and the routes are not mounted.
+func (h *MediaHandler) SetExternalLauncher(svc *playback.Service) {
+	h.externalLauncher = svc
+}
+
+// HasExternalLauncher reports whether external playback is enabled.
+func (h *MediaHandler) HasExternalLauncher() bool {
+	return h.externalLauncher != nil
 }
 
 // mediaItemToResponse copies all non-URL fields from model.MediaItem to MediaItemResponse.
@@ -994,6 +1009,78 @@ func (h *MediaHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// ListExternalPlayers returns detected external player drivers.
+// Mounted only in desktop runtime (see SetExternalLauncher).
+func (h *MediaHandler) ListExternalPlayers(w http.ResponseWriter, _ *http.Request) {
+	if h.externalLauncher == nil {
+		response.ErrorCode(w, http.StatusNotFound, errors.CodeResourceNotFound, "")
+		return
+	}
+	response.Success(w, map[string]interface{}{"players": h.externalLauncher.Drivers()})
+}
+
+// ExternalPlay launches an external player for the item. Desktop
+// runtime only; the resolved target never leaves the Go process.
+func (h *MediaHandler) ExternalPlay(w http.ResponseWriter, r *http.Request) {
+	if h.externalLauncher == nil {
+		response.ErrorCode(w, http.StatusNotFound, errors.CodeResourceNotFound, "")
+		return
+	}
+	id := r.PathValue("id")
+	item, ok := h.getAccessibleMediaItem(w, r, id)
+	if !ok {
+		return
+	}
+	if item.Type == "show" {
+		response.ErrorCode(w, http.StatusBadRequest, errors.CodePlaybackNotPlayable, "")
+		return
+	}
+	userIDStr, ok := getAuthenticatedUserID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Player string `json:"player"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if err != io.EOF {
+			response.ErrorCode(w, http.StatusBadRequest, errors.CodeInvalidJSON, "")
+			return
+		}
+	}
+	canonicalID := h.canonicalVersionID(r.Context(), item)
+	position := 0
+	if progress, err := h.repo.GetProgress(r.Context(), userIDStr, canonicalID); err == nil {
+		if progress != nil {
+			if !progress.Finished {
+				position = progress.Position
+			}
+		}
+	}
+	result, err := h.externalLauncher.Launch(r.Context(), item, req.Player, position)
+	if err != nil {
+		switch {
+		case playback.IsNotPlayable(err):
+			response.ErrorCode(w, http.StatusBadRequest, errors.CodePlaybackNotPlayable, "")
+		case playback.IsFileNotFound(err):
+			response.ErrorCode(w, http.StatusNotFound, errors.CodePlaybackFileNotFound, "")
+		case playback.IsPathNotAllowed(err):
+			response.ErrorCode(w, http.StatusForbidden, errors.CodePlaybackPathNotAllowed, "")
+		case playback.IsPlayerNotFound(err):
+			response.ErrorCode(w, http.StatusServiceUnavailable, errors.CodePlaybackPlayerNotFound, "")
+		default:
+			h.logger.Error("failed to launch external player", "media_id", id, "err", err)
+			response.ErrorCode(w, http.StatusInternalServerError, errors.CodePlaybackLaunchFailed, "")
+		}
+		return
+	}
+	currentStatus, _ := h.statusRepo.GetStatus(r.Context(), userIDStr, canonicalID)
+	if currentStatus == "none" || currentStatus == "want_to_watch" {
+		_ = h.statusRepo.SetStatus(r.Context(), userIDStr, canonicalID, "watching")
+	}
+	response.Success(w, map[string]interface{}{"launched": true, "player": result.Player, "position": result.Position})
+}
+
 // GetProgress returns the user's watch progress for an item.
 //
 // This backs the resume-from-position flow: PlayerView fetches progress
@@ -1252,7 +1339,7 @@ func (h *MediaHandler) ServeBackdrop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	realPath, ok := validateServePath(item.BackdropPath, h.serveRootsFor(r.Context(), item, item.BackdropPath))
+	realPath, ok := pathguard.Validate(item.BackdropPath, h.serveRootsFor(r.Context(), item, item.BackdropPath))
 	if !ok {
 		response.ErrorCode(w, http.StatusForbidden, errors.CodeForbidden, "")
 		return
@@ -1284,20 +1371,15 @@ func (h *MediaHandler) ServeBackdrop(w http.ResponseWriter, r *http.Request) {
 // item's local files: the owning library's source_path when configured,
 // falling back to the item's import root.
 func (h *MediaHandler) mediaServeRoots(ctx context.Context, item *model.MediaItem) []string {
-	roots := make([]string, 0, 2)
+	librarySource := ""
 	if item.LibraryID != "" {
 		if lib, err := h.libRepo.GetByID(ctx, item.LibraryID); err == nil {
 			if lib != nil {
-				if lib.SourcePath != "" {
-					roots = append(roots, lib.SourcePath)
-				}
+				librarySource = lib.SourcePath
 			}
 		}
 	}
-	if item.RootPath != "" {
-		roots = append(roots, item.RootPath)
-	}
-	return roots
+	return pathguard.LibraryRoots(librarySource, item.RootPath)
 }
 
 // serveRootsFor is mediaServeRoots with a last-resort fallback to the
@@ -1309,47 +1391,6 @@ func (h *MediaHandler) serveRootsFor(ctx context.Context, item *model.MediaItem,
 		roots = []string{filepath.Dir(filePath)}
 	}
 	return roots
-}
-
-func underAnyRoot(path string, roots []string) bool {
-	for _, root := range roots {
-		cleanedRoot := filepath.Clean(root)
-		if path == cleanedRoot {
-			return true
-		}
-		if strings.HasPrefix(path, cleanedRoot+string(filepath.Separator)) {
-			return true
-		}
-	}
-	return false
-}
-
-// validateServePath verifies path stays under an allowed root both
-// textually (after Clean) and after symlink resolution, returning the
-// resolved real path to open.
-func validateServePath(path string, roots []string) (string, bool) {
-	clean := filepath.Clean(path)
-	realRoots := make([]string, 0, len(roots))
-	for _, root := range roots {
-		if resolved, err := filepath.EvalSymlinks(root); err == nil {
-			realRoots = append(realRoots, resolved)
-		} else {
-			realRoots = append(realRoots, filepath.Clean(root))
-		}
-	}
-	if !underAnyRoot(clean, roots) {
-		if !underAnyRoot(clean, realRoots) {
-			return "", false
-		}
-	}
-	realPath, err := filepath.EvalSymlinks(clean)
-	if err != nil {
-		return "", false
-	}
-	if !underAnyRoot(realPath, realRoots) {
-		return "", false
-	}
-	return realPath, true
 }
 
 // ServeContent streams a media file with full HTTP Range Request support.
@@ -1370,7 +1411,7 @@ func (h *MediaHandler) ServeContent(w http.ResponseWriter, r *http.Request, item
 		return
 	}
 
-	realPath, ok := validateServePath(item.FilePath, h.serveRootsFor(r.Context(), item, item.FilePath))
+	realPath, ok := pathguard.Validate(item.FilePath, h.serveRootsFor(r.Context(), item, item.FilePath))
 	if !ok {
 		response.ErrorCode(w, http.StatusForbidden, errors.CodeForbidden, "")
 		return
@@ -1416,7 +1457,7 @@ func (h *MediaHandler) ServeLogo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	realPath, ok := validateServePath(item.LogoPath, h.serveRootsFor(r.Context(), item, item.LogoPath))
+	realPath, ok := pathguard.Validate(item.LogoPath, h.serveRootsFor(r.Context(), item, item.LogoPath))
 	if !ok {
 		response.ErrorCode(w, http.StatusForbidden, errors.CodeForbidden, "")
 		return
@@ -1546,7 +1587,7 @@ func (h *MediaHandler) ServeSubtitle(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, 500, "internal server error")
 		return
 	}
-	realPath, ok := validateServePath(sub.Path, h.serveRootsFor(r.Context(), item, item.FilePath))
+	realPath, ok := pathguard.Validate(sub.Path, h.serveRootsFor(r.Context(), item, item.FilePath))
 	if !ok {
 		response.ErrorCode(w, http.StatusForbidden, errors.CodeForbidden, "")
 		return

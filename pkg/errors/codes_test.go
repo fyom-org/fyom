@@ -42,6 +42,9 @@ func TestCode_DefaultMessage_KnownCodes(t *testing.T) {
 		CodeRefreshAlreadyInProgress, CodeOrphanModeDeleteItemsFirst,
 		// Media ops
 		CodeMediaItemNotShow, CodeCannotUpdateProgressForShow,
+		// External playback
+		CodePlaybackNotPlayable, CodePlaybackFileNotFound, CodePlaybackPathNotAllowed,
+		CodePlaybackPlayerNotFound, CodePlaybackLaunchFailed,
 	}
 
 	for _, code := range codes {

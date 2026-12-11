@@ -18,6 +18,7 @@ import (
 	"github.com/fyom/fyom/internal/config"
 	"github.com/fyom/fyom/internal/handler"
 	"github.com/fyom/fyom/internal/middleware"
+	"github.com/fyom/fyom/internal/playback"
 	"github.com/fyom/fyom/internal/provider"
 	"github.com/fyom/fyom/internal/repository"
 	"github.com/fyom/fyom/internal/service"
@@ -46,6 +47,20 @@ func (s *Server) Router() http.Handler {
 	return s.router
 }
 
+// Option configures optional Server behavior.
+type Option func(*serverOptions)
+
+type serverOptions struct {
+	externalPlayback *playback.Config
+}
+
+// WithExternalPlayback enables the external-player endpoints. Only
+// the desktop runtime passes this; serve mode never does, so no code
+// path can start a player process on a server host.
+func WithExternalPlayback(cfg playback.Config) Option {
+	return func(o *serverOptions) { o.externalPlayback = &cfg }
+}
+
 // New creates a new Server with the given configuration and dependencies.
 // It sets up the HTTP router, registers all routes, and initializes handlers.
 func New(
@@ -56,11 +71,17 @@ func New(
 	gitCommit string,
 	buildTime string,
 	goVer string,
+	opts ...Option,
 ) *Server {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger(logger))
 	r.Use(corsMiddleware)
 	r.Use(middleware.ErrorHandler())
+
+	var serverOpts serverOptions
+	for _, opt := range opts {
+		opt(&serverOpts)
+	}
 
 	mediaRepo := repository.NewMediaRepository(db)
 	userRepo := repository.NewUserRepository(db)
@@ -114,6 +135,9 @@ func New(
 		logger,
 		refreshCoordinator,
 	)
+	if serverOpts.externalPlayback != nil {
+		mediaHandler.SetExternalLauncher(playback.NewService(*serverOpts.externalPlayback, libRepo, reg, logger))
+	}
 	authHandler := handler.NewAuthHandler(
 		userRepo,
 		libPermRepo,
@@ -209,6 +233,8 @@ func registerUserRoutes(
 		r.Put("/api/v1/auth/me/preferences", authHandler.UpdatePreferences)
 
 		r.Get("/api/v1/libraries", mediaHandler.GetLibraries)
+		r.Get("/api/v1/media/external-players", mediaHandler.ListExternalPlayers)
+		r.Post("/api/v1/media/{id}/external-play", mediaHandler.ExternalPlay)
 
 		r.Get("/api/v1/library", mediaHandler.List)
 		r.Get("/api/v1/library/continue", mediaHandler.GetContinueWatching)

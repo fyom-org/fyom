@@ -99,6 +99,16 @@ func (p *S3Provider) StreamURL(ctx context.Context, item *model.MediaItem) (stri
 	return p.presignKey(ctx, item.FilePath, p.streamTTL())
 }
 
+// StreamURLWithExpiry generates a presigned URL with a caller-chosen
+// lifetime (used for external-player launches, where the URL must
+// outlive a playback session).
+func (p *S3Provider) StreamURLWithExpiry(ctx context.Context, item *model.MediaItem, ttl time.Duration) (string, error) {
+	if item.FilePath == "" {
+		return "", nil
+	}
+	return p.presignKey(ctx, item.FilePath, ttl)
+}
+
 // PosterURL generates a presigned URL for the media item's poster image from S3.
 func (p *S3Provider) PosterURL(ctx context.Context, item *model.MediaItem) (string, error) {
 	if item.PosterPath == "" {
