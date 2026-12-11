@@ -51,24 +51,28 @@ func AuthMiddlewareWithUserRepo(jwtSecret string, userRepo *repository.UserRepos
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" {
+				slog.Warn("auth_rejected", "reason", "missing_auth_header", "path", r.URL.Path)
 				response.ErrorCode(w, http.StatusUnauthorized, errors.CodeMissingAuthHeader, "")
 				return
 			}
 
 			parts := strings.SplitN(authHeader, " ", 2)
 			if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+				slog.Warn("auth_rejected", "reason", "invalid_auth_header", "path", r.URL.Path)
 				response.ErrorCode(w, http.StatusUnauthorized, errors.CodeInvalidAuthHeader, "")
 				return
 			}
 
 			claims, err := parseAndValidateToken(parts[1], jwtSecret)
 			if err != nil {
+				slog.Warn("auth_rejected", "reason", "token_invalid", "path", r.URL.Path, "error", err)
 				response.ErrorCode(w, http.StatusUnauthorized, errors.CodeUnauthorized, err.Error())
 				return
 			}
 
 			userID, _ := claims["sub"].(string)
 			if userID == "" {
+				slog.Warn("auth_rejected", "reason", "token_missing_subject", "path", r.URL.Path)
 				response.ErrorCode(w, http.StatusUnauthorized, errors.CodeTokenMissingSubject, "")
 				return
 			}
@@ -76,6 +80,15 @@ func AuthMiddlewareWithUserRepo(jwtSecret string, userRepo *repository.UserRepos
 			if userRepo != nil {
 				user, err := userRepo.GetByID(r.Context(), userID)
 				if err != nil || user == nil {
+					reason := "user_not_found"
+					if err != nil {
+						reason = "user_lookup_failed"
+					}
+					attrs := []any{"reason", reason, "path", r.URL.Path}
+					if err != nil {
+						attrs = append(attrs, "error", err)
+					}
+					slog.Warn("auth_rejected", attrs...)
 					response.ErrorCode(w, http.StatusUnauthorized, errors.CodeUnauthorized, "")
 					return
 				}
