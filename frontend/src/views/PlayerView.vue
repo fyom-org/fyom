@@ -3,6 +3,7 @@
     <section v-if="error" class="error-state" role="alert">
       <h1>{{ $t('player.unableToPlay') }}</h1>
       <p>{{ error }}</p>
+      <p v-for="hint in capabilityHints" :key="hint" class="capability-hint">{{ hint }}</p>
 
       <div class="error-actions">
         <button type="button" class="error-btn" @click="reloadCurrentMedia">
@@ -425,7 +426,7 @@ import {
 import type { ExternalSubtitle } from '@/api/library';
 import { resolveResourceUrl } from '@/lib/runtime/resource';
 import { pickDefaultExternalSubtitle } from '@/lib/player/externalSubtitle';
-import { probePlaybackCapability, probeWebGL2InWorker } from '@/lib/player/capability';
+import { probePlaybackCapability, probeWebGL2InWorker, type MissingCapability } from '@/lib/player/capability';
 import { isDesktopMode } from '@/lib/runtime/env';
 
 const route = useRoute();
@@ -439,6 +440,7 @@ const mediaId = computed(() => {
 
 const loading = ref(true);
 const error = ref('');
+const capabilityHints = ref<string[]>([]);
 const ready = ref(false);
 const busy = ref(false);
 const playing = ref(false);
@@ -523,10 +525,30 @@ const bufferedPercent = computed(() => {
 
 function errorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error && err.message) {
-    return err.message;
+    return err.message.replace(/^(Error:\s*)+/i, '');
   }
-
   return getApiErrorMessage(err, fallback);
+}
+
+function hintsForMissing(missing: MissingCapability[]): string[] {
+  const hints: string[] = [];
+  if (missing.includes('secure_context')) {
+    hints.push(t('player.capabilitySecureContextHint'));
+  }
+  if (missing.includes('video_decoder') || missing.includes('audio_decoder')) {
+    hints.push(t('player.capabilityDecoderHint'));
+  }
+  if (missing.includes('offscreen_canvas') || missing.includes('webgl2')) {
+    hints.push(t('player.capabilityWebglHint'));
+  }
+  if (missing.includes('web_audio')) {
+    hints.push(t('player.capabilityWebAudioHint'));
+  }
+  return hints;
+}
+
+function hintForDecodeError(message: string): string[] {
+  return /cannot decode/i.test(message) ? [t('player.codecDecodeHint')] : [];
 }
 
 function updateMediaInfo(info: MediaInfo): void {
@@ -605,6 +627,7 @@ async function initializeBrowserPlayback(): Promise<void> {
     });
     player.addEventListener('error', (event) => {
       error.value = errorMessage((event as CustomEvent<Error>).detail, t('player.playbackFailed'));
+      capabilityHints.value = hintForDecodeError(error.value);
     });
     player.addEventListener('stats', (event) => {
       const until = (event as CustomEvent<PlayerStats>).detail?.videoBufferedUntil;
@@ -619,6 +642,7 @@ async function initializeBrowserPlayback(): Promise<void> {
   } catch (err) {
     console.error('[player] failed to initialize Liberika playback:', err);
     error.value = errorMessage(err, t('player.browserPlaybackFailed'));
+    capabilityHints.value = hintForDecodeError(error.value);
   } finally {
     loading.value = false;
   }
@@ -1232,7 +1256,7 @@ onMounted(async () => {
   }
   if (missing.length > 0) {
     error.value = t('player.capabilityMissing', { missing: missing.join(', ') });
-    loading.value = false;
+    capabilityHints.value = hintsForMissing(missing as MissingCapability[]);
     if (!isDesktop) {
       try {
         const item = await getMediaDetail(mediaId.value);
@@ -1275,6 +1299,9 @@ onBeforeUnmount(() => {
 .error-state p {
   color: var(--text-muted, #999);
   margin-bottom: 16px;
+}
+.capability-hint {
+  margin-top: 4px;
 }
 
 .error-actions {

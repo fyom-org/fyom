@@ -343,6 +343,20 @@ created and removed at runtime):
 - `docs/desktop-config.md` if the implemented schema differs.
 - `docs/i18n.md` for the `playback_*` error family.
 
+## Runtime capability matrix (measured, 2026-12)
+
+In-page playback support is a property of the runtime browser/WebView, not of fyom. Measured states ("probe" = `probePlaybackCapability` existence checks; "config" = Liberika `isConfigSupported` gate):
+
+| Runtime | Probe | In-page result | Guidance |
+|---|---|---|---|
+| Chrome/Brave, secure context (localhost/HTTPS) | pass | Plays, incl. HEVC Main10 on Windows (Brave) | Default path |
+| Safari, macOS (Sonoma Intel, localhost) | audio_decoder missing | Blocked at probe | Desktop: external player. Browser: Copy stream URL |
+| MyGo WKWebView, macOS (Sonoma Intel) | audio_decoder missing | Blocked at probe; external launch verified working | External player |
+| MyGo WebKitGTK, Linux | WebCodecs absent | Blocked at probe (worker WebGL2 also) | External player |
+| MyGo WebView2, Windows | pass | HEVC Main10 configs rejected on one test machine; other files play | External player for affected files (HEVC-extension distinguishing test shelved) |
+
+Accessing the server over plain HTTP via a LAN address is not a secure context: browsers then expose neither VideoDecoder nor AudioDecoder, and every codec reports missing. Open fyom via localhost or HTTPS for in-page playback. Codec-level preflight (`frontend/src/lib/player/codecSupport.ts`) flags likely-unsupported files on the detail page before playback is attempted.
+
 ---
 
 ## Implementation Notes (future)

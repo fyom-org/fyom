@@ -123,6 +123,9 @@
               {{ $t('player.externalPlay') }}
             </button>
           </div>
+          <p v-if="codecUnsupported && canPlayItem" class="codec-hint">{{ $t('player.codecUnsupportedHint') }}</p>
+          
+          
           <section
             v-if="versionOptions.length > 0"
             class="versions-section"
@@ -335,6 +338,7 @@ import EpisodeList from '@/components/EpisodeList.vue';
 import { getSafeApiErrorMessage, isRecord } from '@/lib/api/errors';
 import { resolveResourceUrl } from '@/lib/runtime/resource';
 import { isDesktopMode } from '@/lib/runtime/env';
+import { probeCodecSupport } from '@/lib/player/codecSupport';
 import { useLocaleFormat } from '@/composables/useLocaleFormat';
 
 interface CastMember {
@@ -368,6 +372,11 @@ interface MediaItem {
   rating?: number;
   user_rating?: number;
   duration?: number;
+  video_codec?: string;
+  audio_codec?: string;
+  video_width?: number;
+  video_height?: number;
+  audio_channels?: number;
   mpaa?: string;
   custom_rating?: string;
   original_title?: string;
@@ -485,6 +494,7 @@ function selectVersion(version: MediaVersionItem): void {
   if (item.value) {
     item.value.id = version.id;
   }
+  void refreshCodecHint();
 }
 
 async function toggleExternalPicker(): Promise<void> {
@@ -564,6 +574,26 @@ const canExternal = computed(() => {
   }
   return canPlayItem.value;
 });
+const codecUnsupported = ref(false);
+let codecProbeRun = 0;
+async function refreshCodecHint(): Promise<void> {
+  const current = item.value;
+  if (!current || !canPlayItem.value) {
+    codecUnsupported.value = false;
+    return;
+  }
+  const run = ++codecProbeRun;
+  const version = current.versions?.find((v) => v.id === selectedVersionId.value);
+  const result = await probeCodecSupport({
+    videoCodec: version?.video_codec ?? current.video_codec,
+    audioCodec: version?.audio_codec ?? current.audio_codec,
+    width: version?.video_width ?? current.video_width,
+    height: version?.video_height ?? current.video_height,
+    audioChannels: version?.audio_channels ?? current.audio_channels,
+  });
+  if (run !== codecProbeRun) return;
+  codecUnsupported.value = result.video === 'unsupported' || result.audio === 'unsupported';
+}
 
 const typeLabel = computed(() => {
   switch (item.value?.type) {
@@ -788,6 +818,7 @@ async function fetchMediaDetail(id: string): Promise<void> {
     selectedVersionId.value =
       normalizedItem.versions?.find((version) => version.is_default)?.id || normalizedItem.id;
     userStatus.value = normalizeStatus(normalizedItem.user_status);
+    void refreshCodecHint();
 
     if (normalizedItem.type !== 'show') {
       await fetchProgressSafely(id, generation);
@@ -1267,6 +1298,12 @@ function isFiniteNumber(value: unknown): value is number {
 .resume-info {
   margin: 9px 0 0;
   color: #9f99ff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.codec-hint {
+  margin: 9px 0 0;
+  color: #d29922;
   font-size: 13px;
   font-weight: 600;
 }

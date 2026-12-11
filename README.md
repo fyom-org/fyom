@@ -189,6 +189,7 @@ task build:desktop
 # (for frontend HMR use dev:frontend + dev:backend in browser mode)
 task dev:desktop
 ```
+**In-page playback requires a secure context.** Open fyom via `http://localhost:27402` or HTTPS. Accessing via a LAN IP over HTTP disables WebCodecs in browsers (every decoder reports missing); use localhost/HTTPS, the desktop app with an external player, or Copy stream URL instead.
 
 ### Verify It Works
 

@@ -1268,7 +1268,9 @@ errors), `web/src/main.ts`, `web/index.html`, `pkg/response/response.go`,
       watching, with no live progress sync during external playback
       (see docs/external-player-fallback.md). Linux verified via fake
       player integration; macOS/Windows launch paths are implemented
-      per the driver table, verification pending on those machines.
+      per the driver table; macOS (Sonoma Intel) and Windows external launches verified 2026-12 (see below).
+- [x] **macOS measured (2026-12, Sonoma Intel)**: Safari (localhost) and MyGo WKWebView both report missing audio_decoder at the capability probe; Brave on localhost plays. External launch verified working.
+- [x] **Windows measured (2026-12)**: MyGo WebView2 passes the existence probe but rejects HEVC Main10 configs at decode time (hvc1.2.4.H150.90, 1920x1040, MediaInfo-confirmed) while Brave and mpv play the same files. HEVC-extension distinguishing test shelved; documented known gap covered by external fallback. See the matrix in `docs/external-player-fallback.md`.
 
 # Production: Scaling & Ecosystem
 
