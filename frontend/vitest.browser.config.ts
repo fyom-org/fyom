@@ -1,6 +1,7 @@
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import vue from '@vitejs/plugin-vue';
+import { playwright } from '@vitest/browser-playwright';
 
 export default defineConfig({
   plugins: [vue()],
@@ -19,6 +20,9 @@ export default defineConfig({
     include: ['tests/**/*.{test,spec}.{ts,tsx,js,jsx}'],
 
     exclude: [
+      'tests/*-lifecycle.e2e.test.ts',
+      'tests/diagnose-login.e2e.test.ts.disabled',
+      'tests/*.e2e.test.ts',
       '**/node_modules/**',
       '**/dist/**',
       '**/.git/**',
@@ -29,23 +33,20 @@ export default defineConfig({
 
     browser: {
       enabled: true,
-      provider: 'playwright',
+      provider: playwright({
+        launchOptions: {
+          args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--disable-dev-shm-usage',
+            '--disable-gpu',
+            '--no-proxy-server',
+          ],
+        },
+      }),
       headless: true,
 
-      instances: [
-        {
-          browser: 'chromium',
-          launch: {
-            args: [
-              '--no-sandbox',
-              '--disable-setuid-sandbox',
-              '--disable-dev-shm-usage',
-              '--disable-gpu',
-              '--no-proxy-server',
-            ],
-          },
-        },
-      ],
+      instances: [{ browser: 'chromium' }],
     },
   },
 });

@@ -13,6 +13,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
 import { useUserStore } from '@/stores/user';
 import { resolveNavigationTarget } from '@/lib/navigation/resolveNavigationTarget';
+import userStoreSource from '@/stores/user.ts?raw';
 
 // ----- Mocks -----
 
@@ -110,12 +111,7 @@ describe('F3: doLogin() must complete auth truth', () => {
     // useRouter or call router.push / router.replace. If someone later
     // adds navigation back into the store, this test fails as a
     // regression guard.
-    const fs = await import('fs');
-    const path = await import('path');
-    const storeFile = fs.readFileSync(
-      path.resolve(__dirname, '../src/stores/user.ts'),
-      'utf-8'
-    );
+    const storeFile = userStoreSource;
     expect(storeFile).not.toContain('router.push');
     expect(storeFile).not.toContain('router.replace');
     expect(storeFile).not.toMatch(/useRouter\(\)/);
@@ -127,12 +123,7 @@ describe('F3: doLogin() must complete auth truth', () => {
     // getMe() to load the user profile. Either way, after doLogin
     // resolves, the store is in the authenticated state — no separate
     // rehydrateSession call should be required.
-    const fs = await import('fs');
-    const path = await import('path');
-    const storeFile = fs.readFileSync(
-      path.resolve(__dirname, '../src/stores/user.ts'),
-      'utf-8'
-    );
+    const storeFile = userStoreSource;
     // doLogin must call one of these to establish auth truth.
     expect(storeFile).toMatch(/setAuthenticatedSession|setAuthenticatedUser/);
   });
