@@ -1,7 +1,4 @@
-> **Historical implementation plan.** The direct-file-URI lean playback
-> design below was realized in modified form (fire-and-forget external
-> player; see ROADMAP Production Phases 3/5 and `internal/playback/`).
-> Kept for reference; the original Wails-era framing is superseded.
+> **Superseded (2026-12-11).** The direct-file-URI lean playback design below was **not** adopted: the external player launcher was removed and playback unified on the in-page Liberika WASM player over presigned HTTP Range URLs (ROADMAP 9.10). Liberika was verified infeasible in the Linux WebKitGTK/MyGo desktop shell, so an external-player fallback is planned for a later iteration (user-selected); this document remains its blueprint. The path-validation guidance (Clean + EvalSymlinks + allowed roots) was adopted independently for server-side file serving. Kept for reference; the original Wails-era framing is superseded.
 
 ```markdown
 # Local Provider Media Playback: Direct File URI Strategy (Lean Edition)

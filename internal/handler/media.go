@@ -996,9 +996,9 @@ func (h *MediaHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 
 // GetProgress returns the user's watch progress for an item.
 //
-// Phase 2.5: this backs the resume-from-position flow on the native player
-// (PlayerView fetches progress before `play_media`, then seeks after
-// `MPV_EVENT_FILE_LOADED`). Returns 200 with the progress object when a row
+// This backs the resume-from-position flow: PlayerView fetches progress
+// before starting playback and seeks to the saved position once the
+// stream is open. Returns 200 with the progress object when a row
 // exists, 200 with `null` data when no progress has been recorded yet (so the
 // caller can distinguish "no progress" from "error" without a 404 round-trip).
 func (h *MediaHandler) GetProgress(w http.ResponseWriter, r *http.Request) {

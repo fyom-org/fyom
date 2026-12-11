@@ -1,3 +1,5 @@
+> **Superseded (2026-12-11).** This Tauri-era sidecar+IPC design was never built in the Go/MyGo codebase; playback unified on the in-page Liberika player (ROADMAP 9.10, launcher removed). Retained for history. See docs/local-provider-implement.md for the lean external-player blueprint planned as a later fallback.
+
 # Use external mpv sidecar window for desktop playback
 
 ## Context
