@@ -110,6 +110,17 @@
             <router-link :to="`/play/${item.id}`" class="play-btn">
               <span class="play-text">{{ playLabel }}</span>
             </router-link>
+            <button
+              v-for="version in versionOptions"
+              :key="version.id"
+              type="button"
+              class="status-btn version-btn"
+              :class="{ active: selectedVersionId === version.id }"
+              aria-label="Version"
+              @click="selectVersion(version)"
+            >
+              {{ versionLabel(version) }}
+            </button>
           </div>
 
           <p v-if="hasProgress && canPlayItem" class="resume-info">
@@ -118,7 +129,6 @@
 
           <section class="status-row" aria-label="Media status">
             <span class="status-label">{{ $t('library.markAs') }}</span>
-
             <button
               v-for="status in statusOptions"
               :key="status.value"
@@ -130,6 +140,7 @@
             >
               {{ status.label }}
             </button>
+
 
             <button
               v-if="userStatus !== STATUS_NONE"
@@ -289,6 +300,19 @@ interface CastMember {
   role?: string;
 }
 
+interface MediaVersionItem {
+  id: string;
+  label: string;
+  is_default?: boolean;
+  video_width?: number;
+  video_height?: number;
+  video_codec?: string;
+  audio_codec?: string;
+  audio_channels?: number;
+  subtitle_languages?: string[];
+  stream_url?: string;
+}
+
 interface MediaItem {
   id: string;
   title: string;
@@ -312,6 +336,7 @@ interface MediaItem {
   date_added?: string;
   playcount?: number;
   genres?: string[];
+  versions?: MediaVersionItem[];
   actors?: CastMember[];
   guest_stars?: CastMember[];
   user_status?: MediaStatus;
@@ -382,7 +407,32 @@ const posterFailed = ref(false);
 const logoFailed = ref(false);
 const overviewExpanded = ref(false);
 
-const userStatus = ref<MediaStatus>(STATUS_NONE);
+const userStatus = ref(STATUS_NONE);
+const selectedVersionId = ref('');
+const versionOptions = computed(() => {
+  const versions = item.value?.versions ?? [];
+  return versions.length > 1 ? versions : [];
+});
+function versionLabel(version: MediaVersionItem): string {
+  const parts: string[] = [version.label];
+  if (version.video_width) {
+    if (version.video_height) {
+      parts.push(`${version.video_width}x${version.video_height}`);
+    }
+  }
+  if (version.video_codec) {
+    parts.push(version.video_codec.toUpperCase());
+  }
+  return parts.filter(Boolean).join(' · ');
+}
+// The play link binds item.id, so selecting a version retargets it;
+// the backend canonicalizes progress and status to the default version.
+function selectVersion(version: MediaVersionItem): void {
+  selectedVersionId.value = version.id;
+  if (item.value) {
+    item.value.id = version.id;
+  }
+}
 
 let fetchGeneration = 0;
 
@@ -639,6 +689,8 @@ async function fetchMediaDetail(id: string): Promise<void> {
     const normalizedItem = normalizeMediaItem(detail);
 
     item.value = normalizedItem;
+    selectedVersionId.value =
+      normalizedItem.versions?.find((version) => version.is_default)?.id || normalizedItem.id;
     userStatus.value = normalizeStatus(normalizedItem.user_status);
 
     if (normalizedItem.type !== 'show') {

@@ -72,6 +72,19 @@ export interface Library {
   updated_at?: string;
 }
 
+export interface MediaVersion {
+  id: string;
+  label: string;
+  is_default?: boolean;
+  video_width?: number;
+  video_height?: number;
+  video_codec?: string;
+  audio_codec?: string;
+  audio_channels?: number;
+  subtitle_languages?: string[];
+  stream_url?: string;
+}
+
 export interface MediaItem {
   id: string;
   type: 'movie' | 'show' | 'episode' | string;
@@ -95,6 +108,7 @@ export interface MediaItem {
   progress_seconds?: number;
   watched_at?: string | null;
   genres?: string[];
+  versions?: MediaVersion[];
   [key: string]: unknown;
 }
 
