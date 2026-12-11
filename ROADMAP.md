@@ -117,7 +117,7 @@ by deep, Kodi-compliant metadata.
       (video codec/res/fps, audio codec/channels/lang, subtitle lang list)
 
 - [x] JSON string storage in SQLite for variable-length arrays/objects
-      (deliberate MVP trade-off — see Architecture Note below)
+      (MVP trade-off; query debt resolved via `json_each()` - see Architecture Note below)
 
 - [x] `actorsToJSON`, `uniqueIDsToJSON`, `subtitlesToJSON`, `stringsToJSON`
       helpers in importer
@@ -296,6 +296,34 @@ by deep, Kodi-compliant metadata.
 - [x] **auth_test.go build fix** —
       added missing `libPermRepo` argument
       to `NewAuthService`.
+
+---
+
+### 8.9 Multiple Versions (Jellyfin-style)
+
+- [x] **Grouping at import** - video files in one movie folder whose
+      names begin with the folder name plus separator and label (or
+      the exact folder name) become versions of one movie (migration
+      0023: `version_group_id` / `version_label` / `version_is_default`;
+      versions stay individual `media_items` rows). Presentation order
+      is descending resolution, then alphabetical; the first version
+      is the default. Non-matching files keep the legacy single-file
+      behavior. Re-import is idempotent and stale defaults are demoted.
+
+- [x] **Listing visibility** - only the default version appears in
+      listings, facets, by-status and continue-watching.
+
+- [x] **Selection UX** - detail responses carry `versions[]` (label,
+      resolution, codec, stream URL); the detail page shows a
+      selectable version list and Play targets the selected version.
+      Progress and status canonicalize to the default version
+      server-side.
+
+- [ ] Episode multiple versions (movies only today; Jellyfin groups
+      same-episode files in a season folder the same way).
+
+- [ ] In-player version switching (selection happens on the detail
+      page today).
 
 ---
 
@@ -660,6 +688,11 @@ replace it.
       during server bootstrap:
       DB seed / ensure remains separate from in-memory provider
       registry registration, avoiding startup panic on fresh DBs
+
+- [x] Restrict local file serving to library roots: stream, poster,
+      backdrop, logo and subtitle paths must stay under the owning
+      library's `source_path` (falling back to the item import root)
+      after `Clean` and symlink resolution; outside paths get 403.
 
 - [x] Add explicit auth/session safety rules for reset/bootstrap states:
       - DB reset / zero-user state must invalidate effective admin access
@@ -1208,8 +1241,16 @@ errors), `web/src/main.ts`, `web/index.html`, `pkg/response/response.go`,
 - [ ] Browser codec limits apply (e.g. HEVC Rext undecodable in
       Chrome/Linux WebCodecs); fyom does not transcode by design, so
       such files surface a playback error instead of playing
-- [ ] Verify Liberika playback inside the MyGo desktop shell
-      (WebKitGTK WebCodecs/worker support under the `mygo://` scheme)
+- [x] **Liberika in the MyGo desktop shell verified infeasible on
+      Linux WebKitGTK (2026-12-11)** - in-page WASM playback does not
+      work there; browser playback is unaffected
+- [ ] External-player fallback for desktop playback (user-selected):
+      issue `file://` URIs from a resolver with Clean + EvalSymlinks
+      allowed-roots validation (blueprint:
+      `docs/local-provider-implement.md`; the path-validation half is
+      already adopted for server-side serving, see 9.6). Progress
+      handling for external playback (player-native resume vs
+      report-back) to decide at that time.
 
 # Production: Scaling & Ecosystem
 
@@ -1438,6 +1479,12 @@ More info about this Phase:
 - [ ] Fix and maintain build & release workflows for all build targets.
 - [ ] Consolidate desktop player configuration into Go-native structs, loading from `fyom-desktop.json` or environment variables (`FYOM_EXTERNAL_PLAYER`, etc.) without Rust intervention.
 
+> **Superseded (2026-12-11).** The lean file-URI playback below was not
+> adopted; playback unified on in-page Liberika (9.10) and the external
+> player launcher was removed. Its path-validation steps were adopted
+> for server-side file serving (9.6). An external-player fallback is a
+> planned later iteration, user-selected.
+
 #### 4. LocalProvider Lean Playback (Direct File URI)
 - [ ] Define `PlaybackURIResolver` interface and `PlaybackInfo` struct (simplified, no IPC fields).
 - [ ] Implement `LocalFileResolver` with strict security checks: `filepath.Clean` prefix validation + `filepath.EvalSymlinks` re-validation against `AllowedRoots`.
@@ -1476,7 +1523,7 @@ More info about this Phase:
 > never writes back to them. Catalog metadata lives only in fyom's
 > database. Revisit only after alpha if the read-only stance changes.
 
-- [ ] Server-side genre filtering (query param, not client-side)
+- [x] Server-side genre filtering (query param, not client-side; done via `json_each()` membership filters - see Architecture Note)
 - [ ] Show-level status aggregation
 - [ ] by-status pagination
 - [ ] Code signing / notarization
