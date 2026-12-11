@@ -84,7 +84,7 @@ func pagedIDs(items []model.MediaItem) []string {
 	return ids
 }
 
-func listPagedIDs(t *testing.T, repo *MediaRepository, ctx context.Context, filter MediaListFilter) ([]string, int) {
+func listPagedIDs(ctx context.Context, t *testing.T, repo *MediaRepository, filter MediaListFilter) ([]string, int) {
 	t.Helper()
 	items, total, err := repo.ListPaged(ctx, 1, 100, filter)
 	require.NoError(t, err)
@@ -95,7 +95,7 @@ func TestListPaged_GenreFilterIsServerSideAndPaginated(t *testing.T) {
 	repo, ctx := seedPagedCatalog(t)
 
 	// Case-insensitive exact match across both stored casings.
-	ids, total := listPagedIDs(t, repo, ctx, MediaListFilter{Genre: "ACTION"})
+	ids, total := listPagedIDs(ctx, t, repo, MediaListFilter{Genre: "ACTION"})
 	require.Equal(t, 2, total)
 	require.ElementsMatch(t, []string{"a", "b"}, ids)
 
@@ -133,7 +133,7 @@ func TestListPaged_StringArrayFilters(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ids, total := listPagedIDs(t, repo, ctx, tc.filter)
+			ids, total := listPagedIDs(ctx, t, repo, tc.filter)
 			require.Equal(t, len(tc.want), total)
 			require.ElementsMatch(t, tc.want, ids)
 		})
@@ -143,12 +143,12 @@ func TestListPaged_StringArrayFilters(t *testing.T) {
 func TestListPaged_ActorFilter(t *testing.T) {
 	repo, ctx := seedPagedCatalog(t)
 
-	ids, total := listPagedIDs(t, repo, ctx, MediaListFilter{Actor: "ada lovelace"})
+	ids, total := listPagedIDs(ctx, t, repo, MediaListFilter{Actor: "ada lovelace"})
 	require.Equal(t, 2, total)
 	require.ElementsMatch(t, []string{"a", "b"}, ids)
 
 	// Any credited person matches, not only type=Actor entries.
-	ids, _ = listPagedIDs(t, repo, ctx, MediaListFilter{Actor: "Bob"})
+	ids, _ = listPagedIDs(ctx, t, repo, MediaListFilter{Actor: "Bob"})
 	require.ElementsMatch(t, []string{"a"}, ids)
 }
 
@@ -171,7 +171,7 @@ func TestListPaged_UniqueIDFilter(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ids, total := listPagedIDs(t, repo, ctx, tc.filter)
+			ids, total := listPagedIDs(ctx, t, repo, tc.filter)
 			require.Equal(t, len(tc.want), total)
 			require.ElementsMatch(t, tc.want, ids)
 		})
@@ -181,11 +181,11 @@ func TestListPaged_UniqueIDFilter(t *testing.T) {
 func TestListPaged_CombinedJSONFiltersAreConjunctive(t *testing.T) {
 	repo, ctx := seedPagedCatalog(t)
 
-	ids, total := listPagedIDs(t, repo, ctx, MediaListFilter{Genre: "Drama", Actor: "cyd charisse"})
+	ids, total := listPagedIDs(ctx, t, repo, MediaListFilter{Genre: "Drama", Actor: "cyd charisse"})
 	require.Equal(t, 1, total)
 	require.ElementsMatch(t, []string{"c"}, ids)
 
-	ids, total = listPagedIDs(t, repo, ctx, MediaListFilter{Genre: "Drama", SubtitleLanguage: "eng"})
+	ids, total = listPagedIDs(ctx, t, repo, MediaListFilter{Genre: "Drama", SubtitleLanguage: "eng"})
 	require.Equal(t, 1, total)
 	require.ElementsMatch(t, []string{"a"}, ids)
 }
@@ -196,7 +196,7 @@ func TestListPaged_CombinedJSONFiltersAreConjunctive(t *testing.T) {
 func TestListPaged_MalformedRowsAreSafe(t *testing.T) {
 	repo, ctx := seedPagedCatalog(t)
 
-	ids, total := listPagedIDs(t, repo, ctx, MediaListFilter{})
+	ids, total := listPagedIDs(ctx, t, repo, MediaListFilter{})
 	require.Equal(t, 7, total)
 	require.ElementsMatch(t, []string{"a", "b", "c", "d", "e", "f", "g"}, ids)
 
@@ -207,7 +207,7 @@ func TestListPaged_MalformedRowsAreSafe(t *testing.T) {
 		{SubtitleLanguage: "eng"},
 		{Studio: "Studio A"},
 	} {
-		ids, _ := listPagedIDs(t, repo, ctx, filter)
+		ids, _ := listPagedIDs(ctx, t, repo, filter)
 		require.NotContains(t, ids, "e", "legacy NULL row matched filter %+v", filter)
 		require.NotContains(t, ids, "f", "malformed row matched filter %+v", filter)
 	}
@@ -216,7 +216,7 @@ func TestListPaged_MalformedRowsAreSafe(t *testing.T) {
 func TestListPaged_EmptyAllowedLibrariesMatchesNothing(t *testing.T) {
 	repo, ctx := seedPagedCatalog(t)
 
-	ids, total := listPagedIDs(t, repo, ctx, MediaListFilter{AllowedLibraryIDs: []string{}})
+	ids, total := listPagedIDs(ctx, t, repo, MediaListFilter{AllowedLibraryIDs: []string{}})
 	require.Equal(t, 0, total)
 	require.Empty(t, ids)
 }

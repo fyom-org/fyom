@@ -28,7 +28,7 @@ func setupProviderHandlerTest(t *testing.T) (*repository.DB, *repository.Provide
 	return db, repo, NewAdminProviderHandler(repo, slog.Default())
 }
 
-func seedS3Provider(t *testing.T, repo *repository.ProviderRepository) *model.ProviderRecord {
+func seedS3Provider(t *testing.T, repo *repository.ProviderRepository) {
 	t.Helper()
 	rec := &model.ProviderRecord{
 		ID:          "wasabi-main",
@@ -38,7 +38,6 @@ func seedS3Provider(t *testing.T, repo *repository.ProviderRepository) *model.Pr
 		Enabled:     true,
 	}
 	require.NoError(t, repo.Create(context.Background(), rec))
-	return rec
 }
 
 type providerListItem struct {
