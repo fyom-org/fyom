@@ -327,7 +327,7 @@ by deep, Kodi-compliant metadata.
 
 ---
 
-## Architecture Note — JSON Storage &amp; the Query Debt (Resolved)
+## Architecture Note — JSON Storage & the Query Debt (Resolved)
 
 Genres, actors, and other variable-length fields remain stored as JSON
 strings in SQLite (no join tables). Server-side filtering uses SQLite
@@ -773,7 +773,7 @@ replace it.
 > - Historical corrupted DB rows from pre-fix importer output are now
 >   covered by the repair service (see 9.2 follow-up notes).
 
-### 9.8 First-Run Bootstrap &amp; Entry Routing Simplification ✅ (superseded)
+### 9.8 First-Run Bootstrap & Entry Routing Simplification ✅ (superseded)
 
 > **Superseded.** The generated-admin bootstrap, the blocking
 > password-change modal, and the desktop bootstrap session described

@@ -192,7 +192,7 @@ tables:
   info, and the 0015 Jellyfin-extension columns). Variable-length
   fields (genres/actors/unique IDs/subtitle languages/...) are stored as
   JSON strings in SQLite and filtered server-side via `json_each()`
-  membership queries (see ROADMAP "JSON Storage &amp; the Query Debt").
+  membership queries (see ROADMAP "JSON Storage & the Query Debt").
   Multiple versions of one movie in a folder (Jellyfin-style naming)
   are grouped via `version_group_id`/`version_label`/`version_is_default`
   (migration 0023); only the default version is list-visible, detail
