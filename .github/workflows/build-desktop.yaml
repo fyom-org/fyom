@@ -161,13 +161,13 @@ jobs:
           # Guard against arch mislabeling (e.g. GOARCH not reaching the
           # Nix shell): the packaged binary must match the target arch.
           case "$TARGET_ARCH" in
-            amd64) expected_file_arch="x86_64" ;;
-            arm64) expected_file_arch="aarch64" ;;
+            amd64) expected_file_arch="x86[-_]64" ;;
+            arm64) expected_file_arch="aarch64|arm64" ;;
             *) echo "Unsupported Linux target arch: $TARGET_ARCH"; exit 1 ;;
           esac
           file dist/fyom
-          if ! file dist/fyom | grep -q "$expected_file_arch"; then
-            echo "dist/fyom is not a $TARGET_ARCH binary (expected file match: $expected_file_arch)."
+          if ! file dist/fyom | grep -Eq "$expected_file_arch"; then
+            echo "dist/fyom does not match target arch $TARGET_ARCH (expected file pattern: $expected_file_arch)."
             exit 1
           fi
 
@@ -301,13 +301,13 @@ jobs:
           # Guard against arch mislabeling: the bundled binary must match
           # the target Mach-O architecture.
           case "$TARGET_GOARCH" in
-            amd64) expected_file_arch="x86_64" ;;
+            amd64) expected_file_arch="x86[-_]64" ;;
             arm64) expected_file_arch="arm64" ;;
             *) echo "Unsupported macOS target arch: $TARGET_GOARCH"; exit 1 ;;
           esac
           file "release/fyom.app/Contents/MacOS/fyom"
-          if ! file "release/fyom.app/Contents/MacOS/fyom" | grep -q "$expected_file_arch"; then
-            echo "Bundled binary is not a $TARGET_GOARCH binary (expected file match: $expected_file_arch)."
+          if ! file "release/fyom.app/Contents/MacOS/fyom" | grep -Eq "$expected_file_arch"; then
+            echo "Bundled binary does not match target arch $TARGET_GOARCH (expected file pattern: $expected_file_arch)."
             exit 1
           fi
 
