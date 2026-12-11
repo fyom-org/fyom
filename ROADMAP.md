@@ -332,7 +332,7 @@ Current client-side genre filtering is unaffected.
 
 ## Phase 9: Stabilization & Release Readiness
 
-### 9.1 Static Asset & Build Reliability
+### 9.1 Static Asset & Build Reliability ✅
 
 - [x] Add regression tests for embedded static asset serving
       (`index.html`, JS, CSS, `.br`, `.gz`, missing assets)
@@ -372,7 +372,25 @@ Current client-side genre filtering is unaffected.
       Fixed by treating `.webmanifest` as JSON in the static asset
       content type switch in `internal/server/server.go`.
 
-### 9.2 Importer Robustness & Idempotency
+- [x] **Frontend toolchain baseline: Bun + Node 26**
+      migrated the frontend package manager from pnpm to Bun 1.4.4
+      (`frontend/bun.lock` committed; Taskfile/CI/Docker/Air and the
+      Nix shell use Bun) and raised the Node baseline to `>=26`
+      (`engines.node`, `@types/node` 26, Nix `nodejs_26`)
+
+- [x] **Update all frontend npm dependencies to latest**
+      majors landed together: Pinia 4, Vitest/@vitest/browser 5,
+      jsdom 31, Vite 8.4, ESLint 10.16, TypeScript 7 via the official
+      side-by-side layout (`typescript` → `@typescript/typescript6`
+      for typescript-eslint, `@typescript/native` providing the
+      TS 7 `tsc`), and Vitest browser mode migrated to the
+      `@vitest/browser-playwright` provider. Playwright
+      (`playwright`, `playwright-core`, `@playwright/test`) stays
+      exact-pinned to the nixpkgs `playwright-driver` version
+      (currently 1.64.1) so Nix-provided browsers always match the
+      npm client revisions
+
+### 9.2 Importer Robustness & Idempotency ✅
 
 - [x] Re-import idempotency test:
       repeated library refresh does not duplicate media, actors, unique IDs,
@@ -467,19 +485,22 @@ Current client-side genre filtering is unaffected.
 > coverage significantly strengthened.
 >
 > **Follow-up notes:**
-> - `ImportSummary` is now persisted on async import jobs and exposed through
->   job status responses, including `scanned_files`, `imported_items`,
->   `updated_items`, `skipped_files`, `parse_warnings`, and `duration_ms`.
->   Remaining UI work can wire scheduler/admin surfaces to those fields.
+> - `ImportSummary` is persisted on async import jobs and exposed through
+>   job status responses (`scanned_files`, `imported_items`,
+>   `updated_items`, `skipped_files`, `parse_warnings`, `duration_ms`),
+>   and the admin UI now visualizes live import progress from it
+>   (Libraries/System views), including cancelling a running import
+>   when its library is deleted.
 > - `MediaRepository.Update()` excludes `status`. NFO-derived fields
 >   such as `playcount` and `last_played` are refreshed on re-import
 >   by design. Future product decisions may revisit whether these
 >   should be treated as user-state instead. (Not a current-phase
 >   blocker.)
-> - Historical pre-fix media rows may still need a dedicated repair /
->   backfill path if an existing DB already contains old corrupted
->   importer output. Preventing new corruption is complete; repairing
->   legacy corrupted rows is follow-up work.
+> - Historical pre-fix media rows are covered by a dedicated repair
+>   path: a dry-run-first repair service with an admin endpoint and a
+>   CLI mode (`internal/service/repair.go`, documented in
+>   `docs/ARCHITECTURE.md`) fixes legacy importer corruption without
+>   touching source media files.
 
 ### 9.3 API Contract & Test Cleanup
 
@@ -575,6 +596,15 @@ Current client-side genre filtering is unaffected.
 - [ ] Normalize frontend API error handling
       with consistent toast/error display
 
+- [x] **Overhaul admin storage providers page**
+      consolidated S3 provider configuration and reworked the page
+      layout/actions for consistency with other admin surfaces
+
+- [x] **Overhaul admin permissions page**
+      full user × library matrix including zero-grant users and roles,
+      search/role filters, usage statistics, sticky headers, and
+      row/column bulk grant/revoke via the atomic batch endpoint
+
 ### 9.5 Observability & Diagnostics
 
 - [x] Add `/healthz` endpoint
@@ -661,7 +691,12 @@ Current client-side genre filtering is unaffected.
 >   public-edge policies can follow later if fyom's deployment surface
 >   expands further.
 
-### 9.7 Native Playback Failure Fallback (Pre-Desktop Guardrail)
+### 9.7 Native Playback Failure Fallback (Pre-Desktop Guardrail) (superseded)
+
+> **Superseded.** Playback no longer has a native/external split:
+> the external player launcher was removed and playback unified on
+> the Liberika WASM player in-page (see 9.10). Retained as
+> historical record.
 
 - [x] Add explicit native player state model:
       `idle / initializing / ready / failed / unavailable`
@@ -693,8 +728,8 @@ Current client-side genre filtering is unaffected.
 > - Desktop runtime E2E verification not possible in current environment
 >   (Tauri CLI not available). Component tests validate the fallback path
 >   through mocking.
-> - Historical corrupted DB rows from pre-fix importer output still need
->   a dedicated repair/backfill path (out of scope for this guardrail task).
+> - Historical corrupted DB rows from pre-fix importer output are now
+>   covered by the repair service (see 9.2 follow-up notes).
 
 ### 9.8 First-Run Bootstrap & Entry Routing Simplification
 
@@ -1149,6 +1184,35 @@ errors), `web/src/main.ts`, `web/index.html`, `pkg/response/response.go`,
 `internal/server/server.go`, `internal/repository/*.go`,
 `internal/model/models.go`, `internal/service/auth.go`.
 
+### 9.10 Browser Playback via Liberika (WASM)
+
+- [x] **Unify playback on the Liberika WASM player**
+      `Player` owns demux, WebCodecs decode, libass subtitle rendering,
+      chapters, screenshots, and danmaku in-page; the server still only
+      issues Range-capable presigned stream URLs (no transcoding, no
+      media proxying). Embedded ASS/SSA tracks are preselected by the
+      player on open
+- [x] Remove the external player launcher (`open_external_player`)
+      and orphaned desktop playback helpers; one playback path for
+      browser and desktop shells
+- [x] Serve WASM assets with `application/wasm` MIME type so the
+      player workers/modules load from the embedded bundle
+- [x] **Same-directory external subtitles**
+      Jellyfin-style sidecars (`<media>.en.sdh.srt`,
+      `<media>.ja.zh.default.ass`, …) are discovered next to the media
+      file, listed/served via `/api/v1/media/{id}/subtitles[/{index}]`
+      behind library-access checks, transcoded to UTF-8 on serve
+      (UTF-16/GBK/Shift_JIS legacy encodings), and loaded through
+      liberika `addSubtitle`. External sidecars always outrank
+      embedded tracks: one is loaded by default on open (default
+      flag → UI-language match → first), and manual selection can
+      still switch to embedded tracks or Off
+- [ ] Browser codec limits apply (e.g. HEVC Rext undecodable in
+      Chrome/Linux WebCodecs); fyom does not transcode by design, so
+      such files surface a playback error instead of playing
+- [ ] Verify Liberika playback inside the MyGo desktop shell
+      (WebKitGTK WebCodecs/worker support under the `mygo://` scheme)
+
 # Production: Scaling & Ecosystem
 
 > **⚠️ Historical snapshots — read before citing.** Production
@@ -1167,6 +1231,8 @@ errors), `web/src/main.ts`, `web/index.html`, `pkg/response/response.go`,
 > `docs/ARCHITECTURE.md` §9 and `docs/desktop-config.md`). Where any
 > section below conflicts with the code, **the code wins**; the
 > living architecture doc is `docs/ARCHITECTURE.md`.
+> The external-player launcher (`open_external_player`) is likewise
+> gone: playback is in-page via Liberika (see 9.10).
 
 ## Production Phase 1: Desktop Shell & Tauri & fyom-desktop config ✅
 
@@ -1218,7 +1284,12 @@ errors), `web/src/main.ts`, `web/index.html`, `pkg/response/response.go`,
 - [x] Stop relying on process current working directory for production config discovery
 - [x] Ensure desktop player config remains Tauri-local and separate from Go backend `fyom.yaml`
 
-## Production Phase 2: External Launcher & Web Shell Transition ✅
+## Production Phase 2: External Launcher & Web Shell Transition ✅ (superseded by Liberika playback, see 9.10)
+
+> **Superseded.** The launcher architecture below was replaced when
+> playback unified on the Liberika WASM player in-page (9.10);
+> `open_external_player` and the external-player flow no longer
+> exist. Retained as historical record.
 
 > **Strategic Pivot:** Phase 2 originally attempted deep integration with `libmpv` via `mpv_render_context` and native window embedding (`--wid`). Due to insurmountable cross-platform compositor complexities (macOS Metal deprecation, Wayland native embedding limits) and the strategic decision to build a future native client in Flutter, Phase 2 is radically simplified.
 >
@@ -1431,12 +1502,20 @@ More info about this Phase:
 - [x] CI platform jobs build with `task build:desktop` on native runners
       (Tauri/Rust leftovers removed); artifact is the plain `dist/fyom` binary
 - [x] Go baseline raised 1.26.3 → 1.27.3 (MyGo requires Go ≥ 1.27)
+- [x] Release packaging: Linux `.deb`, macOS `.app` (+ zip, and dmg
+      when `hdiutil` is available), Windows zip, and Linux tarball
+      via Taskfile packaging tasks; CI publishes per-arch desktop
+      artifacts
+- [x] Multi-arch Docker images (amd64/arm64) built from
+      BUILDPLATFORM stages and published by CI, plus per-arch
+      tarballs
 
 > Trade-offs: Linux desktop requires GTK 4.14+ and WebKitGTK 6.0 at runtime
-> (the Nix dev shell provides them). HTML5 `<video>` cannot play from the
-> custom scheme on Linux (WebKitGTK limitation) — desktop playback stays
-> external-player-only, as before. Installer/packaging (`.app`/`.exe`/
-> `.deb`) is deferred; adopting the `mygo` CLI packaging is a follow-up.
+> (the Nix dev shell provides them). Playback is now in-page via the
+> Liberika WASM player (the external launcher was removed); whether
+> WebKitGTK exposes sufficient WebCodecs support in the MyGo shell
+> remains to be verified on desktop (see 9.10). Packaging uses the
+> Taskfile packaging tasks above rather than the `mygo` CLI.
 > See [docs/move-wails-to-mygo.md](docs/move-wails-to-mygo.md).
 
 ---
