@@ -648,6 +648,14 @@ tasks:
     cmds:
       - air -c .air.toml
 
+  dev:debug:
+    desc: "Run Go backend with Air hot-reload and detailed debug logging (FYOM_LOG_LEVEL=debug, text format)"
+    env:
+      FYOM_LOG_LEVEL: "debug"
+      FYOM_LOG_FORMAT: "text"
+    cmds:
+      - air -c .air.toml
+
   dev:frontend:
     desc: "Run Vite dev server"
     deps:
