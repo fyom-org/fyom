@@ -528,7 +528,7 @@ replace it.
 >   `docs/ARCHITECTURE.md`) fixes legacy importer corruption without
 >   touching source media files.
 
-### 9.3 API Contract & Test Cleanup
+### 9.3 API Contract & Test Cleanup ✅
 
 > The goal is not enterprise IAM completeness. The goal is to ensure fyom's
 > core security invariants hold under realistic self-hosted usage:
@@ -542,15 +542,15 @@ replace it.
       keep real-media corpus coverage opt-in via environment variable
       (`FYOM_TEST_MEDIA_ROOT`) rather than hardcoded `/root/...` paths
 
-- [ ] Add API response snapshot tests for `MediaItemResponse` (no snapshot/golden tests in tree yet)
+- [x] Add API response snapshot tests for `MediaItemResponse` (TestMediaItemResponseSnapshot pins the full JSON shape, incl. omissions)
 
-- [ ] Add tests for:
+- [x] Add tests for:
       - actors filtering
       - guest stars filtering
       - logo URL generation
       - extended metadata fields
       - admin media grouping
-     (status: actors filtering and logo presign/discovery covered; guest-star filtering, extended-metadata, and admin media grouping tests still missing)
+      (all covered: repository filter tests incl. guest-star actor matching, handler guest-star decode + response snapshot for extended fields, frontend admin grouping unit tests)
 
 - [x] Ensure admin and non-admin authorization behavior is covered:
       - unauthenticated access to admin routes is rejected
@@ -571,9 +571,9 @@ replace it.
 
 - [x] Add migration test path from pre-Phase-8 DB to latest schema
 
-- [ ] Ensure `MediaColumns` constant is used consistently
+- [x] Ensure `MediaColumns` constant is used consistently
       for SELECT/Scan safety
-      (canonical `MediaColumns` is used by the paged/admin lists; JOIN/subset queries in `user_media_status.go`, `watch_progress.go`, and `media.go` still hand-list columns)
+      (JOIN queries now select via `PrefixedMediaColumns`; by-status scans via `ScanMediaItemRows`; `GetEpisodesByShowID` keeps an intentional subset projection)
 
 > **Follow-up notes:**
 > - This section is intentionally focused on DB-backed auth truth and
@@ -597,14 +597,14 @@ replace it.
   - Updated Vite manual chunk name from `axios` to `ofetch`
   - All 149 frontend tests pass, lint clean, build passes
 
-- [ ] Add production-mode frontend smoke test:
+- [x] Add production-mode frontend smoke test:
       load app, login, open library, open media detail,
       open episode detail, open settings
-      (status: `task test:smoke` covers embedded assets only; existing Playwright e2e covers auth routing only — the login → library → detail → episode → settings flow is still missing)
+      (`playback-flow.e2e.test.ts`: API-seeded fixtures, UI login, library, movie detail, episode detail, settings)
 
-- [ ] Verify dynamic route chunks load correctly in fresh/incognito browser
+- [x] Verify dynamic route chunks load correctly in fresh/incognito browser (fresh-context e2e: no failed asset requests across library/admin routes)
 
-- [ ] Verify CSS preload works for all lazy-loaded views
+- [x] Verify CSS preload works for all lazy-loaded views (fresh-context e2e asserts CSS 200s and applied stylesheets per lazy route)
 
 - [ ] Add empty/error/loading states for:
       - library detail
