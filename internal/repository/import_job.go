@@ -46,13 +46,14 @@ func (r *ImportJobRepository) Get(ctx context.Context, id string) (*model.Import
 	var errorMsg sql.NullString
 	var parseWarnings sql.NullString
 	err := r.db.QueryRowContext(ctx,
-		"SELECT id, source_path, status, total_items, done_items, library_id, error_msg, scanned_files, imported_items, updated_items, skipped_files, parse_warnings, duration_ms, created_at, updated_at FROM import_jobs WHERE id = ?", id,
+		"SELECT id, source_path, status, total_items, done_items, stage, library_id, error_msg, scanned_files, imported_items, updated_items, skipped_files, parse_warnings, duration_ms, created_at, updated_at FROM import_jobs WHERE id = ?", id,
 	).Scan(
 		&j.ID,
 		&j.SourcePath,
 		&j.Status,
 		&j.TotalItems,
 		&j.DoneItems,
+		&j.Stage,
 		&j.LibraryID,
 		&errorMsg,
 		&j.ScannedFiles,
@@ -74,14 +75,44 @@ func (r *ImportJobRepository) Get(ctx context.Context, id string) (*model.Import
 		j.ErrorMsg = errorMsg.String
 	}
 	j.ParseWarnings = parseWarningsFromDB(parseWarnings)
+	j.Progress = computeJobProgress(&j)
 	return &j, nil
 }
 
-// UpdateProgress updates the job's progress counters and status.
-func (r *ImportJobRepository) UpdateProgress(ctx context.Context, id string, total, done int, status string) error {
+// UpdateProgress updates the job's progress counters, status and stage.
+// Stage is one of scanning / parsing / importing / done, or "" when unknown.
+func (r *ImportJobRepository) UpdateProgress(ctx context.Context, id string, total, done int, status, stage string) error {
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE import_jobs SET total_items = ?, done_items = ?, status = ?, updated_at = ? WHERE id = ?",
-		total, done, status, time.Now().UTC().Format(time.RFC3339), id)
+		"UPDATE import_jobs SET total_items = ?, done_items = ?, status = ?, stage = ?, updated_at = ? WHERE id = ?",
+		total, done, status, stage, time.Now().UTC().Format(time.RFC3339), id)
+	return err
+}
+
+// computeJobProgress derives the 0-100 progress percentage for API consumers.
+// A finished job is 100; a running job only reports a determinate percentage
+// once the candidate total is known. Failed jobs keep their partial ratio.
+func computeJobProgress(j *model.ImportJob) int {
+	if j.Status == "done" || j.Status == "completed" || j.Status == "success" {
+		return 100
+	}
+	if j.TotalItems <= 0 {
+		return 0
+	}
+	if j.DoneItems >= j.TotalItems {
+		return 100
+	}
+	if j.DoneItems <= 0 {
+		return 0
+	}
+	return j.DoneItems * 100 / j.TotalItems
+}
+
+// UpdateCancelled marks a job cancelled (e.g. its library was deleted
+// mid-import), preserving the counters reached before cancellation.
+func (r *ImportJobRepository) UpdateCancelled(ctx context.Context, id string, total, done int) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE import_jobs SET total_items = ?, done_items = ?, status = 'cancelled', stage = '', updated_at = ? WHERE id = ?",
+		total, done, time.Now().UTC().Format(time.RFC3339), id)
 	return err
 }
 

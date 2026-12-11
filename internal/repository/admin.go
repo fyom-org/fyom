@@ -165,7 +165,7 @@ func (r *AdminRepository) ListJobs(ctx context.Context, page, limit int) ([]mode
 	}
 
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT id, source_path, status, total_items, done_items, library_id, error_msg, scanned_files, imported_items, updated_items, skipped_files, parse_warnings, duration_ms, created_at, updated_at FROM import_jobs ORDER BY created_at DESC LIMIT ? OFFSET ?",
+		"SELECT id, source_path, status, total_items, done_items, stage, library_id, error_msg, scanned_files, imported_items, updated_items, skipped_files, parse_warnings, duration_ms, created_at, updated_at FROM import_jobs ORDER BY created_at DESC LIMIT ? OFFSET ?",
 		limit, offset,
 	)
 	if err != nil {
@@ -184,6 +184,7 @@ func (r *AdminRepository) ListJobs(ctx context.Context, page, limit int) ([]mode
 			&j.Status,
 			&j.TotalItems,
 			&j.DoneItems,
+			&j.Stage,
 			&j.LibraryID,
 			&errorMsg,
 			&j.ScannedFiles,
@@ -201,6 +202,7 @@ func (r *AdminRepository) ListJobs(ctx context.Context, page, limit int) ([]mode
 			j.ErrorMsg = errorMsg.String
 		}
 		j.ParseWarnings = parseWarningsFromDB(parseWarnings)
+		j.Progress = computeJobProgress(&j)
 		jobs = append(jobs, j)
 	}
 	return jobs, total, rows.Err()

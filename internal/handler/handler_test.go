@@ -511,7 +511,7 @@ func TestImportJobStatusResponse_IncludesImportSummary(t *testing.T) {
 	jobRepo := repository.NewImportJobRepository(db)
 	job, err := jobRepo.Create(context.Background(), "/tmp/source", "lib-1")
 	require.NoError(t, err)
-	require.NoError(t, jobRepo.UpdateProgress(context.Background(), job.ID, 4, 2, "running"))
+	require.NoError(t, jobRepo.UpdateProgress(context.Background(), job.ID, 4, 2, "running", "importing"))
 
 	summary := &model.ImportSummary{
 		ScannedFiles:  7,
@@ -564,4 +564,6 @@ func TestImportJobStatusResponse_IncludesImportSummary(t *testing.T) {
 	assert.Equal(t, summary.Duration.Milliseconds(), got.DurationMS)
 	assert.Equal(t, 4, got.TotalItems)
 	assert.Equal(t, 2, got.DoneItems)
+	assert.Equal(t, "importing", got.Stage)
+	assert.Equal(t, 50, got.Progress)
 }

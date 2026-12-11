@@ -15,7 +15,9 @@
 
     <div v-if="error" class="error-banner" role="alert">
       <span>{{ error }}</span>
-      <button type="button" class="error-action" @click="clearError">{{ $t('common.dismiss') }}</button>
+      <button type="button" class="error-action" @click="clearError">
+        {{ $t('common.dismiss') }}
+      </button>
     </div>
 
     <div v-if="showForm" class="form-card">
@@ -108,7 +110,9 @@
             :disabled="isLibraryBusy(lib.id)"
             @click="refreshLibrary(lib)"
           >
-            {{ refreshing === lib.id ? $t('admin.libraries.starting') : $t('admin.libraries.refresh') }}
+            {{
+              refreshing === lib.id ? $t('admin.libraries.starting') : $t('admin.libraries.refresh')
+            }}
           </button>
 
           <button
@@ -117,7 +121,11 @@
             :disabled="isLibraryBusy(lib.id)"
             @click="checkMissing(lib)"
           >
-            {{ checking === lib.id ? $t('admin.libraries.checking') : $t('admin.libraries.checkMissing') }}
+            {{
+              checking === lib.id
+                ? $t('admin.libraries.checking')
+                : $t('admin.libraries.checkMissing')
+            }}
           </button>
 
           <select
@@ -144,10 +152,18 @@
         </div>
 
         <div v-if="lib.item_count > 0" class="library-stats">
-          <span class="stat">{{ formatNumber(lib.item_count) }} {{ $t('admin.libraries.statsItems') }}</span>
-          <span v-if="lib.movie_count" class="stat">{{ formatNumber(lib.movie_count) }} {{ $t('admin.libraries.statsMovies') }}</span>
-          <span v-if="lib.show_count" class="stat">{{ formatNumber(lib.show_count) }} {{ $t('admin.libraries.statsShows') }}</span>
-          <span v-if="lib.episode_count" class="stat">{{ formatNumber(lib.episode_count) }} {{ $t('admin.libraries.statsEpisodes') }}</span>
+          <span class="stat"
+            >{{ formatNumber(lib.item_count) }} {{ $t('admin.libraries.statsItems') }}</span
+          >
+          <span v-if="lib.movie_count" class="stat"
+            >{{ formatNumber(lib.movie_count) }} {{ $t('admin.libraries.statsMovies') }}</span
+          >
+          <span v-if="lib.show_count" class="stat"
+            >{{ formatNumber(lib.show_count) }} {{ $t('admin.libraries.statsShows') }}</span
+          >
+          <span v-if="lib.episode_count" class="stat"
+            >{{ formatNumber(lib.episode_count) }} {{ $t('admin.libraries.statsEpisodes') }}</span
+          >
           <span v-if="lib.missing_count > 0" class="stat warn">
             {{ formatNumber(lib.missing_count) }} {{ $t('admin.libraries.statsMissing') }}
           </span>
@@ -167,17 +183,33 @@
               <p class="job-title">
                 {{ jobTitle }}
               </p>
-              <p v-if="activeJob.id" class="job-meta">{{ $t('admin.libraries.jobId') }}{{ activeJob.id }}</p>
+              <p v-if="activeJob.id" class="job-meta">
+                {{ $t('admin.libraries.jobId') }}{{ activeJob.id }}
+              </p>
             </div>
 
             <span class="job-badge">
-              {{ activeJob.statusUnavailable ? $t('admin.libraries.statusUnavailable') : activeJob.status }}
+              {{
+                activeJob.statusUnavailable
+                  ? $t('admin.libraries.statusUnavailable')
+                  : activeJob.status
+              }}
             </span>
           </div>
 
-          <div class="job-progress">
-            <div class="job-progress-bar" :style="{ width: `${activeJobProgress}%` }"></div>
-          </div>
+          <ImportProgress
+            variant="full"
+            :status="activeJob.status"
+            :stage="activeJob.stage"
+            :total-items="activeJob.totalItems"
+            :progress="activeJob.progress"
+            :done-items="activeJob.doneItems"
+            :started-at="activeJob.startedAt"
+            :duration-ms="activeJob.durationMs"
+            :imported-items="activeJob.importedItems"
+            :updated-items="activeJob.updatedItems"
+            :skipped-files="activeJob.skippedFiles"
+          />
 
           <p v-if="activeJob.message" class="job-message">
             {{ activeJob.message }}
@@ -201,7 +233,9 @@
               {{ $t('admin.libraries.checkNow') }}
             </button>
 
-            <button type="button" class="job-action-btn" @click="clearActiveJob">{{ $t('common.dismiss') }}</button>
+            <button type="button" class="job-action-btn" @click="clearActiveJob">
+              {{ $t('common.dismiss') }}
+            </button>
           </div>
         </div>
       </div>
@@ -223,14 +257,11 @@ import {
   type JobStatus,
   type JobStatusValue,
 } from '@/api/library';
-import {
-  getSafeApiErrorMessage,
-  isUnauthorizedOrForbidden,
-  isRecord,
-} from '@/lib/api/errors';
+import { getSafeApiErrorMessage, isUnauthorizedOrForbidden, isRecord } from '@/lib/api/errors';
 import { useNotifications } from '@/composables/useNotifications';
 import { useLocaleFormat } from '@/composables/useLocaleFormat';
 import type { ApiEnvelope } from '@/api/types';
+import ImportProgress from '@/components/ImportProgress.vue';
 
 const { t } = useI18n();
 const { confirmDialog, notifyInfo, notifySuccess } = useNotifications();
@@ -272,6 +303,14 @@ interface ActiveJob {
   libraryId: string;
   status: JobStatusValue;
   progress: number;
+  stage: string;
+  totalItems: number;
+  doneItems: number;
+  startedAt: number;
+  durationMs?: number;
+  importedItems?: number;
+  updatedItems?: number;
+  skippedFiles?: number;
   message: string;
   error: string;
   statusUnavailable: boolean;
@@ -310,16 +349,6 @@ const form = reactive<LibraryForm>({
 
 const canCreateLibrary = computed(() => {
   return Boolean(form.name.trim() && form.source_path.trim() && form.provider_id.trim());
-});
-
-const activeJobProgress = computed(() => {
-  if (!activeJob.value) return 0;
-
-  const progress = Number(activeJob.value.progress);
-
-  if (!Number.isFinite(progress)) return 0;
-
-  return Math.min(100, Math.max(0, progress));
 });
 
 const canCheckActiveJob = computed(() => {
@@ -543,9 +572,15 @@ function resetForm(): void {
 async function deleteLibrary(lib: Library): Promise<void> {
   error.value = '';
 
-  const confirmed = lib.item_count > 0
-    ? await confirmDialog(t('admin.libraries.confirmDeleteWithItems', { name: lib.name, n: formatNumber(lib.item_count) }))
-    : await confirmDialog(t('admin.libraries.confirmDelete', { name: lib.name }));
+  const confirmed =
+    lib.item_count > 0
+      ? await confirmDialog(
+          t('admin.libraries.confirmDeleteWithItems', {
+            name: lib.name,
+            n: formatNumber(lib.item_count),
+          })
+        )
+      : await confirmDialog(t('admin.libraries.confirmDelete', { name: lib.name }));
 
   if (!confirmed) return;
 
@@ -596,6 +631,10 @@ async function refreshLibrary(lib: Library): Promise<void> {
         libraryId: lib.id,
         status: 'unknown',
         progress: 0,
+        stage: '',
+        totalItems: 0,
+        doneItems: 0,
+        startedAt: Date.now(),
         message:
           result.reason === 'already_in_progress'
             ? t('admin.libraries.refreshAlreadyRunning')
@@ -615,6 +654,10 @@ async function refreshLibrary(lib: Library): Promise<void> {
         libraryId: lib.id,
         status: 'unknown',
         progress: 0,
+        stage: '',
+        totalItems: 0,
+        doneItems: 0,
+        startedAt: Date.now(),
         message: t('admin.libraries.refreshNoJobId'),
         error: '',
         statusUnavailable: true,
@@ -630,6 +673,10 @@ async function refreshLibrary(lib: Library): Promise<void> {
       libraryId: lib.id,
       status: normalizeJobStatus(result.job.status || 'queued'),
       progress: 0,
+      stage: '',
+      totalItems: 0,
+      doneItems: 0,
+      startedAt: Date.now(),
       message: t('admin.libraries.refreshJobCreated'),
       error: '',
       statusUnavailable: false,
@@ -757,18 +804,21 @@ function applyJobStatus(data: JobStatus): void {
   if (!activeJob.value) return;
 
   const status = normalizeJobStatus(data.status);
-  const nextProgress = normalizeJobProgress(
-    data.progress,
-    data.done_items,
-    data.total_items,
-    status
-  );
   const failed = isFailedJobStatus(status);
+  const createdMs = data.created_at ? Date.parse(data.created_at) : NaN;
 
   activeJob.value = {
     ...activeJob.value,
     status,
-    progress: nextProgress,
+    progress: data.progress ?? activeJob.value.progress,
+    stage: data.stage ?? activeJob.value.stage,
+    totalItems: data.total_items ?? activeJob.value.totalItems,
+    doneItems: data.done_items ?? activeJob.value.doneItems,
+    startedAt: Number.isFinite(createdMs) ? createdMs : activeJob.value.startedAt,
+    durationMs: data.duration_ms ?? activeJob.value.durationMs,
+    importedItems: data.imported_items ?? activeJob.value.importedItems,
+    updatedItems: data.updated_items ?? activeJob.value.updatedItems,
+    skippedFiles: data.skipped_files ?? activeJob.value.skippedFiles,
     message: data.message || activeJob.value.message || t('admin.libraries.jobStatusUpdated'),
     error: data.error || data.error_msg || (failed ? t('admin.libraries.jobEndedError') : ''),
     statusUnavailable: false,
@@ -813,31 +863,6 @@ function normalizeJobStatus(status: unknown): JobStatusValue {
     default:
       return 'unknown';
   }
-}
-
-function normalizeJobProgress(
-  progress: unknown,
-  doneItems: unknown,
-  totalItems: unknown,
-  status: JobStatusValue
-): number {
-  if (status === 'done' || status === 'completed' || status === 'success') return 100;
-  if (status === 'failed' || status === 'error' || status === 'cancelled') return 100;
-
-  const directProgress = Number(progress);
-
-  if (Number.isFinite(directProgress)) {
-    return Math.min(100, Math.max(0, directProgress));
-  }
-
-  const done = Number(doneItems);
-  const total = Number(totalItems);
-
-  if (Number.isFinite(done) && Number.isFinite(total) && total > 0) {
-    return Math.min(100, Math.max(0, (done / total) * 100));
-  }
-
-  return activeJob.value?.progress || 0;
 }
 
 /* =========================
@@ -1244,19 +1269,8 @@ h1 {
   text-transform: uppercase;
 }
 
-.job-progress {
-  height: 6px;
+.job-panel .import-progress {
   margin-top: 12px;
-  overflow: hidden;
-  background: #1a1a2e;
-  border-radius: 999px;
-}
-
-.job-progress-bar {
-  height: 100%;
-  background: linear-gradient(90deg, #6c63ff, #2196f3);
-  border-radius: inherit;
-  transition: width 0.2s ease;
 }
 
 .job-message {

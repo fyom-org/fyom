@@ -11,8 +11,12 @@ import (
 
 // ensure io is used
 var _ = io.Discard
+
 func (imp *Importer) parseCandidateMetadata(ctx context.Context, candidates []ImportCandidate) {
 	for i := range candidates {
+		if ctx.Err() != nil {
+			return
+		}
 		c := &candidates[i]
 
 		switch c.Kind {

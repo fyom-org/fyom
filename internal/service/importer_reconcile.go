@@ -17,7 +17,7 @@ import (
 // counts of accepted/rejected/unknown items.
 //
 //nolint:unparam
-func (imp *Importer) reconcileCandidates(ctx context.Context, candidates []ImportCandidate) (*ReconcileResult, error) {
+func (imp *Importer) reconcileCandidates(ctx context.Context, candidates []ImportCandidate, onProgress func(done, total int)) (*ReconcileResult, error) {
 	result := &ReconcileResult{
 		Accepted:        make([]ResolvedItem, 0),
 		Rejected:        make([]RejectedItem, 0),
@@ -26,7 +26,11 @@ func (imp *Importer) reconcileCandidates(ctx context.Context, candidates []Impor
 		DoneCandidates:  0,
 	}
 
+	lastReport := time.Time{}
 	for i := range candidates {
+		if err := ctx.Err(); err != nil {
+			return result, err
+		}
 		c := &candidates[i]
 
 		switch c.Kind {
@@ -71,6 +75,11 @@ func (imp *Importer) reconcileCandidates(ctx context.Context, candidates []Impor
 		}
 
 		result.DoneCandidates++
+
+		if onProgress != nil && (result.DoneCandidates == len(candidates) || time.Since(lastReport) >= importProgressInterval) {
+			lastReport = time.Now()
+			onProgress(result.DoneCandidates, len(candidates))
+		}
 	}
 
 	return result, nil

@@ -26,6 +26,9 @@ func (imp *Importer) buildSnapshotRecursive(ctx context.Context, dirPath string)
 	}
 
 	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		fullPath := imp.fs.Join(dirPath, entry.Name)
 
 		if entry.IsDir {

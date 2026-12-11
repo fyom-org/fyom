@@ -2,13 +2,14 @@ package handler
 
 import (
 	"encoding/json"
-	"net/http"
-	"os"
-
 	"github.com/fyom/fyom/internal/model"
 	"github.com/fyom/fyom/internal/repository"
+	"github.com/fyom/fyom/internal/service"
 	"github.com/fyom/fyom/pkg/errors"
 	"github.com/fyom/fyom/pkg/response"
+	"net/http"
+	"os"
+	"time"
 )
 
 // AdminLibraryHandler handles library CRUD for admins.
@@ -174,6 +175,9 @@ func (h *AdminLibraryHandler) Update(w http.ResponseWriter, r *http.Request) {
 // Delete removes a library (empty libraries only).
 func (h *AdminLibraryHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	// Stop any in-flight import for this library first: it would otherwise
+	// keep writing items for a library that is about to disappear.
+	service.CancelLibraryImportAndWait(id, 10*time.Second)
 	if err := h.repo.Delete(r.Context(), id); err != nil {
 		response.ErrorCode(w, http.StatusConflict, errors.CodeConflict, err.Error())
 		return
@@ -192,6 +196,7 @@ func (h *AdminLibraryHandler) DeleteLibraryWithItems(w http.ResponseWriter, r *h
 
 	switch mode {
 	case "cascade":
+		service.CancelLibraryImportAndWait(id, 10*time.Second)
 		if err := h.repo.DeleteWithItems(r.Context(), id); err != nil {
 			response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
 			return

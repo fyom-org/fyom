@@ -12,6 +12,18 @@ import (
 	"github.com/google/uuid"
 )
 
+// Import stages reported on import jobs while a run is in flight.
+const (
+	ImportStageScanning  = "scanning"
+	ImportStageParsing   = "parsing"
+	ImportStageImporting = "importing"
+	ImportStageDone      = "done"
+)
+
+// importProgressInterval throttles progress writes to import_jobs during
+// reconciliation so a large library does not cause a DB write per item.
+const importProgressInterval = 200 * time.Millisecond
+
 // Importer handles asynchronous NFO-based media library imports.
 type Importer struct {
 	fs          ImportFS
@@ -21,6 +33,7 @@ type Importer struct {
 	mediaRepo   *repository.MediaRepository
 	jobRepo     *repository.ImportJobRepository
 	db          *repository.DB
+	onDone      func()
 }
 
 // NewImporter creates a new Importer.
@@ -80,7 +93,7 @@ func (imp *Importer) ImportLibrary(ctx context.Context, libraryID string) (*mode
 	imp.parseCandidateMetadata(ctx, classResult.Candidates)
 
 	// Stage 4: Reconcile candidates into DB writes
-	reconResult, err := imp.reconcileCandidates(ctx, classResult.Candidates)
+	reconResult, err := imp.reconcileCandidates(ctx, classResult.Candidates, nil)
 
 	// Build summary
 	return imp.buildImportSummary(startTime, classResult, reconResult, err), nil
@@ -110,6 +123,14 @@ func (imp *Importer) buildImportSummary(startTime time.Time, classResult *Classi
 	return summary
 }
 
+// SetOnDone registers a hook invoked exactly once when an async import
+// launched via ImportRequest ends (success, error, or cancellation).
+// Callers use it to release per-library resources such as the refresh
+// coordinator slot taken before the import was started.
+func (imp *Importer) SetOnDone(fn func()) {
+	imp.onDone = fn
+}
+
 // ImportRequest triggers an asynchronous import.
 func (imp *Importer) ImportRequest(ctx context.Context, sourcePath string) (*model.ImportJob, error) {
 	if _, err := imp.fs.ReadDir(ctx, sourcePath); err != nil {
@@ -121,22 +142,44 @@ func (imp *Importer) ImportRequest(ctx context.Context, sourcePath string) (*mod
 		return nil, errors.Wrap(err, errors.ErrInternal)
 	}
 
-	go imp.runImport(job.ID, sourcePath)
+	runCtx, cleanup := registerRunningImport(imp.libraryID)
+	go func() {
+		defer cleanup()
+		imp.runImport(runCtx, job.ID, sourcePath)
+	}()
 
 	return job, nil
 }
 
 // runImport does the actual directory scanning and DB insertion in a goroutine.
-func (imp *Importer) runImport(jobID, sourcePath string) {
-	ctx := context.Background()
+// ctx is cancelled when the import's library is deleted (see
+// CancelLibraryImport); every stage boundary and every reconciled candidate
+// checks it, and a cancelled run ends with the job marked "cancelled"
+// instead of writing items for a deleted library.
+func (imp *Importer) runImport(ctx context.Context, jobID, sourcePath string) {
+	// dbCtx is never cancelled: job bookkeeping must land even when the
+	// pipeline ctx was cancelled.
+	dbCtx := context.Background()
+	if imp.onDone != nil {
+		defer imp.onDone()
+	}
 	startTime := time.Now()
 
-	_ = imp.jobRepo.UpdateProgress(ctx, jobID, 0, 0, "running")
+	total := 0
+	markCancelled := func(done int) {
+		_ = imp.jobRepo.UpdateCancelled(dbCtx, jobID, total, done)
+	}
+
+	_ = imp.jobRepo.UpdateProgress(dbCtx, jobID, 0, 0, "running", ImportStageScanning)
 
 	// Stage 1: Build filesystem snapshot
 	rootNode, err := imp.buildSnapshot(ctx, sourcePath)
 	if err != nil {
-		_ = imp.jobRepo.UpdateError(ctx, jobID, fmt.Sprintf("snapshot error: %v", err))
+		if ctx.Err() != nil {
+			markCancelled(0)
+		} else {
+			_ = imp.jobRepo.UpdateError(dbCtx, jobID, fmt.Sprintf("snapshot error: %v", err))
+		}
 		return
 	}
 
@@ -148,22 +191,41 @@ func (imp *Importer) runImport(jobID, sourcePath string) {
 		ClaimedPaths: make(map[string]PathClaim),
 	}
 	classResult := imp.classifyTree(ctx, rootNode, walkCtx)
+	total = len(classResult.Candidates)
+
+	if ctx.Err() != nil {
+		markCancelled(0)
+		return
+	}
 
 	// Stage 3: Parse metadata by candidate type
+	_ = imp.jobRepo.UpdateProgress(dbCtx, jobID, total, 0, "running", ImportStageParsing)
 	imp.parseCandidateMetadata(ctx, classResult.Candidates)
 
-	// Set total_items to final candidate count
-	total := len(classResult.Candidates)
-	_ = imp.jobRepo.UpdateProgress(ctx, jobID, total, 0, "running")
+	if ctx.Err() != nil {
+		markCancelled(0)
+		return
+	}
 
-	// Stage 4: Reconcile candidates into DB writes
-	reconResult, err := imp.reconcileCandidates(ctx, classResult.Candidates)
+	// Stage 4: Reconcile candidates into DB writes, reporting progress.
+	_ = imp.jobRepo.UpdateProgress(dbCtx, jobID, total, 0, "running", ImportStageImporting)
+	reconResult, err := imp.reconcileCandidates(ctx, classResult.Candidates, func(done, total int) {
+		_ = imp.jobRepo.UpdateProgress(dbCtx, jobID, total, done, "running", ImportStageImporting)
+	})
 	if err != nil {
-		_ = imp.jobRepo.UpdateError(ctx, jobID, fmt.Sprintf("reconcile error: %v", err))
+		if ctx.Err() != nil {
+			done := 0
+			if reconResult != nil {
+				done = reconResult.DoneCandidates
+			}
+			markCancelled(done)
+		} else {
+			_ = imp.jobRepo.UpdateError(dbCtx, jobID, fmt.Sprintf("reconcile error: %v", err))
+		}
 		return
 	}
 
 	done := reconResult.DoneCandidates
-	_ = imp.jobRepo.UpdateProgress(ctx, jobID, total, done, "done")
-	_ = imp.jobRepo.UpdateSummary(ctx, jobID, imp.buildImportSummary(startTime, classResult, reconResult, nil))
+	_ = imp.jobRepo.UpdateProgress(dbCtx, jobID, total, done, "done", ImportStageDone)
+	_ = imp.jobRepo.UpdateSummary(dbCtx, jobID, imp.buildImportSummary(startTime, classResult, reconResult, nil))
 }

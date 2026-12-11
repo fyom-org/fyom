@@ -1013,6 +1013,10 @@ func (h *MediaHandler) Import(w http.ResponseWriter, r *http.Request) {
 	imp := service.NewImporter(fs, providerID, h.db, h.repo, h.jobRepo)
 	imp.SetLibraryID(req.LibraryID)
 
+	// Release the coordinator slot when the async import actually ends;
+	// otherwise it stays marked running forever and every later refresh
+	// is rejected with 409.
+	imp.SetOnDone(func() { h.refreshCoordinator.Finish(req.LibraryID) })
 	job, err := imp.ImportRequest(r.Context(), req.SourcePath)
 	if err != nil {
 		h.refreshCoordinator.Finish(req.LibraryID)

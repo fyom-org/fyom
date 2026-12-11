@@ -497,6 +497,19 @@
       "importsLoadFailed": "加载最近导入任务失败。"
     }
   },
+  "importProgress": {
+    "progressLabel": "导入进度",
+    "scanning": "扫描文件",
+    "parsing": "解析元数据",
+    "importing": "导入媒体库",
+    "done": "完成",
+    "ofItems": "{done} / {total} 项",
+    "elapsed": "已用 {time}",
+    "remaining": "剩余约 {time}",
+    "imported": "导入 {n} 项",
+    "updated": "更新 {n} 项",
+    "skipped": "跳过 {n} 项"
+  },
   "errors": {
     "generic": "出错了，请稍后重试。",
     "network": "网络错误，请检查网络连接。",

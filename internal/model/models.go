@@ -81,6 +81,8 @@ type ImportJob struct {
 	Status        string   `json:"status" db:"status"`
 	TotalItems    int      `json:"total_items" db:"total_items"`
 	DoneItems     int      `json:"done_items" db:"done_items"`
+	Stage         string   `json:"stage" db:"stage"`
+	Progress      int      `json:"progress" db:"-"`
 	LibraryID     string   `json:"library_id" db:"library_id"`
 	ErrorMsg      string   `json:"error_msg,omitempty" db:"error_msg"`
 	ScannedFiles  int      `json:"scanned_files" db:"scanned_files"`

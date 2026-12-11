@@ -497,6 +497,19 @@
       "importsLoadFailed": "最近のインポートジョブの読み込みに失敗しました。"
     }
   },
+  "importProgress": {
+    "progressLabel": "インポートの進捗",
+    "scanning": "ファイルをスキャン中",
+    "parsing": "メタデータを解析中",
+    "importing": "ライブラリにインポート中",
+    "done": "完了",
+    "ofItems": "{done} / {total} 件",
+    "elapsed": "経過 {time}",
+    "remaining": "残り約 {time}",
+    "imported": "{n} 件をインポート",
+    "updated": "{n} 件を更新",
+    "skipped": "{n} 件をスキップ"
+  },
   "errors": {
     "generic": "問題が発生しました。もう一度お試しください。",
     "network": "ネットワークエラーです。接続を確認してください。",

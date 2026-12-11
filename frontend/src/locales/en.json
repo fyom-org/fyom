@@ -497,6 +497,19 @@
       "importsLoadFailed": "Failed to load recent import jobs."
     }
   },
+  "importProgress": {
+    "progressLabel": "Import progress",
+    "scanning": "Scanning files",
+    "parsing": "Parsing metadata",
+    "importing": "Importing into library",
+    "done": "Done",
+    "ofItems": "{done} / {total} items",
+    "elapsed": "Elapsed {time}",
+    "remaining": "About {time} left",
+    "imported": "{n} imported",
+    "updated": "{n} updated",
+    "skipped": "{n} skipped"
+  },
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "network": "Network error. Please check your connection.",

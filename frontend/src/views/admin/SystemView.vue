@@ -21,7 +21,9 @@
         <p>{{ error }}</p>
       </div>
 
-      <button type="button" class="error-action" @click="loadSystemData">{{ $t('common.retry') }}</button>
+      <button type="button" class="error-action" @click="loadSystemData">
+        {{ $t('common.retry') }}
+      </button>
     </div>
 
     <template v-else-if="stats">
@@ -32,7 +34,8 @@
           </div>
           <div class="stat-label">{{ $t('admin.system.libraryItems') }}</div>
           <div class="stat-detail">
-            {{ stats.library.movies }} {{ $t('admin.libraries.statsMovies') }} · {{ stats.library.shows }} {{ $t('admin.libraries.statsShows') }} ·
+            {{ stats.library.movies }} {{ $t('admin.libraries.statsMovies') }} ·
+            {{ stats.library.shows }} {{ $t('admin.libraries.statsShows') }} ·
             {{ stats.library.episodes }} {{ $t('admin.libraries.statsEpisodes') }}
           </div>
         </article>
@@ -81,7 +84,9 @@
             </p>
           </div>
 
-          <span v-if="jobsTotal > jobs.length" class="count"> {{ jobsTotal }} {{ $t('admin.system.total') }} </span>
+          <span v-if="jobsTotal > jobs.length" class="count">
+            {{ jobsTotal }} {{ $t('admin.system.total') }}
+          </span>
         </div>
 
         <div v-if="jobsError" class="inline-warning" role="status">
@@ -98,11 +103,21 @@
               {{ job.source_path || $t('admin.system.unknownSourcePath') }}
             </span>
 
-            <span v-if="job.total_items > 0" class="job-progress">
-              {{ job.done_items }}/{{ job.total_items }}
+            <span class="job-progress-cell">
+              <ImportProgress
+                variant="compact"
+                :status="job.status"
+                :stage="job.stage"
+                :total-items="job.total_items"
+                :done-items="job.done_items"
+                :progress="job.progress"
+                :started-at="job.created_at"
+                :duration-ms="job.duration_ms"
+                :imported-items="job.imported_items"
+                :updated-items="job.updated_items"
+                :skipped-files="job.skipped_files"
+              />
             </span>
-
-            <span v-else class="job-progress muted"> — </span>
 
             <span class="job-date">
               {{ formatDate(job.created_at) }}
@@ -140,9 +155,7 @@
               <div class="storage-bar-fill" :style="{ transform: `scaleX(${row.ratio})` }"></div>
             </div>
 
-            <span class="storage-count">
-              {{ row.count }} {{ $t('admin.media.itemsCount') }}
-            </span>
+            <span class="storage-count"> {{ row.count }} {{ $t('admin.media.itemsCount') }} </span>
           </div>
         </div>
 
@@ -153,16 +166,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { authRequest } from '@/api/request';
-import {
-  getSafeApiErrorMessage,
-  isUnauthorizedOrForbidden,
-  isRecord,
-} from '@/lib/api/errors';
+import { getSafeApiErrorMessage, isUnauthorizedOrForbidden, isRecord } from '@/lib/api/errors';
 import type { ApiEnvelope } from '@/api/types';
 import { useLocaleFormat } from '@/composables/useLocaleFormat';
+import ImportProgress from '@/components/ImportProgress.vue';
 
 const { t } = useI18n();
 // Phase 8: locale-aware datetime formatting. Previously this view called
@@ -197,10 +207,17 @@ interface Stats {
 interface Job {
   id: string;
   status: string;
+  stage: string;
   source_path: string;
   total_items: number;
   done_items: number;
+  progress?: number;
+  imported_items?: number;
+  updated_items?: number;
+  skipped_files?: number;
+  duration_ms?: number;
   created_at: string;
+  updated_at: string;
   error_msg?: string;
 }
 
@@ -221,6 +238,11 @@ const jobsTotal = ref(0);
 const loading = ref(true);
 const error = ref('');
 const jobsError = ref('');
+
+const JOBS_POLL_INTERVAL_MS = 2500;
+
+let jobsPollTimer: number | undefined;
+let systemViewDisposed = false;
 
 const providerTypesLabel = computed(() => {
   const types = stats.value?.providers.types || [];
@@ -250,6 +272,54 @@ onMounted(() => {
   void loadSystemData();
 });
 
+onBeforeUnmount(() => {
+  systemViewDisposed = true;
+  stopJobsPolling();
+});
+
+function hasActiveImportJob(): boolean {
+  return jobs.value.some(
+    (job) =>
+      !['done', 'completed', 'success', 'error', 'failed', 'cancelled'].includes(
+        job.status.toLowerCase()
+      )
+  );
+}
+
+// While any listed import is still running, keep the recent-imports list
+// (and the import counters above it) fresh instead of freezing at load.
+function syncJobsPolling(): void {
+  if (systemViewDisposed || !hasActiveImportJob()) {
+    stopJobsPolling();
+    return;
+  }
+  if (jobsPollTimer !== undefined) return;
+  jobsPollTimer = window.setInterval(() => {
+    void pollJobs();
+  }, JOBS_POLL_INTERVAL_MS);
+}
+
+function stopJobsPolling(): void {
+  if (jobsPollTimer !== undefined) {
+    window.clearInterval(jobsPollTimer);
+    jobsPollTimer = undefined;
+  }
+}
+
+async function pollJobs(): Promise<void> {
+  try {
+    stats.value = await fetchStats();
+    const recentJobs = await fetchRecentJobs();
+    if (systemViewDisposed) return;
+    jobs.value = recentJobs.items;
+    jobsTotal.value = recentJobs.total;
+  } catch {
+    stopJobsPolling();
+    return;
+  }
+  syncJobsPolling();
+}
+
 async function loadSystemData(): Promise<void> {
   loading.value = true;
   error.value = '';
@@ -271,6 +341,7 @@ async function loadSystemData(): Promise<void> {
     error.value = getSafeApiErrorMessage(unknownError, 'admin.system.loadFailed');
   } finally {
     loading.value = false;
+    syncJobsPolling();
   }
 }
 
@@ -362,17 +433,22 @@ function normalizeJobsResponse(
 
   const items = rawItems
     .filter(isRecord)
-    .map(
-      (job): Job => ({
-        id: toStringValue(job.id),
-        status: toStringValue(job.status || 'pending'),
-        source_path: toStringValue(job.source_path),
-        total_items: toNumber(job.total_items),
-        done_items: toNumber(job.done_items),
-        created_at: toStringValue(job.created_at),
-        error_msg: typeof job.error_msg === 'string' ? job.error_msg : undefined,
-      })
-    )
+    .map((job): Job => ({
+      id: toStringValue(job.id),
+      status: toStringValue(job.status || 'pending'),
+      stage: toStringValue(job.stage),
+      source_path: toStringValue(job.source_path),
+      total_items: toNumber(job.total_items),
+      done_items: toNumber(job.done_items),
+      progress: toOptionalNumber(job.progress),
+      imported_items: toOptionalNumber(job.imported_items),
+      updated_items: toOptionalNumber(job.updated_items),
+      skipped_files: toOptionalNumber(job.skipped_files),
+      duration_ms: toOptionalNumber(job.duration_ms),
+      created_at: toStringValue(job.created_at),
+      updated_at: toStringValue(job.updated_at),
+      error_msg: typeof job.error_msg === 'string' ? job.error_msg : undefined,
+    }))
     .filter((job) => job.id);
 
   const total = toNumber(data.total);
@@ -451,6 +527,14 @@ function toNumber(value: unknown): number {
   const numberValue = Number(value);
 
   return Number.isFinite(numberValue) ? numberValue : 0;
+}
+
+function toOptionalNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+
+  const numberValue = Number(value);
+
+  return Number.isFinite(numberValue) ? numberValue : undefined;
 }
 
 function toStringValue(value: unknown): string {
@@ -655,7 +739,7 @@ h2 {
 
 .job-row {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) 90px 120px 72px;
+  grid-template-columns: 96px minmax(0, 1fr) 150px 120px 72px;
   align-items: center;
   gap: 12px;
   padding: 11px 14px;
@@ -698,14 +782,8 @@ h2 {
   white-space: nowrap;
 }
 
-.job-progress {
-  color: #666688;
-  font-size: 12px;
-  text-align: right;
-}
-
-.job-progress.muted {
-  color: #44445e;
+.job-progress-cell {
+  min-width: 0;
 }
 
 .job-date {
@@ -793,7 +871,7 @@ h2 {
     gap: 6px;
   }
 
-  .job-progress,
+  .job-progress-cell,
   .job-date,
   .job-error {
     text-align: left;

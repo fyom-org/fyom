@@ -39,12 +39,19 @@ export interface JobStatus {
   id: string;
   source_path?: string;
   status: JobStatusValue;
+  /** Import stage: scanning / parsing / importing / done ('' when unknown). */
+  stage?: string;
   total_items?: number;
   done_items?: number;
   progress?: number;
   message?: string;
   error_msg?: string;
   error?: string;
+  scanned_files?: number;
+  imported_items?: number;
+  updated_items?: number;
+  skipped_files?: number;
+  duration_ms?: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -303,18 +310,26 @@ function normalizeJobStatus(value: unknown, fallbackId = ''): JobStatus {
     id: typeof data.id === 'string' ? data.id : fallbackId,
     source_path: typeof data.source_path === 'string' ? data.source_path : undefined,
     status: typeof data.status === 'string' ? data.status : 'unknown',
+    stage: typeof data.stage === 'string' ? data.stage : undefined,
     total_items: toOptionalNumber(data.total_items),
     done_items: toOptionalNumber(data.done_items),
     progress: toOptionalNumber(data.progress),
     message: typeof data.message === 'string' ? data.message : undefined,
     error_msg: typeof data.error_msg === 'string' ? data.error_msg : undefined,
     error: typeof data.error === 'string' ? data.error : undefined,
+    scanned_files: toOptionalNumber(data.scanned_files),
+    imported_items: toOptionalNumber(data.imported_items),
+    updated_items: toOptionalNumber(data.updated_items),
+    skipped_files: toOptionalNumber(data.skipped_files),
+    duration_ms: toOptionalNumber(data.duration_ms),
     created_at: typeof data.created_at === 'string' ? data.created_at : undefined,
     updated_at: typeof data.updated_at === 'string' ? data.updated_at : undefined,
   };
 }
 
 function toOptionalNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+
   const numberValue = Number(value);
 
   return Number.isFinite(numberValue) ? numberValue : undefined;
@@ -749,10 +764,7 @@ export interface MediaProgressInput {
  * optional — authorization gaps or missing media must not crash playback).
  * Other errors propagate so the caller can log them.
  */
-export async function setMediaProgress(
-  id: string,
-  payload: MediaProgressInput
-): Promise<void> {
+export async function setMediaProgress(id: string, payload: MediaProgressInput): Promise<void> {
   try {
     await authRequest.put(`/media/${encodeURIComponent(id)}/progress`, payload, {
       authFailureMode: 'silent',
