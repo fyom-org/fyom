@@ -15,9 +15,10 @@ func main() {
 	logLevel := flag.String("log-level", "", "log level: debug, info, warn, error")
 	logFormat := flag.String("log-format", "", "log format: text, json")
 	dbPath := flag.String("db-path", "", "path to sqlite database file")
-	mode := flag.String("mode", "serve", "run mode: serve, desktop, or repair (one-shot, dry-run unless --apply)")
+	mode := flag.String("mode", "serve", "run mode: serve, desktop, repair (one-shot, dry-run unless --apply), or backup (one-shot, requires --backup-path)")
 	apply := flag.Bool("apply", false, "repair mode only: actually write fixes (default is dry-run)")
 	libraryID := flag.String("library-id", "", "repair mode only: limit repair to one library")
+	backupPath := flag.String("backup-path", "", "backup mode only: destination file for the SQLite backup (must not exist)")
 	flag.Parse()
 
 	switch *mode {
@@ -42,9 +43,15 @@ func main() {
 			fmt.Fprintln(os.Stderr, "repair stopped with error")
 			os.Exit(1)
 		}
+	case "backup":
+		if err := runBackup(*dbPath, *backupPath); err != nil {
+			slog.Error("backup error", "error", err)
+			fmt.Fprintln(os.Stderr, "backup stopped with error")
+			os.Exit(1)
+		}
 
 	default:
-		fmt.Fprintf(os.Stderr, "unknown mode %q; expected serve, desktop, or repair\n", *mode)
+		fmt.Fprintf(os.Stderr, "unknown mode %q; expected serve, desktop, repair, or backup\n", *mode)
 		os.Exit(1)
 	}
 }
@@ -68,6 +75,13 @@ func runRepair(dbPath, libraryID string, apply bool) error {
 		DBPath:    dbPath,
 		LibraryID: libraryID,
 		Apply:     apply,
+	})
+}
+
+func runBackup(dbPath, backupPath string) error {
+	return app.BackupDatabase(context.Background(), app.BackupOptions{
+		DBPath:   dbPath,
+		DestPath: backupPath,
 	})
 }
 
