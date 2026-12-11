@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"path"
 	"strings"
@@ -33,6 +34,9 @@ func NewStaticAssetHandler(assets fs.FS) http.Handler {
 		if _, err := fs.Stat(assets, cleanPath); err == nil {
 			fileServer.ServeHTTP(w, r)
 			return
+		}
+		if path.Ext(cleanPath) != "" {
+			slog.Warn("static asset not found", "path", cleanPath)
 		}
 
 		// SPA fallback: serve index.html for unknown routes.

@@ -1,6 +1,8 @@
 package desktop
 
 import (
+	"bytes"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -119,3 +121,30 @@ func TestStaticAssetHandler_DotPathBlocked(t *testing.T) {
 
 // ensure os and fstest are used.
 var _ = os.ModeDir
+
+func TestStaticAssetHandler_MissingAssetLogsWarning(t *testing.T) {
+	buf := &bytes.Buffer{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	assets := fstest.MapFS{
+		"index.html": &fstest.MapFile{Data: []byte("<html>index</html>")},
+	}
+	handler := NewStaticAssetHandler(assets)
+
+	req := httptest.NewRequest("GET", "/assets/missing.js", nil)
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if !strings.Contains(buf.String(), "static asset not found") {
+		t.Fatalf("expected missing-asset warning in log, got: %s", buf.String())
+	}
+
+	buf.Reset()
+	req = httptest.NewRequest("GET", "/some/client/route", nil)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if strings.Contains(buf.String(), "static asset not found") {
+		t.Fatalf("SPA route fallback must not log missing-asset warning, got: %s", buf.String())
+	}
+}

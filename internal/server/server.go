@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path"
 	"strconv"
 	"strings"
 	"sync"
@@ -367,9 +368,14 @@ func staticFileHandler(logger *slog.Logger, fsys fs.FS) http.HandlerFunc {
 		data, err := fs.ReadFile(fsys, realName)
 		if err != nil {
 			if isImmutableAsset(name) {
+				logger.Warn("static asset not found", "path", name)
 				w.Header().Set("Cache-Control", "no-store")
 				http.NotFound(w, r)
 				return
+			}
+
+			if path.Ext(name) != "" {
+				logger.Warn("static asset not found", "path", name)
 			}
 
 			serveIndexHTML(w, r, fsys)
