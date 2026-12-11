@@ -1244,13 +1244,19 @@ errors), `web/src/main.ts`, `web/index.html`, `pkg/response/response.go`,
 - [x] **Liberika in the MyGo desktop shell verified infeasible on
       Linux WebKitGTK (2026-12-11)** - in-page WASM playback does not
       work there; browser playback is unaffected
-- [ ] External-player fallback for desktop playback (user-selected):
-      issue `file://` URIs from a resolver with Clean + EvalSymlinks
-      allowed-roots validation (blueprint:
-      `docs/local-provider-implement.md`; the path-validation half is
-      already adopted for server-side serving, see 9.6). Progress
-      handling for external playback (player-native resume vs
-      report-back) to decide at that time.
+- [x] **External-player fallback for desktop playback (user-selected,
+      shipped)** - detail page and player fallback card launch a
+      native player via POST /api/v1/media/{id}/external-play
+      (desktop runtime only; serve mode refuses with 404). Local
+      targets are validated absolute paths (Clean + EvalSymlinks
+      against library roots, see 9.6) passed as argv - no file:// URI;
+      remote targets use long-lived presigned URLs. Player drivers
+      (mpv/VLC/IINA/generic opener) are detected on the machine and
+      chosen by the user; launch seeds the saved position and marks
+      watching, with no live progress sync during external playback
+      (see docs/external-player-fallback.md). Linux verified via fake
+      player integration; macOS/Windows launch paths are implemented
+      per the driver table, verification pending on those machines.
 
 # Production: Scaling & Ecosystem
 
