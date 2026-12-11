@@ -103,6 +103,7 @@
       </button>
     </div>
 
+    <p v-if="error" class="error-text">{{ error }}</p>
     <p v-else-if="!loading && items.length === 0" class="empty">{{ $t('admin.media.noItems') }}</p>
   </div>
 </template>
@@ -163,6 +164,7 @@ const page = ref(1);
 const limit = 20;
 
 const loading = ref(false);
+const error = ref('');
 
 const searchQuery = ref('');
 const typeFilter = ref('');
@@ -190,11 +192,13 @@ async function loadLibraries(): Promise<void> {
   } catch (err: unknown) {
     if (isUnauthorizedOrForbidden(err)) return;
     console.error('[media] loadLibraries failed', err);
+    error.value = getSafeApiErrorMessage(err, 'admin.media.loadFailed');
   }
 }
 
 async function fetchItems(): Promise<void> {
   loading.value = true;
+  error.value = '';
 
   try {
     const params: Record<string, string | number> = {
@@ -214,6 +218,7 @@ async function fetchItems(): Promise<void> {
   } catch (err: unknown) {
     if (isUnauthorizedOrForbidden(err)) return;
     console.error('[media] fetchItems failed', err);
+    error.value = getSafeApiErrorMessage(err, 'admin.media.loadFailed');
   } finally {
     loading.value = false;
   }
@@ -504,5 +509,10 @@ h1 {
   color: #555577;
   text-align: center;
   padding: 40px 0;
+}
+.error-text {
+  color: #ff6b6b;
+  text-align: center;
+  padding: 16px 0;
 }
 </style>

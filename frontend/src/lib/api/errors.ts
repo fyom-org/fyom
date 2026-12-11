@@ -25,6 +25,13 @@
  * - `getSafeApiErrorMessage(error, fallbackKey)` accepts an i18n key for the
  *   fallback message (e.g. 'errors.generic') and returns the translated
  *   string. This is the preferred entry point for views.
+ *
+ * Display convention (enforced by review, not by types):
+ * - Page-load failures render an inline error state in the page or
+ *   component (never a silent empty list).
+ * - Action failures surface via toast (notifyApiError) or a
+ *   context-local inline error (form errors stay at the field).
+ * - Silent catches that swallow user-visible failures are bugs.
  */
 import i18n from '@/plugins/i18n';
 

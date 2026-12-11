@@ -44,7 +44,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { useI18n } from 'vue-i18n';
+import { useNotifications } from '@/composables/useNotifications';
 import {
   setMediaStatus,
   STATUS_NONE,
@@ -54,6 +54,7 @@ import {
   STATUS_DROPPED,
 } from '@/api/library';
 import { resolveResourceUrl } from '@/lib/runtime/resource';
+const { notifyApiError } = useNotifications();
 
 const props = defineProps<{
   item: {
@@ -73,7 +74,6 @@ const emit = defineEmits<{
 }>();
 
 const router = useRouter();
-const { t } = useI18n();
 const hovered = ref(false);
 
 // Normalize poster URL for the current runtime.
@@ -117,8 +117,9 @@ async function cycleStatus() {
   try {
     await setMediaStatus(props.item.id, next);
     emit('status-changed', props.item.id, next);
-  } catch {
-    console.error(t('library.failedToUpdateStatus'));
+  } catch (err) {
+    console.error('[media-card] status update failed:', err);
+    notifyApiError(err, 'library.failedToUpdateStatus');
   }
 }
 </script>

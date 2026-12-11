@@ -113,6 +113,7 @@ async function loadLibraries(): Promise<void> {
     }
 
     console.error('[missing] loadLibraries failed:', err);
+    error.value = t('admin.missing.loadFailed');
   }
 }
 
@@ -157,10 +158,7 @@ async function deleteSingle(item: MissingItem): Promise<void> {
     }
 
     console.error('[missing] deleteSingle failed:', err);
-    error.value =
-      (err as { response?: { data?: { message?: string; error?: string } } })?.response?.data?.message ||
-      (err as { response?: { data?: { message?: string; error?: string } } })?.response?.data?.error ||
-      t('admin.missing.removeFailed', { title: item.title });
+    error.value = getSafeApiErrorMessage(err, 'admin.missing.deleteFailed');
   } finally {
     deletingId.value = '';
   }
