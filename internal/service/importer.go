@@ -4,6 +4,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/fyom/fyom/internal/model"
@@ -71,12 +72,14 @@ func (imp *Importer) ImportLibrary(ctx context.Context, libraryID string) (*mode
 		return nil, &errors.AppError{Code: 404, Message: "library not found"}
 	}
 	imp.libraryType = libType
+	slog.Info("import scan started", "library_id", libraryID, "source_path", sourcePath, "library_type", libType)
 
 	startTime := time.Now()
 
 	// Stage 1: Build filesystem snapshot
 	rootNode, err := imp.buildSnapshot(ctx, sourcePath)
 	if err != nil {
+		slog.Error("import snapshot failed", "library_id", libraryID, "source_path", sourcePath, "error", err)
 		return nil, err
 	}
 
@@ -95,8 +98,9 @@ func (imp *Importer) ImportLibrary(ctx context.Context, libraryID string) (*mode
 	// Stage 4: Reconcile candidates into DB writes
 	reconResult, err := imp.reconcileCandidates(ctx, classResult.Candidates, nil)
 
-	// Build summary
-	return imp.buildImportSummary(startTime, classResult, reconResult, err), nil
+	summary := imp.buildImportSummary(startTime, classResult, reconResult, err)
+	imp.logImportFinished("", summary)
+	return summary, nil
 }
 
 func (imp *Importer) buildImportSummary(startTime time.Time, classResult *ClassificationResult, reconResult *ReconcileResult, reconErr error) *model.ImportSummary {
@@ -121,6 +125,27 @@ func (imp *Importer) buildImportSummary(startTime time.Time, classResult *Classi
 	}
 	summary.Duration = time.Since(startTime)
 	return summary
+}
+func (imp *Importer) logImportFinished(jobID string, summary *model.ImportSummary) {
+	attrs := []any{"library_id", imp.libraryID}
+	if jobID != "" {
+		attrs = append(attrs, "job_id", jobID)
+	}
+	attrs = append(attrs,
+		"scanned_files", summary.ScannedFiles,
+		"imported_items", summary.ImportedItems,
+		"updated_items", summary.UpdatedItems,
+		"skipped_files", summary.SkippedFiles,
+		"duration_ms", summary.Duration.Milliseconds(),
+	)
+	slog.Info("import scan finished", attrs...)
+	if len(summary.ParseWarnings) > 0 {
+		warnAttrs := []any{"library_id", imp.libraryID, "count", len(summary.ParseWarnings), "first", summary.ParseWarnings[0]}
+		if jobID != "" {
+			warnAttrs = append(warnAttrs, "job_id", jobID)
+		}
+		slog.Warn("import parse warnings", warnAttrs...)
+	}
 }
 
 // SetOnDone registers a hook invoked exactly once when an async import
@@ -167,10 +192,12 @@ func (imp *Importer) runImport(ctx context.Context, jobID, sourcePath string) {
 
 	total := 0
 	markCancelled := func(done int) {
+		slog.Info("import scan cancelled", "job_id", jobID, "library_id", imp.libraryID, "done", done, "total", total)
 		_ = imp.jobRepo.UpdateCancelled(dbCtx, jobID, total, done)
 	}
 
 	_ = imp.jobRepo.UpdateProgress(dbCtx, jobID, 0, 0, "running", ImportStageScanning)
+	slog.Info("import scan started", "job_id", jobID, "library_id", imp.libraryID, "source_path", sourcePath)
 
 	// Stage 1: Build filesystem snapshot
 	rootNode, err := imp.buildSnapshot(ctx, sourcePath)
@@ -178,6 +205,7 @@ func (imp *Importer) runImport(ctx context.Context, jobID, sourcePath string) {
 		if ctx.Err() != nil {
 			markCancelled(0)
 		} else {
+			slog.Error("import snapshot failed", "job_id", jobID, "library_id", imp.libraryID, "error", err)
 			_ = imp.jobRepo.UpdateError(dbCtx, jobID, fmt.Sprintf("snapshot error: %v", err))
 		}
 		return
@@ -220,6 +248,7 @@ func (imp *Importer) runImport(ctx context.Context, jobID, sourcePath string) {
 			}
 			markCancelled(done)
 		} else {
+			slog.Error("import reconcile failed", "job_id", jobID, "library_id", imp.libraryID, "error", err)
 			_ = imp.jobRepo.UpdateError(dbCtx, jobID, fmt.Sprintf("reconcile error: %v", err))
 		}
 		return
@@ -227,5 +256,7 @@ func (imp *Importer) runImport(ctx context.Context, jobID, sourcePath string) {
 
 	done := reconResult.DoneCandidates
 	_ = imp.jobRepo.UpdateProgress(dbCtx, jobID, total, done, "done", ImportStageDone)
-	_ = imp.jobRepo.UpdateSummary(dbCtx, jobID, imp.buildImportSummary(startTime, classResult, reconResult, nil))
+	summary := imp.buildImportSummary(startTime, classResult, reconResult, nil)
+	_ = imp.jobRepo.UpdateSummary(dbCtx, jobID, summary)
+	imp.logImportFinished(jobID, summary)
 }
