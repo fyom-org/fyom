@@ -190,9 +190,9 @@ tables:
   season/episode, `provider_id`, `library_id`, status, rich NFO
   fields (genres, studios, actors, unique IDs, set, technical stream
   info, and the 0015 Jellyfin-extension columns). Variable-length
-  fields (genres/actors/unique IDs/…) are stored as JSON strings in
-  SQLite — a deliberate MVP trade-off; server-side filtering on them
-  is deferred (see ROADMAP "JSON Storage & the Query Debt").
+  fields (genres/actors/unique IDs/subtitle languages/...) are stored as
+  JSON strings in SQLite and filtered server-side via `json_each()`
+  membership queries (see ROADMAP "JSON Storage &amp; the Query Debt").
 - `libraries` + `library_permissions` — DB-managed libraries and
   per-library access control.
 - `providers` — storage providers (`local` seeded; S3 etc. via admin API).

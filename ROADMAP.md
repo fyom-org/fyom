@@ -299,34 +299,32 @@ by deep, Kodi-compliant metadata.
 
 ---
 
-## Architecture Note — JSON Storage & the Query Debt
+## Architecture Note — JSON Storage &amp; the Query Debt (Resolved)
 
-Genres, actors, and other variable-length fields are stored as JSON strings in
-SQLite (no join tables). This was a deliberate MVP decision:
-fast delivery, zero schema complexity, survives re-import without migration.
+Genres, actors, and other variable-length fields remain stored as JSON
+strings in SQLite (no join tables). Server-side filtering uses SQLite
+`json_each()` (the bundled modernc.org/sqlite ships JSON1):
 
-Known limitation:
-server-side filtering on these fields requires either deserializing rows in
-application memory or using SQLite's `json_each()` operator
-(SQLite ≥ 3.38, zero schema change).
+- `GET /api/v1/library` accepts membership filters `genre`, `studio`,
+  `country`, `director`, `credit`, `tag`, `subtitle_language`, `actor`
+  (matched on `actors[].name`, any credit type), and `unique_id`
+  (`provider:value`, e.g. `imdb:tt0816692`). Matching is trimmed,
+  case-insensitive exact; multiple filters are ANDed. NULL, empty,
+  malformed, or wrong-type JSON never matches and never fails the query
+  (safe-array guards in `internal/repository/media_paged.go`).
+- `GET /api/v1/library/genres` returns the distinct genre facets under
+  the same library/type/query scoping (the genre filter itself ignored),
+  so the frontend no longer derives facets or filters from the loaded
+  page. The old client-side genre filter (loaded-page only, incomplete
+  facets, wrong totals) was removed from LibraryView.
 
-Current client-side genre filtering is unaffected.
-
-### Resolution Path
-
-- **Now through Production Phase 1**
-  client-side filtering is sufficient;
-  `json_each()` can be introduced as a drop-in solution
-  if server-side filtering becomes necessary before Phase 3.
-
-- **Production Phase 3**
-  FTS5 full-text search becomes the primary discovery layer.
-  Genre/actor filtering can then be implemented via:
-  - SQLite `json_each()` queries
-  - or a dedicated `media_genres` join table
-
-  Final approach intentionally deferred until
-  real-world query performance becomes the constraint.
+Join tables were considered and rejected for now: personal catalogs are
+small enough that a `json_each()` EXISTS scan over the already
+library/type-filtered set is cheap, and dual storage would need
+trigger- or app-level sync on every write path for no measured benefit.
+Revisit only if latency at real catalog sizes demands it. FTS5 (still a
+later phase) owns free-text search; membership filtering does not
+replace it.
 
 ---
 

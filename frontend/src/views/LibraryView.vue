@@ -186,10 +186,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { getMediaByStatus, getMediaList } from '@/api/library';
+import { getMediaByStatus, getMediaGenres, getMediaList } from '@/api/library';
 import { apiRequest } from '@/api/request';
 import { getSafeApiErrorMessage, isRecord } from '@/lib/api/errors';
 import { useLocaleFormat } from '@/composables/useLocaleFormat';
@@ -296,35 +296,14 @@ const selectedGenre = ref('');
 let searchTimer: number | undefined;
 let fetchGeneration = 0;
 
-const availableGenres = computed(() => {
-  const genres = new Set<string>();
+const availableGenres = reactive([] as string[]);
 
-  for (const item of items.value) {
-    if (!Array.isArray(item.genres)) continue;
-
-    for (const genre of item.genres) {
-      if (typeof genre === 'string' && genre.trim()) {
-        genres.add(genre.trim());
-      }
-    }
-  }
-
-  return Array.from(genres).sort((a, b) => a.localeCompare(b));
-});
-
-const displayItems = computed(() => {
-  if (!selectedGenre.value) return items.value;
-
-  return items.value.filter((item) => {
-    return Array.isArray(item.genres) && item.genres.includes(selectedGenre.value);
-  });
-});
+// Items arrive already server-filtered (genre included, see
+// fetchLibraryItems); displayItems is the passthrough the template binds to.
+const displayItems = computed(() => items.value);
 
 const resultLabel = computed(() => {
-  const count =
-    activeStatus.value || selectedGenre.value
-      ? displayItems.value.length
-      : total.value || displayItems.value.length;
+  const count = total.value || items.value.length;
 
   // Phase 11: manual plural selection with locale-aware number formatting.
   // We avoid vue-i18n's plural pipe syntax here because it auto-fills {n}
@@ -401,7 +380,9 @@ function setStatus(status: string) {
 }
 
 function filterByGenre(genre: string) {
+  if (selectedGenre.value === genre) return;
   selectedGenre.value = genre;
+  resetAndFetch();
 }
 
 function clearFilters() {
@@ -437,6 +418,11 @@ async function fetchPage() {
   error.value = '';
 
   try {
+    if (!activeStatus.value) {
+      if (page.value === 1) {
+        void loadGenreFacets(generation);
+      }
+    }
     const data = activeStatus.value ? await fetchStatusItems() : await fetchLibraryItems();
 
     if (generation !== fetchGeneration) return;
@@ -483,10 +469,25 @@ async function fetchLibraryItems(): Promise<MediaListResponse> {
     type: activeType.value,
     q: searchQuery.value || undefined,
     sort: activeSort.value,
+    genre: selectedGenre.value || undefined,
     library_id: currentLibraryId.value || undefined,
   };
 
   return await getMediaList(page.value, PAGE_SIZE, params);
+}
+
+async function loadGenreFacets(generation: number) {
+  try {
+    const genres = await getMediaGenres({
+      type: activeType.value,
+      q: searchQuery.value || undefined,
+      library_id: currentLibraryId.value || undefined,
+    });
+    if (generation !== fetchGeneration) return;
+    availableGenres.splice(0, availableGenres.length, ...genres);
+  } catch {
+    return;
+  }
 }
 
 async function fetchStatusItems(): Promise<MediaListResponse> {

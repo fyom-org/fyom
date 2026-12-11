@@ -134,6 +134,7 @@ export interface LibraryParams {
   type?: string;
   q?: string;
   sort?: string;
+  genre?: string;
   library_id?: string;
   status?: string;
 }
@@ -660,6 +661,22 @@ export async function getMediaList(
   });
 
   return normalizeMediaListResponse(response.data);
+}
+
+export async function getMediaGenres(params: LibraryParams = {}) {
+  const response = await authRequest.get('/library/genres', {
+    query: stripUndefined({
+      type: params.type,
+      q: params.q,
+      library_id: params.library_id,
+    }),
+    authFailureMode: 'soft',
+  });
+
+  const data = unwrapUnknownEnvelope(response.data);
+  if (!isRecord(data)) return [];
+  const genres = data.genres as string[] | undefined;
+  return Array.isArray(genres) ? genres.filter(function (genre) { return typeof genre === 'string'; }) : [];
 }
 
 export async function getMediaDetail(id: string): Promise<MediaItem> {

@@ -213,6 +213,7 @@ func registerUserRoutes(
 		r.Get("/api/v1/library", mediaHandler.List)
 		r.Get("/api/v1/library/continue", mediaHandler.GetContinueWatching)
 		r.Get("/api/v1/library/by-status", mediaHandler.GetByStatus)
+		r.Get("/api/v1/library/genres", mediaHandler.ListGenres)
 		r.Get("/api/v1/library/jobs/{id}", mediaHandler.GetJob)
 		r.Get("/api/v1/library/{id}/episodes", mediaHandler.ListEpisodes)
 		r.Get("/api/v1/library/{id}", mediaHandler.Get)

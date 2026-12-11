@@ -419,6 +419,51 @@ func getAuthenticatedUserID(w http.ResponseWriter, r *http.Request) (string, boo
 
 // TODO: re-add path restriction when multi-user mode is implemented
 
+// parseMediaListFilter reads the shared listing filters (type, q,
+// library_id scoping, and the JSON-column membership filters genre,
+// studio, country, director, credit, tag, subtitle_language, actor,
+// unique_id) from the request. On failure it writes the response
+// (404 for a forbidden library_id, 400 for a malformed unique_id)
+// and returns ok=false.
+func parseMediaListFilter(w http.ResponseWriter, r *http.Request) (repository.MediaListFilter, bool) {
+	query := r.URL.Query()
+	filter := repository.MediaListFilter{
+		Type:             query.Get("type"),
+		Query:            query.Get("q"),
+		Genre:            strings.TrimSpace(query.Get("genre")),
+		Studio:           strings.TrimSpace(query.Get("studio")),
+		Country:          strings.TrimSpace(query.Get("country")),
+		Director:         strings.TrimSpace(query.Get("director")),
+		Credit:           strings.TrimSpace(query.Get("credit")),
+		Tag:              strings.TrimSpace(query.Get("tag")),
+		SubtitleLanguage: strings.TrimSpace(query.Get("subtitle_language")),
+		Actor:            strings.TrimSpace(query.Get("actor")),
+		UniqueID:         strings.TrimSpace(query.Get("unique_id")),
+		HideMissing:      true,
+	}
+	if filter.Type == "" {
+		filter.Type = "movie,show"
+	}
+	if filter.UniqueID != "" {
+		providerID, value, found := strings.Cut(filter.UniqueID, ":")
+		if !found || strings.TrimSpace(providerID) == "" || strings.TrimSpace(value) == "" {
+			response.ErrorCode(w, http.StatusBadRequest, errors.CodeBadRequest, "")
+			return filter, false
+		}
+	}
+
+	allowedIDs := middleware.GetAllowedLibraryIDs(r)
+	if libID := query.Get("library_id"); libID != "" {
+		if !middleware.IsLibraryAllowed(r, libID) {
+			response.ErrorCode(w, http.StatusNotFound, errors.CodeResourceNotFound, "")
+			return filter, false
+		}
+		allowedIDs = []string{libID}
+	}
+	filter.AllowedLibraryIDs = allowedIDs
+	return filter, true
+}
+
 // List returns a paginated list of media items.
 func (h *MediaHandler) List(w http.ResponseWriter, r *http.Request) {
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
@@ -430,12 +475,10 @@ func (h *MediaHandler) List(w http.ResponseWriter, r *http.Request) {
 		pageSize = 20
 	}
 
-	mediaType := r.URL.Query().Get("type")
-	if mediaType == "" {
-		mediaType = "movie,show"
+	filter, ok := parseMediaListFilter(w, r)
+	if !ok {
+		return
 	}
-
-	q := r.URL.Query().Get("q")
 
 	sort := r.URL.Query().Get("sort")
 	allowedSorts := map[string]bool{
@@ -449,19 +492,9 @@ func (h *MediaHandler) List(w http.ResponseWriter, r *http.Request) {
 	if !allowedSorts[sort] {
 		sort = "title_asc"
 	}
+	filter.Sort = sort
 
-	allowedIDs := middleware.GetAllowedLibraryIDs(r)
-
-	if libID := r.URL.Query().Get("library_id"); libID != "" {
-		if !middleware.IsLibraryAllowed(r, libID) {
-			response.ErrorCode(w, http.StatusNotFound, errors.CodeResourceNotFound, "")
-			return
-		}
-
-		allowedIDs = []string{libID}
-	}
-
-	items, total, err := h.repo.ListPaged(r.Context(), page, pageSize, mediaType, q, sort, allowedIDs, true)
+	items, total, err := h.repo.ListPaged(r.Context(), page, pageSize, filter)
 	if err != nil {
 		h.logger.Error("failed to list media", "err", err)
 		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
@@ -485,6 +518,28 @@ func (h *MediaHandler) List(w http.ResponseWriter, r *http.Request) {
 		"page_size":   pageSize,
 		"total_pages": (total + pageSize - 1) / pageSize,
 	})
+}
+
+// ListGenres returns the distinct genre facet values for the items
+// matching the shared listing filters (the genre filter itself is
+// ignored). Facets come from the server so the list is complete
+// regardless of pagination, and library scoping applies as in List.
+func (h *MediaHandler) ListGenres(w http.ResponseWriter, r *http.Request) {
+	filter, ok := parseMediaListFilter(w, r)
+	if !ok {
+		return
+	}
+
+	genres, err := h.repo.DistinctGenres(r.Context(), filter)
+	if err != nil {
+		h.logger.Error("failed to list genres", "err", err)
+		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
+		return
+	}
+	if genres == nil {
+		genres = []string{}
+	}
+	response.Success(w, map[string]interface{}{"genres": genres})
 }
 
 // Get returns a single media item.
