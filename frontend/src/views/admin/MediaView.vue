@@ -115,6 +115,7 @@ import { getSafeApiErrorMessage, isUnauthorizedOrForbidden } from '@/lib/api/err
 import { useNotifications } from '@/composables/useNotifications';
 import { useLocaleFormat } from '@/composables/useLocaleFormat';
 import type { ApiEnvelope } from '@/api/types';
+import { groupAdminMediaItems, type AdminMediaGroup } from '@/lib/adminMediaGrouping';
 
 const { t } = useI18n();
 const { confirmDialog, notifyError } = useNotifications();
@@ -150,10 +151,7 @@ interface Library {
   name: string;
 }
 
-interface ShowGroup extends AdminItem {
-  episodeCount: number;
-  episodes: AdminItem[];
-}
+type ShowGroup = AdminMediaGroup<AdminItem>;
 
 /* =========================
    State
@@ -179,44 +177,7 @@ let searchDebounce: number | null = null;
    Derived
    ========================= */
 
-const groupedItems = computed<ShowGroup[]>(() => {
-  if (typeFilter.value === 'episode') {
-    return items.value.map((i) => ({
-      ...i,
-      episodeCount: 0,
-      episodes: [],
-    }));
-  }
-
-  const shows = new Map<string, ShowGroup>();
-  const standalone: ShowGroup[] = [];
-
-  for (const item of items.value) {
-    if (item.type === 'show') {
-      shows.set(item.id, {
-        ...item,
-        episodeCount: 0,
-        episodes: [],
-      });
-    }
-  }
-
-  for (const item of items.value) {
-    if (item.type === 'episode' && item.parent_id && shows.has(item.parent_id)) {
-      const show = shows.get(item.parent_id)!;
-      show.episodes.push(item);
-      show.episodeCount = show.episodes.length;
-    } else if (item.type !== 'show') {
-      standalone.push({
-        ...item,
-        episodeCount: 0,
-        episodes: [],
-      });
-    }
-  }
-
-  return [...shows.values(), ...standalone];
-});
+const groupedItems = computed<ShowGroup[]>(() => groupAdminMediaItems(items.value, typeFilter.value));
 
 /* =========================
    Data Loading
