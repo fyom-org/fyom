@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -337,6 +338,7 @@ func (db *DB) migrate(ctx context.Context) error {
 
 	migrations := collectMigrations(entries)
 
+	appliedCount := 0
 	for _, m := range migrations {
 		applied, err := db.isMigrationApplied(ctx, m.version)
 		if err != nil {
@@ -350,8 +352,10 @@ func (db *DB) migrate(ctx context.Context) error {
 		if err := db.applyMigration(ctx, fsys, m); err != nil {
 			return err
 		}
+		appliedCount++
 	}
 
+	slog.Info("database migrations complete", "total", len(migrations), "applied_this_run", appliedCount)
 	return nil
 }
 
