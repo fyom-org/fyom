@@ -370,14 +370,14 @@ task build:backend                 # → dist/fyom (frontend embedded)
 ./dist/fyom --mode desktop         # MyGo desktop window, same binary
 ```
 
-Release packages ship the same desktop-tagged binary under two
-names: `fyom` (bare run defaults to serve) and `fyom-desktop`
-(bare run defaults to desktop; the implicit mode is picked from
-the executable name in `cmd/fyom`, and `-mode` still overrides).
-Linux staging hardlinks the second name, macOS zips carry it as a
-symlink to the app binary, and Windows ships a tiny
-`fyom-desktop.exe` launcher that forwards to `fyom.exe --mode
-desktop` — so packages stay single-binary sized.
+Release packages are split by variant: `fyom-server-...` archives
+carry the server binary `fyom` (built without the desktop tag,
+bare run defaults to serve) and `fyom-desktop-...` archives carry
+the desktop binary `fyom-desktop` (desktop-tagged; bare run
+defaults to desktop via executable-name dispatch in `cmd/fyom`,
+and `-mode` overrides either way). The Linux `.deb` is
+desktop-only, and the macOS `.dmg` bundles only the desktop
+`.app`.
 
 The Go binary embeds the built Vue frontend via `//go:embed` in
 `frontend/embed.go`. One binary, one SQLite file — no separate
@@ -402,10 +402,12 @@ staged into tagged GitHub Releases:
 
 | Artifact | Task | Produced by |
 |---|---|---|
-| Linux tarball (`fyom-VERSION-linux-ARCH.tar.gz`, `fyom` + `fyom-desktop` binaries + desktop entry + icon; release ARCH is amd64/arm64, staging dir uses x86_64/arm64) | `task build:tarball` | nix CI job (cross-compiled, CGO off) |
-| Linux `.deb` (`fyom_VERSION_ARCH.deb`, `/usr/bin/fyom` + `/usr/bin/fyom-desktop` + desktop entry + icon; ARCH is amd64/arm64) | `task package:linux:deb` (needs `dpkg-deb`, in the Nix shell) | nix CI job (cross-compiled, CGO off) |
-| macOS app zip + dmg (`fyom-VERSION-macos-ARCH.zip/.dmg`, `fyom.app` bundle plus bare `fyom` server binary; `.icns` generated when `iconutil` is present; ARCH is arm64/x64) | `task package:macos:app` | macOS CI job (cross-compiled, CGO off) |
-| Windows zip (`fyom-VERSION-windows-ARCH.zip` containing `fyom.exe` + `fyom-desktop.exe`) | `task package:windows:zip` | Windows CI job |
+| Linux server tarball (`fyom-server-VERSION-linux-ARCH.tar.gz`, binary `fyom`; ARCH is amd64/arm64) | `FYOM_VARIANT=server task build:tarball` | nix CI job (cross-compiled, CGO off) |
+| Linux desktop tarball (`fyom-desktop-VERSION-linux-ARCH.tar.gz`, `fyom-desktop` + desktop entry + icon) | `FYOM_VARIANT=desktop task build:tarball` | nix CI job (cross-compiled, CGO off) |
+| Linux desktop `.deb` (`fyom-desktop-VERSION-linux-ARCH.deb`, `/usr/bin/fyom-desktop` + desktop entry + icon) | `task package:linux:deb` (needs `dpkg-deb`, in the Nix shell) | nix CI job (cross-compiled, CGO off) |
+| macOS server zip (`fyom-server-VERSION-macos-ARCH.zip`, bare `fyom` binary) | `task package:macos:server` | macOS CI job (cross-compiled, CGO off) |
+| macOS desktop zip + dmg (`fyom-desktop-VERSION-macos-ARCH.zip/.dmg`, `fyom.app` bundle) | `task package:macos:app` | macOS CI job (cross-compiled, CGO off) |
+| Windows zips (`fyom-server-...zip` / `fyom-desktop-...zip`, one binary each) | `FYOM_VARIANT=... task package:windows:zip` | Windows CI job |
 
 Artifact file names embed `VERSION` (Taskfile var, from the git tag
 in CI; `.deb` versions are normalized to start with a digit).

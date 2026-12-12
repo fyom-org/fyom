@@ -214,11 +214,11 @@ Tagged releases on GitHub include desktop binaries for:
 
 | Platform | Assets |
 |---|---|
-| Linux amd64 / arm64 | `fyom-VERSION-linux-ARCH.deb`, `fyom-VERSION-linux-ARCH.tar.gz` |
-| macOS arm64 / Intel (x64) | `fyom-VERSION-macos-ARCH.zip` / `.dmg` (`fyom.app` bundle) |
-| Windows x64 | `fyom-VERSION-windows-x64.zip` (`fyom.exe`) |
+| Linux amd64 / arm64 | `fyom-server-VERSION-linux-ARCH.tar.gz` (server) · `fyom-desktop-VERSION-linux-ARCH.tar.gz` and `fyom-desktop-VERSION-linux-ARCH.deb` (desktop) |
+| macOS arm64 / Intel (x64) | `fyom-server-VERSION-macos-ARCH.zip` (bare server binary) · `fyom-desktop-VERSION-macos-ARCH.zip` / `.dmg` (`fyom.app` bundle) |
+| Windows x64 | `fyom-server-VERSION-windows-x64.zip` (`fyom.exe`) · `fyom-desktop-VERSION-windows-x64.zip` (`fyom-desktop.exe`) |
 
-Every package ships the same binary under two names: `fyom` (bare run starts serve mode) and `fyom-desktop` (bare run opens the desktop window) — pick the one you want; `-mode` overrides either way. On macOS the desktop binary lives inside `fyom.app` and `fyom` next to it is a symlink to it; on Windows `fyom-desktop.exe` is a small launcher forwarding to `fyom.exe --mode desktop`. Linux packages also install a desktop entry launching `fyom-desktop`. macOS bundles are **unsigned**: Gatekeeper warns on first launch (right-click, Open, bypasses). Windows SmartScreen warnings are likewise expected.
+Server and desktop are separate packages — download only the one you need. The server package's `fyom` binary defaults to serve mode; the desktop package's `fyom-desktop` binary defaults to the desktop window (macOS: inside `fyom.app`). Linux desktop packages also install a desktop entry launching `fyom-desktop`. macOS bundles are **unsigned**: Gatekeeper warns on first launch (right-click, Open, bypasses). Windows SmartScreen warnings are likewise expected.
 
 ### Docker
 
