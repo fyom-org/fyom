@@ -43,6 +43,78 @@
         </p>
       </div>
 
+      
+      
+      <div class="settings-section">
+        <h2>{{ $t('admin.settings.oidcTitle') }}</h2>
+        <p class="hint oidc-intro">{{ $t('admin.settings.oidcHint') }}</p>
+
+        <label class="toggle-row">
+          <input v-model="oidc.enabled" type="checkbox" :disabled="saving" />
+          <span>{{ $t('admin.settings.oidcEnabled') }}</span>
+        </label>
+
+        <div class="oidc-row">
+          <label for="oidc-issuer">{{ $t('admin.settings.oidcIssuer') }}</label>
+          <input id="oidc-issuer" v-model="oidc.issuer" type="text" class="oidc-input" :disabled="saving" placeholder="https://issuer.example.com" />
+        </div>
+
+        <div class="oidc-row">
+          <label for="oidc-client-id">{{ $t('admin.settings.oidcClientId') }}</label>
+          <input id="oidc-client-id" v-model="oidc.clientId" type="text" class="oidc-input" :disabled="saving" autocomplete="off" />
+        </div>
+
+        <div class="oidc-row">
+          <label for="oidc-client-secret">{{ $t('admin.settings.oidcClientSecret') }}</label>
+          <input id="oidc-client-secret" v-model="oidc.clientSecret" type="password" class="oidc-input" :disabled="saving" autocomplete="new-password" :placeholder="secretConfigured ? $t('admin.settings.oidcSecretConfigured') : ''" />
+        </div>
+        <p class="hint">{{ $t('admin.settings.oidcSecretHint') }}</p>
+
+        <div class="oidc-row">
+          <label for="oidc-redirect-uri">{{ $t('admin.settings.oidcRedirectUri') }}</label>
+          <input id="oidc-redirect-uri" v-model="oidc.redirectUri" type="text" class="oidc-input" :disabled="saving" placeholder="https://fyom.example.com/api/v1/auth/oidc/callback" />
+        </div>
+        <p class="hint">{{ $t('admin.settings.oidcRedirectHint') }}</p>
+
+        <div class="oidc-row">
+          <label for="oidc-display-name">{{ $t('admin.settings.oidcDisplayName') }}</label>
+          <input id="oidc-display-name" v-model="oidc.displayName" type="text" class="oidc-input" :disabled="saving" />
+        </div>
+
+        <div class="oidc-row">
+          <label for="oidc-scopes">{{ $t('admin.settings.oidcScopes') }}</label>
+          <input id="oidc-scopes" v-model="oidc.scopesText" type="text" class="oidc-input" :disabled="saving" placeholder="openid, profile, email" />
+        </div>
+
+        <label class="toggle-row">
+          <input v-model="oidc.autoRegister" type="checkbox" :disabled="saving" />
+          <span>{{ $t('admin.settings.oidcAutoRegister') }}</span>
+        </label>
+
+        <label class="toggle-row">
+          <input v-model="oidc.linkByVerifiedEmail" type="checkbox" :disabled="saving" />
+          <span>{{ $t('admin.settings.oidcLinkByVerifiedEmail') }}</span>
+        </label>
+        <p class="hint">{{ $t('admin.settings.oidcLinkHint') }}</p>
+
+        <div class="oidc-row">
+          <label for="oidc-username-claim">{{ $t('admin.settings.oidcUsernameClaim') }}</label>
+          <input id="oidc-username-claim" v-model="oidc.usernameClaim" type="text" class="oidc-input" :disabled="saving" placeholder="preferred_username" />
+        </div>
+
+        <div class="oidc-row">
+          <label for="oidc-admin-claim">{{ $t('admin.settings.oidcAdminClaim') }}</label>
+          <input id="oidc-admin-claim" v-model="oidc.adminClaim" type="text" class="oidc-input" :disabled="saving" placeholder="groups" />
+        </div>
+
+        <div class="oidc-row">
+          <label for="oidc-admin-values">{{ $t('admin.settings.oidcAdminValues') }}</label>
+          <input id="oidc-admin-values" v-model="oidc.adminValuesText" type="text" class="oidc-input" :disabled="saving" />
+        </div>
+        <p class="hint">{{ $t('admin.settings.oidcAdminHint') }}</p>
+      </div>
+
+
       <button class="save-btn" :disabled="saving" @click="saveSettings">
         {{ saving ? $t('admin.settings.saving') : $t('admin.settings.saveButton') }}
       </button>
@@ -53,7 +125,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { authRequest } from '@/api/request';
 import { useSystemStore } from '@/stores/system';
@@ -71,6 +143,18 @@ const { t } = useI18n();
 interface SettingsData {
   allow_registration: string;
   default_locale: string;
+  oidc_enabled?: string;
+  oidc_issuer?: string;
+  oidc_client_id?: string;
+  oidc_client_secret_configured?: string;
+  oidc_redirect_uri?: string;
+  oidc_scopes?: string;
+  oidc_display_name?: string;
+  oidc_auto_register?: string;
+  oidc_link_by_verified_email?: string;
+  oidc_username_claim?: string;
+  oidc_admin_claim?: string;
+  oidc_admin_values?: string;
 }
 
 const systemStore = useSystemStore();
@@ -78,11 +162,45 @@ const systemStore = useSystemStore();
 const allowRegistration = ref(false);
 const defaultLocale = ref<string>('en');
 
+const oidc = reactive({
+  enabled: false,
+  issuer: '',
+  clientId: '',
+  clientSecret: '',
+  redirectUri: '',
+  scopesText: '',
+  displayName: '',
+  autoRegister: true,
+  linkByVerifiedEmail: false,
+  usernameClaim: '',
+  adminClaim: '',
+  adminValuesText: '',
+});
+const secretConfigured = ref(false);
+
 const loading = ref(true);
 const saving = ref(false);
 
 const message = ref('');
 const error = ref('');
+
+function parseList(value: string | undefined): string[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item) => typeof item === 'string') as string[];
+  } catch {
+    return [];
+  }
+}
+
+function splitList(text: string): string[] {
+  return text
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
+}
 
 /**
  * The list of locale codes the admin can choose from.
@@ -114,6 +232,20 @@ async function loadSettings(): Promise<void> {
 
     allowRegistration.value = data.allow_registration === 'true';
 
+    oidc.enabled = data.oidc_enabled === 'true';
+    oidc.issuer = data.oidc_issuer ?? '';
+    oidc.clientId = data.oidc_client_id ?? '';
+    oidc.redirectUri = data.oidc_redirect_uri ?? '';
+    oidc.displayName = data.oidc_display_name ?? '';
+    oidc.scopesText = parseList(data.oidc_scopes).join(', ');
+    oidc.autoRegister = data.oidc_auto_register === 'true';
+    oidc.linkByVerifiedEmail = data.oidc_link_by_verified_email === 'true';
+    oidc.usernameClaim = data.oidc_username_claim ?? '';
+    oidc.adminClaim = data.oidc_admin_claim ?? '';
+    oidc.adminValuesText = parseList(data.oidc_admin_values).join(', ');
+    secretConfigured.value = data.oidc_client_secret_configured === 'true';
+    oidc.clientSecret = '';
+
     // Use the backend's default_locale if present and valid, otherwise fall
     // back to the systemStore's value (which defaults to 'en').
     const backendLocale = data.default_locale;
@@ -144,7 +276,24 @@ async function saveSettings(): Promise<void> {
     await authRequest.put<ApiEnvelope<null>>('/admin/settings', {
       allow_registration: allowRegistration.value ? 'true' : 'false',
       default_locale: defaultLocale.value,
+      oidc_enabled: oidc.enabled ? 'true' : 'false',
+      oidc_issuer: oidc.issuer.trim(),
+      oidc_client_id: oidc.clientId.trim(),
+      oidc_client_secret: oidc.clientSecret,
+      oidc_redirect_uri: oidc.redirectUri.trim(),
+      oidc_scopes: JSON.stringify(splitList(oidc.scopesText)),
+      oidc_display_name: oidc.displayName.trim(),
+      oidc_auto_register: oidc.autoRegister ? 'true' : 'false',
+      oidc_link_by_verified_email: oidc.linkByVerifiedEmail ? 'true' : 'false',
+      oidc_username_claim: oidc.usernameClaim.trim(),
+      oidc_admin_claim: oidc.adminClaim.trim(),
+      oidc_admin_values: JSON.stringify(splitList(oidc.adminValuesText)),
     });
+
+    if (oidc.clientSecret !== '') {
+      secretConfigured.value = true;
+      oidc.clientSecret = '';
+    }
 
     message.value = t('admin.settings.saved');
   } catch (err: unknown) {
@@ -281,5 +430,56 @@ h2 {
   margin-top: 12px;
   font-size: 13px;
   color: #4caf50;
+}
+
+.oidc-intro {
+  margin-bottom: 16px;
+}
+
+.oidc-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.oidc-row label {
+  color: #ccccee;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 190px;
+}
+
+.oidc-input {
+  flex: 1;
+  min-height: 36px;
+  padding: 6px 12px;
+  color: #e0e0e0;
+  background: #0f0f1a;
+  border: 1px solid #2a2a3e;
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.oidc-input:focus {
+  outline: 2px solid #6c63ff;
+  outline-offset: 1px;
+  border-color: #6c63ff;
+}
+
+.toggle-row {
+  margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .oidc-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .oidc-row label {
+    min-width: 0;
+  }
 }
 </style>
