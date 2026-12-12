@@ -54,7 +54,9 @@ async function bootstrapApplicationState(): Promise<void> {
     if (localStorage.getItem('token')) {
       await userStore.rehydrateSession();
     } else if (userStore.status === 'unknown') {
-      userStore.setAnonymous();
+      if (!(await userStore.probeGuestSession())) {
+        userStore.setAnonymous();
+      }
     }
   } catch (err) {
     console.error('[main] rehydrateSession failed:', err);

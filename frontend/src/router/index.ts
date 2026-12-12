@@ -322,17 +322,20 @@ async function bootstrapNavigationState(): Promise<void> {
     }
 
     if (userStore.status === 'unknown') {
-      // No persisted token and no desktop auto-auth: anonymous.
+      // No persisted token and no desktop auto-auth: probe for an
+      // enabled guest session before falling back to anonymous.
       // First-run users land on /login and can register there (the
       // first registered account becomes admin while zero users exist).
-      userStore.setAnonymous();
+      if (!(await userStore.probeGuestSession())) {
+        userStore.setAnonymous();
+      }
       return;
     }
 
     if (userStore.status === 'error') {
       const verified = await userStore.verifySession();
 
-      if (!verified && !readPersistedToken()) {
+      if (!verified && !readPersistedToken() && !userStore.isGuest) {
         userStore.setAnonymous();
       }
     }
@@ -354,7 +357,7 @@ function enforceRouteAccess(
 ): RouteLocationRaw | true {
   const userStore = useUserStore();
 
-  if (protectedRoute && !userStore.isAuthenticated) {
+  if (protectedRoute && !userStore.isAuthenticated && !userStore.isGuest) {
     return makeLoginRedirect(to);
   }
 

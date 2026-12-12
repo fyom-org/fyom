@@ -446,6 +446,7 @@ export const useUserStore = defineStore('user', () => {
     isAuthReady,
     isAdmin,
     isGuest,
+    probeGuestSession,
     rehydrateSession,
     verifySession,
     setAuthenticatedSession,

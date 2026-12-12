@@ -162,4 +162,29 @@ describe('resolveNavigationTarget state matrix', () => {
       systemStatus: 'initialized', authStatus: 'authenticated', isAdmin: true, targetPath: '/',
     })).toEqual({ type: 'allow' });
   });
+
+  // 6. initialized + guest (anonymous read-only browsing)
+  it('initialized + guest + / → allow', () => {
+    expect(resolveNavigationTarget({
+      systemStatus: 'initialized', authStatus: 'guest', isAdmin: false, targetPath: '/',
+    })).toEqual({ type: 'allow' });
+  });
+
+  it('initialized + guest + /library → allow', () => {
+    expect(resolveNavigationTarget({
+      systemStatus: 'initialized', authStatus: 'guest', isAdmin: false, targetPath: '/library',
+    })).toEqual({ type: 'allow' });
+  });
+
+  it('initialized + guest + /login → allow', () => {
+    expect(resolveNavigationTarget({
+      systemStatus: 'initialized', authStatus: 'guest', isAdmin: false, targetPath: '/login',
+    })).toEqual({ type: 'allow' });
+  });
+
+  it('initialized + guest + /admin/stats → redirect /', () => {
+    expect(resolveNavigationTarget({
+      systemStatus: 'initialized', authStatus: 'guest', isAdmin: false, targetPath: '/admin/stats',
+    })).toEqual({ type: 'redirect', to: '/' });
+  });
 });
