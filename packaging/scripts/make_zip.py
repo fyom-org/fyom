@@ -25,7 +25,12 @@ def main() -> int:
 
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as zf:
         for arcname, source in pairs:
-            if os.path.isdir(source):
+            if os.path.islink(source):
+                info = zipfile.ZipInfo(arcname)
+                info.create_system = 3
+                info.external_attr = 0o120777 << 16
+                zf.writestr(info, os.readlink(source))
+            elif os.path.isdir(source):
                 for dirpath, _dirnames, filenames in os.walk(source):
                     for name in filenames:
                         full = os.path.join(dirpath, name)
