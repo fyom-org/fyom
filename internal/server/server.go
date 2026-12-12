@@ -146,6 +146,10 @@ func New(
 		cfg.Auth.JWTSecret,
 		cfg.Auth.TokenExpiry,
 	)
+	oidcHandler := handler.NewOIDCHandler(
+		service.NewOIDCService(cfg.Auth.OIDC, authHandler.GetAuthService(), userRepo),
+		cfg.Auth.TokenExpiry*3600,
+	)
 	systemHandler := handler.NewSystemHandler(settingRepo, authHandler.GetAuthService(), userRepo)
 	adminProviderHandler := handler.NewAdminProviderHandler(providerRepo, logger)
 	adminHandler := handler.NewAdminHandler(adminRepo, mediaRepo, settingRepo, libPermRepo, db)
@@ -153,7 +157,7 @@ func New(
 	repairHandler := handler.NewRepairHandler(db, mediaRepo, libRepo, providerRepo)
 	diagHandler := handler.NewDiagHandler(db, FrontendAssetHash(web.Dist))
 
-	registerPublicRoutes(r, healthHandler, systemHandler, authHandler, diagHandler)
+	registerPublicRoutes(r, healthHandler, systemHandler, authHandler, oidcHandler, diagHandler)
 	registerUserRoutes(
 		r,
 		cfg,
@@ -201,6 +205,7 @@ func registerPublicRoutes(
 	healthHandler *handler.HealthHandler,
 	systemHandler *handler.SystemHandler,
 	authHandler *handler.AuthHandler,
+	oidcHandler *handler.OIDCHandler,
 	diagHandler *handler.DiagHandler,
 ) {
 	r.Get("/api/v1/health", healthHandler.Health)
@@ -211,6 +216,10 @@ func registerPublicRoutes(
 
 	r.Post("/api/v1/auth/register", authHandler.Register)
 	r.Post("/api/v1/auth/login", authHandler.Login)
+	r.Get("/api/v1/auth/oidc/config", oidcHandler.Config)
+	r.Get("/api/v1/auth/oidc/login", oidcHandler.Login)
+	r.Get("/api/v1/auth/oidc/callback", oidcHandler.Callback)
+	r.Post("/api/v1/auth/oidc/exchange", oidcHandler.Exchange)
 
 	r.Get("/healthz", diagHandler.Healthz)
 	r.Get("/readyz", diagHandler.Readyz)
