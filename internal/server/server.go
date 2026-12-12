@@ -147,7 +147,7 @@ func New(
 		cfg.Auth.TokenExpiry,
 	)
 	oidcHandler := handler.NewOIDCHandler(
-		service.NewOIDCService(cfg.Auth.OIDC, authHandler.GetAuthService(), userRepo),
+		service.NewOIDCService(cfg.Auth.OIDC, authHandler.GetAuthService(), userRepo, settingRepo),
 		cfg.Auth.TokenExpiry*3600,
 	)
 	systemHandler := handler.NewSystemHandler(settingRepo, authHandler.GetAuthService(), userRepo)

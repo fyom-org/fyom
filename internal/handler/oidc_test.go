@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
@@ -135,7 +136,7 @@ func setupOIDCHandlerServer(t *testing.T, idp *fakeIdPForHandler, enabled bool) 
 		AutoRegister:  true,
 		UsernameClaim: "preferred_username",
 	}
-	oidcHandler := NewOIDCHandler(service.NewOIDCService(cfg, authSvc, userRepo), 86400)
+	oidcHandler := NewOIDCHandler(service.NewOIDCService(cfg, authSvc, userRepo, nil), 86400)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/auth/oidc/config", oidcHandler.Config)
@@ -243,4 +244,41 @@ func TestOIDCHandlerDisabled(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = loginResp.Body.Close() }()
 	require.Equal(t, http.StatusNotFound, loginResp.StatusCode)
+}
+
+func TestAdminSettingsOIDCSecretMasking(t *testing.T) {
+	db, err := repository.Open(filepath.Join(t.TempDir(), "fyom.db"), 0, 0, 0)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	settingRepo := repository.NewSystemSettingRepository(db)
+	ctx := context.Background()
+	require.NoError(t, settingRepo.SetSetting(ctx, "oidc_client_secret", "topsecret"))
+	require.NoError(t, settingRepo.SetSetting(ctx, "oidc_enabled", "true"))
+
+	h := &AdminHandler{settingRepo: settingRepo}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/settings", nil)
+	rec := httptest.NewRecorder()
+	h.GetSettings(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	body := rec.Body.String()
+	require.NotContains(t, body, "topsecret")
+	require.NotContains(t, body, `"oidc_client_secret":`)
+	require.Contains(t, body, `"oidc_client_secret_configured":"true"`)
+
+	put := func(payload string) int {
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/admin/settings", strings.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		h.UpdateSettings(rec, req)
+		return rec.Code
+	}
+	require.Equal(t, http.StatusBadRequest, put(`{"oidc_issuer":"not a url"}`))
+	require.Equal(t, http.StatusBadRequest, put(`{"oidc_enabled":"yes"}`))
+	require.Equal(t, http.StatusBadRequest, put(`{"oidc_unknown_key":"x"}`))
+
+	require.Equal(t, http.StatusNoContent, put(`{"oidc_client_secret":""}`))
+	value, err := settingRepo.GetSetting(ctx, "oidc_client_secret")
+	require.NoError(t, err)
+	require.Equal(t, "topsecret", value)
 }

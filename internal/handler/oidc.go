@@ -12,6 +12,7 @@ import (
 
 	"golang.org/x/oauth2"
 
+	"github.com/fyom/fyom/internal/config"
 	"github.com/fyom/fyom/internal/service"
 	"github.com/fyom/fyom/pkg/errors"
 	"github.com/fyom/fyom/pkg/response"
@@ -37,25 +38,41 @@ func NewOIDCHandler(svc *service.OIDCService, tokenTTLSeconds int) *OIDCHandler 
 	return &OIDCHandler{svc: svc, tokenTTLSeconds: tokenTTLSeconds}
 }
 
-func (h *OIDCHandler) enabled(w http.ResponseWriter, r *http.Request) bool {
-	if h.svc == nil || !h.svc.Enabled() {
+// resolved returns the effective config, or writes 404 when OIDC
+// is not currently usable.
+func (h *OIDCHandler) resolved(w http.ResponseWriter, r *http.Request) (config.OIDC, bool) {
+	if h.svc == nil {
 		response.ErrorCode(w, http.StatusNotFound, errors.CodeResourceNotFound, "")
-		return false
+		return config.OIDC{}, false
 	}
-	return true
+	cfg, enabled := h.svc.EffectiveConfig(r.Context())
+	if !enabled {
+		response.ErrorCode(w, http.StatusNotFound, errors.CodeResourceNotFound, "")
+		return cfg, false
+	}
+	return cfg, true
 }
 
 // Config reports whether OIDC login is available (public, no secrets).
 func (h *OIDCHandler) Config(w http.ResponseWriter, r *http.Request) {
-	if h.svc == nil || !h.svc.Enabled() {
+	if h.svc == nil {
 		response.Success(w, map[string]interface{}{"enabled": false})
 		return
 	}
-	response.Success(w, map[string]interface{}{"enabled": true, "display_name": h.svc.DisplayName()})
+	cfg, enabled := h.svc.EffectiveConfig(r.Context())
+	if !enabled {
+		response.Success(w, map[string]interface{}{"enabled": false})
+		return
+	}
+	name := strings.TrimSpace(cfg.DisplayName)
+	if name == "" {
+		name = "SSO"
+	}
+	response.Success(w, map[string]interface{}{"enabled": true, "display_name": name})
 }
 
-func (h *OIDCHandler) redirectURI(r *http.Request) string {
-	if configured := strings.TrimSpace(h.svc.Config().RedirectURI); configured != "" {
+func (h *OIDCHandler) redirectURI(r *http.Request, cfg config.OIDC) string {
+	if configured := strings.TrimSpace(cfg.RedirectURI); configured != "" {
 		return configured
 	}
 	scheme := "http"
@@ -119,7 +136,8 @@ func (h *OIDCHandler) fail(w http.ResponseWriter, r *http.Request, reason string
 
 // Login starts the OIDC authorization-code flow.
 func (h *OIDCHandler) Login(w http.ResponseWriter, r *http.Request) {
-	if !h.enabled(w, r) {
+	cfg, ok := h.resolved(w, r)
+	if !ok {
 		return
 	}
 	state := randomHex(16)
@@ -130,7 +148,7 @@ func (h *OIDCHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.setOIDCCookies(w, r, state, verifier, nonce)
-	authURL, err := h.svc.AuthorizationURL(r.Context(), h.redirectURI(r), state, nonce, verifier)
+	authURL, err := h.svc.AuthorizationURL(r.Context(), h.redirectURI(r, cfg), state, nonce, verifier)
 	if err != nil {
 		h.fail(w, r, "oidc_discovery_failed", err)
 		return
@@ -141,7 +159,8 @@ func (h *OIDCHandler) Login(w http.ResponseWriter, r *http.Request) {
 // Callback completes the flow and redirects to the login page
 // carrying only a one-time exchange code.
 func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
-	if !h.enabled(w, r) {
+	cfg, ok := h.resolved(w, r)
+	if !ok {
 		return
 	}
 	if qErr := r.URL.Query().Get("error"); qErr != "" {
@@ -166,7 +185,7 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, user, err := h.svc.Exchange(r.Context(), code, verifierCookie.Value, nonceCookie.Value, h.redirectURI(r))
+	token, user, err := h.svc.Exchange(r.Context(), code, verifierCookie.Value, nonceCookie.Value, h.redirectURI(r, cfg))
 	if err != nil {
 		h.fail(w, r, "oidc_exchange_failed", err)
 		return
@@ -180,7 +199,7 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 // Exchange redeems a one-time OIDC handoff code for a session,
 // returning the same payload shape as password login.
 func (h *OIDCHandler) Exchange(w http.ResponseWriter, r *http.Request) {
-	if !h.enabled(w, r) {
+	if _, ok := h.resolved(w, r); !ok {
 		return
 	}
 	var req struct {

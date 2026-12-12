@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -76,6 +77,10 @@ func (h *AdminHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	for _, row := range rows {
 		result[row.Key] = row.Value
 	}
+	// The OIDC client secret is write-only: never return it to the
+	// browser, only report whether one is configured.
+	result["oidc_client_secret_configured"] = strconv.FormatBool(result["oidc_client_secret"] != "")
+	delete(result, "oidc_client_secret")
 	response.Success(w, result)
 }
 
@@ -98,9 +103,21 @@ func (h *AdminHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for key, value := range body {
-		if !allowed[key] && !strings.HasPrefix(key, "library_refresh_interval_") {
+		if oidcSettingKeys[key] {
+			if reason := validateOIDCSetting(key, value); reason != "" {
+				response.ErrorCode(w, http.StatusBadRequest, errors.CodeValidation, "invalid "+key+": "+reason)
+				return
+			}
+		}
+	}
+
+	for key, value := range body {
+		if !allowed[key] && !strings.HasPrefix(key, "library_refresh_interval_") && !oidcSettingKeys[key] {
 			response.ErrorCode(w, http.StatusBadRequest, errors.CodeUnknownSetting, "unknown setting: "+key)
 			return
+		}
+		if key == "oidc_client_secret" && value == "" {
+			continue
 		}
 		if err := h.settingRepo.SetSetting(r.Context(), key, value); err != nil {
 			response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
@@ -108,6 +125,49 @@ func (h *AdminHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	response.NoContent(w)
+}
+
+// oidcSettingKeys are the system_settings keys the admin panel may
+// manage for OIDC login. The client secret is stored here but is
+// write-only over the API (see GetSettings).
+var oidcSettingKeys = map[string]bool{
+	"oidc_enabled":                true,
+	"oidc_issuer":                 true,
+	"oidc_client_id":              true,
+	"oidc_client_secret":          true,
+	"oidc_redirect_uri":           true,
+	"oidc_scopes":                 true,
+	"oidc_display_name":           true,
+	"oidc_auto_register":          true,
+	"oidc_link_by_verified_email": true,
+	"oidc_username_claim":         true,
+	"oidc_admin_claim":            true,
+	"oidc_admin_values":           true,
+}
+
+// validateOIDCSetting returns a rejection reason, or "" when valid.
+func validateOIDCSetting(key, value string) string {
+	switch key {
+	case "oidc_enabled", "oidc_auto_register", "oidc_link_by_verified_email":
+		if value != "true" && value != "false" {
+			return "must be true or false"
+		}
+	case "oidc_issuer", "oidc_redirect_uri":
+		if value != "" {
+			u, err := url.Parse(value)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+				return "must be an http(s) URL"
+			}
+		}
+	case "oidc_scopes", "oidc_admin_values":
+		if value != "" {
+			var arr []string
+			if err := json.Unmarshal([]byte(value), &arr); err != nil {
+				return "must be a JSON array of strings"
+			}
+		}
+	}
+	return ""
 }
 
 // ListMedia returns a paginated, searchable list of all media items (admin).
