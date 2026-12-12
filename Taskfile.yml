@@ -229,13 +229,23 @@ tasks:
           echo "iconutil/sips not found; skipping .icns generation"
         fi
 
-        # Real ZIP via zip/python/bsdtar fallback (GNU tar -a would
+        # Real ZIP via python/zip/bsdtar fallback (GNU tar -a would
         # produce a gzip tarball misnamed .zip on Linux; bsdtar's zip
-        # writer defaults to stored entries, so force deflate there).
-        if command -v zip >/dev/null 2>&1; then
+        # writer defaults to stored entries, so force deflate there.
+        # Python goes first with a runnable probe: its zipfile always
+        # deflates, and the probe skips non-functional python3 stubs
+        # (e.g. the Windows Store shim) that command -v would match.
+        pybin=""
+        for cand in python3 python; do
+          if command -v "$cand" >/dev/null 2>&1 && "$cand" -c "import zipfile" >/dev/null 2>&1; then
+            pybin="$cand"
+            break
+          fi
+        done
+        if [ -n "$pybin" ]; then
+          "$pybin" packaging/scripts/make_zip.py "release/fyom-desktop-${ver}-macos-${arch}.zip" fyom.app "$app"
+        elif command -v zip >/dev/null 2>&1; then
           (cd "$stage_dir" && zip -qr "../fyom-desktop-${ver}-macos-${arch}.zip" fyom.app)
-        elif command -v python3 >/dev/null 2>&1; then
-          python3 packaging/scripts/make_zip.py "release/fyom-desktop-${ver}-macos-${arch}.zip" fyom.app "$app"
         elif tar --version 2>/dev/null | grep -qi bsdtar; then
           tar -a --options zip:compression=deflate -cf "release/fyom-desktop-${ver}-macos-${arch}.zip" -C "$stage_dir" fyom.app
         fi
@@ -280,11 +290,18 @@ tasks:
         cp "$server_bin" "$stage_dir/fyom"
         chmod 755 "$stage_dir/fyom"
 
-        # ZIP via zip/python/bsdtar fallback (see package:macos:app).
-        if command -v zip >/dev/null 2>&1; then
+        # ZIP via python/zip/bsdtar fallback (see package:macos:app).
+        pybin=""
+        for cand in python3 python; do
+          if command -v "$cand" >/dev/null 2>&1 && "$cand" -c "import zipfile" >/dev/null 2>&1; then
+            pybin="$cand"
+            break
+          fi
+        done
+        if [ -n "$pybin" ]; then
+          "$pybin" packaging/scripts/make_zip.py "release/fyom-server-${ver}-macos-${arch}.zip" fyom "$stage_dir/fyom"
+        elif command -v zip >/dev/null 2>&1; then
           (cd "$stage_dir" && zip -qr "../fyom-server-${ver}-macos-${arch}.zip" fyom)
-        elif command -v python3 >/dev/null 2>&1; then
-          python3 packaging/scripts/make_zip.py "release/fyom-server-${ver}-macos-${arch}.zip" fyom "$stage_dir/fyom"
         elif tar --version 2>/dev/null | grep -qi bsdtar; then
           tar -a --options zip:compression=deflate -cf "release/fyom-server-${ver}-macos-${arch}.zip" -C "$stage_dir" fyom
         fi
@@ -328,15 +345,21 @@ tasks:
         rm -rf "$stage" "release/$zip_name"
         mkdir -p "$stage"
         cp "$src_bin" "$stage/$out_name"
-        # ZIP via zip/python/bsdtar fallback (see package:macos:app).
-        # The Windows runner has no zip command and bsdtar defaults to
-        # stored entries, so python is preferred and bsdtar is forced
-        # to deflate.
-        pybin="$(command -v python3 || command -v python || true)"
-        if command -v zip >/dev/null 2>&1; then
-          (cd "$stage" && zip -q "../$zip_name" "$out_name")
-        elif [ -n "$pybin" ]; then
+        # ZIP via python/zip/bsdtar fallback. The Windows runner's zip
+        # writes stored entries and bsdtar defaults to stored too, so
+        # a runnable python (probe below skips the python3 Store stub)
+        # goes first; bsdtar is forced to deflate as last resort.
+        pybin=""
+        for cand in python3 python; do
+          if command -v "$cand" >/dev/null 2>&1 && "$cand" -c "import zipfile" >/dev/null 2>&1; then
+            pybin="$cand"
+            break
+          fi
+        done
+        if [ -n "$pybin" ]; then
           "$pybin" packaging/scripts/make_zip.py "release/$zip_name" "$out_name" "$stage/$out_name"
+        elif command -v zip >/dev/null 2>&1; then
+          (cd "$stage" && zip -q "../$zip_name" "$out_name")
         elif tar --version 2>/dev/null | grep -qi bsdtar; then
           tar -a --options zip:compression=deflate -cf "release/$zip_name" -C "$stage" "$out_name"
         else

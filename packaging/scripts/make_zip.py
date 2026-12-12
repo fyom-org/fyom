@@ -44,6 +44,7 @@ def main() -> int:
 
 def write_with_perm(zf: zipfile.ZipFile, full: str, arc: str) -> None:
     info = zipfile.ZipInfo.from_file(full, arc)
+    info.compress_type = zipfile.ZIP_DEFLATED
     # Preserve unix mode bits (executable bit matters for .app binaries).
     info.external_attr = (os.stat(full).st_mode & 0xFFFF) << 16
     with open(full, "rb") as fh:
