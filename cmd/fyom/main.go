@@ -9,18 +9,34 @@ import (
 	"os"
 
 	"github.com/fyom/fyom/internal/app"
+	"path/filepath"
+	"strings"
 )
 
-// defaultMode is the run mode used when -mode is not given. Release
-// builds set it to desktop for the fyom-desktop variant via
-// -X main.defaultMode=desktop; the server binary keeps serve.
+// defaultMode is the fallback run mode when -mode is not given and
+// the executable name does not select one (see resolveDefaultMode).
+// Release builds may override it via -X main.defaultMode=... .
 var defaultMode = "serve"
+
+// resolveDefaultMode picks the implicit run mode from the executable
+// name: fyom-desktop (optionally .exe) defaults to desktop, anything
+// else uses the build-time defaultMode. Release packages ship the
+// same desktop-tagged binary under both names so users pick by
+// renaming/launching; an explicit -mode flag always wins.
+func resolveDefaultMode(argv0 string) string {
+	name := filepath.Base(strings.ReplaceAll(argv0, "\\", "/"))
+	name = strings.TrimSuffix(name, ".exe")
+	if name == "fyom-desktop" {
+		return "desktop"
+	}
+	return defaultMode
+}
 
 func main() {
 	logLevel := flag.String("log-level", "", "log level: debug, info, warn, error")
 	logFormat := flag.String("log-format", "", "log format: text, json")
 	dbPath := flag.String("db-path", "", "path to sqlite database file")
-	mode := flag.String("mode", defaultMode, "run mode: serve, desktop, repair (one-shot, dry-run unless --apply), or backup (one-shot, requires --backup-path)")
+	mode := flag.String("mode", resolveDefaultMode(os.Args[0]), "run mode: serve, desktop, repair (one-shot, dry-run unless --apply), or backup (one-shot, requires --backup-path)")
 	apply := flag.Bool("apply", false, "repair mode only: actually write fixes (default is dry-run)")
 	libraryID := flag.String("library-id", "", "repair mode only: limit repair to one library")
 	backupPath := flag.String("backup-path", "", "backup mode only: destination file for the SQLite backup (must not exist)")
