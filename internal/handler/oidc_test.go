@@ -25,26 +25,26 @@ import (
 	"github.com/fyom/fyom/internal/service"
 )
 
-// fakeIdPForHandler mirrors the service-level fake but also serves
+// fakeIDPForHandler mirrors the service-level fake but also serves
 // /authorize, capturing the nonce so the issued ID token echoes it.
-type fakeIdPForHandler struct {
+type fakeIDPForHandler struct {
 	server *httptest.Server
 	key    *rsa.PrivateKey
 	nonce  string
 }
 
-func newFakeIdPForHandler(t *testing.T) *fakeIdPForHandler {
+func newFakeIDPForHandler(t *testing.T) *fakeIDPForHandler {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
-	f := &fakeIdPForHandler{key: key}
+	f := &fakeIDPForHandler{key: key}
 
 	mux := http.NewServeMux()
 	srv := httptest.NewServer(mux)
 	f.server = srv
 	t.Cleanup(srv.Close)
 
-	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
 		writeHandlerJSON(t, w, map[string]interface{}{
 			"issuer":                                srv.URL,
 			"authorization_endpoint":                srv.URL + "/authorize",
@@ -56,7 +56,7 @@ func newFakeIdPForHandler(t *testing.T) *fakeIdPForHandler {
 			"response_types_supported":              []string{"code"},
 		})
 	})
-	mux.HandleFunc("/jwks", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/jwks", func(w http.ResponseWriter, _ *http.Request) {
 		pub := key.Public().(*rsa.PublicKey)
 		writeHandlerJSON(t, w, map[string]interface{}{
 			"keys": []interface{}{map[string]interface{}{
@@ -84,7 +84,7 @@ func newFakeIdPForHandler(t *testing.T) *fakeIdPForHandler {
 		target.RawQuery = q.Encode()
 		http.Redirect(w, r, target.String(), http.StatusFound)
 	})
-	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/token", func(w http.ResponseWriter, _ *http.Request) {
 		now := time.Now()
 		claims := jwt.MapClaims{
 			"iss":                srv.URL,
@@ -120,7 +120,7 @@ func writeHandlerJSON(t *testing.T, w http.ResponseWriter, v interface{}) {
 	}
 }
 
-func setupOIDCHandlerServer(t *testing.T, idp *fakeIdPForHandler, enabled bool) *httptest.Server {
+func setupOIDCHandlerServer(t *testing.T, idp *fakeIDPForHandler, enabled bool) *httptest.Server {
 	t.Helper()
 	db, err := repository.Open(filepath.Join(t.TempDir(), "fyom.db"), 0, 0, 0)
 	require.NoError(t, err)
@@ -149,14 +149,14 @@ func setupOIDCHandlerServer(t *testing.T, idp *fakeIdPForHandler, enabled bool) 
 }
 
 func TestOIDCHandlerFullFlow(t *testing.T) {
-	idp := newFakeIdPForHandler(t)
+	idp := newFakeIDPForHandler(t)
 	srv := setupOIDCHandlerServer(t, idp, true)
 
 	jar, err := cookiejar.New(nil)
 	require.NoError(t, err)
 	client := &http.Client{
 		Jar: jar,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		CheckRedirect: func(req *http.Request, _ []*http.Request) error {
 			if req.URL.Path == "/login" {
 				return http.ErrUseLastResponse
 			}
@@ -208,11 +208,11 @@ func TestOIDCHandlerFullFlow(t *testing.T) {
 }
 
 func TestOIDCHandlerStateMismatchRedirectsWithError(t *testing.T) {
-	idp := newFakeIdPForHandler(t)
+	idp := newFakeIDPForHandler(t)
 	srv := setupOIDCHandlerServer(t, idp, true)
 
 	client := &http.Client{
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}
@@ -230,7 +230,7 @@ func TestOIDCHandlerStateMismatchRedirectsWithError(t *testing.T) {
 }
 
 func TestOIDCHandlerDisabled(t *testing.T) {
-	idp := newFakeIdPForHandler(t)
+	idp := newFakeIDPForHandler(t)
 	srv := setupOIDCHandlerServer(t, idp, false)
 
 	resp, err := http.Get(srv.URL + "/api/v1/auth/oidc/config")

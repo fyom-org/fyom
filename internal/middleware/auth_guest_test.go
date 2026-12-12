@@ -61,7 +61,7 @@ func TestGuestAnonymousAccess(t *testing.T) {
 }
 
 func TestRequireNotGuest(t *testing.T) {
-	handler := RequireNotGuest(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := RequireNotGuest(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	serve := func(role string) int {

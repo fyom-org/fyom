@@ -20,7 +20,7 @@ func captureSlog(t *testing.T) *bytes.Buffer {
 
 func TestAuthMiddlewareLogsRejections(t *testing.T) {
 	buf := captureSlog(t)
-	handler := AuthMiddlewareWithUserRepo("test-secret", nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := AuthMiddlewareWithUserRepo("test-secret", nil)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 

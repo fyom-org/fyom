@@ -70,7 +70,7 @@ func seedStatusCatalog(t *testing.T) (context.Context, *UserMediaStatusRepositor
 	return ctx, statusRepo
 }
 
-func byStatusIDs(t *testing.T, ctx context.Context, repo *UserMediaStatusRepository, status string) []string {
+func byStatusIDs(ctx context.Context, t *testing.T, repo *UserMediaStatusRepository, status string) []string {
 	t.Helper()
 	items, _, err := repo.GetItemsByStatus(ctx, "u-1", status, 100, 0, nil)
 	require.NoError(t, err)
@@ -80,20 +80,20 @@ func byStatusIDs(t *testing.T, ctx context.Context, repo *UserMediaStatusReposit
 func TestGetItemsByStatusDerivedShows(t *testing.T) {
 	ctx, repo := seedStatusCatalog(t)
 
-	watching := byStatusIDs(t, ctx, repo, "watching")
+	watching := byStatusIDs(ctx, t, repo, "watching")
 	require.Contains(t, watching, "show-watching")
 	require.NotContains(t, watching, "show-want")
 
-	watched := byStatusIDs(t, ctx, repo, "watched")
+	watched := byStatusIDs(ctx, t, repo, "watched")
 	require.Contains(t, watched, "show-watched")
 	require.Contains(t, watched, "show-future")
 	require.NotContains(t, watched, "show-dropped")
 	require.NotContains(t, watched, "show-watching")
 
-	want := byStatusIDs(t, ctx, repo, "want_to_watch")
+	want := byStatusIDs(ctx, t, repo, "want_to_watch")
 	require.Contains(t, want, "show-want")
 
-	dropped := byStatusIDs(t, ctx, repo, "dropped")
+	dropped := byStatusIDs(ctx, t, repo, "dropped")
 	require.Contains(t, dropped, "show-dropped")
 }
 

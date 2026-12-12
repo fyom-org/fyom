@@ -34,6 +34,7 @@ type OIDCHandler struct {
 	tokenTTLSeconds int
 }
 
+// NewOIDCHandler creates an OIDCHandler.
 func NewOIDCHandler(svc *service.OIDCService, tokenTTLSeconds int) *OIDCHandler {
 	return &OIDCHandler{svc: svc, tokenTTLSeconds: tokenTTLSeconds}
 }

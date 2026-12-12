@@ -55,6 +55,7 @@ type oidcCodeEntry struct {
 // oidcCodeTTL bounds how long a one-time exchange code stays valid.
 const oidcCodeTTL = 5 * time.Minute
 
+// NewOIDCService creates an OIDCService.
 func NewOIDCService(cfg config.OIDC, auth *AuthService, userRepo *repository.UserRepository, settingRepo *repository.SystemSettingRepository) *OIDCService {
 	return &OIDCService{
 		cfg:         cfg,

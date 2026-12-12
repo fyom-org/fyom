@@ -20,27 +20,27 @@ import (
 	"github.com/fyom/fyom/internal/repository"
 )
 
-// fakeIdP serves discovery, JWKS and a token endpoint issuing
+// fakeIDP serves discovery, JWKS and a token endpoint issuing
 // RS256 ID tokens signed with a throwaway key.
-type fakeIdP struct {
+type fakeIDP struct {
 	server *httptest.Server
 	key    *rsa.PrivateKey
 	claims map[string]interface{}
 	nonce  string
 }
 
-func newFakeIdP(t *testing.T, claims map[string]interface{}) *fakeIdP {
+func newFakeIDP(t *testing.T, claims map[string]interface{}) *fakeIDP {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
-	f := &fakeIdP{key: key, claims: claims, nonce: "test-nonce"}
+	f := &fakeIDP{key: key, claims: claims, nonce: "test-nonce"}
 
 	mux := http.NewServeMux()
 	srv := httptest.NewServer(mux)
 	f.server = srv
 	t.Cleanup(srv.Close)
 
-	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(t, w, map[string]interface{}{
 			"issuer":                                srv.URL,
 			"authorization_endpoint":                srv.URL + "/authorize",
@@ -52,7 +52,7 @@ func newFakeIdP(t *testing.T, claims map[string]interface{}) *fakeIdP {
 			"response_types_supported":              []string{"code"},
 		})
 	})
-	mux.HandleFunc("/jwks", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/jwks", func(w http.ResponseWriter, _ *http.Request) {
 		pub := key.Public().(*rsa.PublicKey)
 		writeJSON(t, w, map[string]interface{}{
 			"keys": []interface{}{map[string]interface{}{
@@ -65,7 +65,7 @@ func newFakeIdP(t *testing.T, claims map[string]interface{}) *fakeIdP {
 			}},
 		})
 	})
-	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/token", func(w http.ResponseWriter, _ *http.Request) {
 		now := time.Now()
 		claims := jwt.MapClaims{
 			"iss":   srv.URL,
@@ -102,7 +102,7 @@ func writeJSON(t *testing.T, w http.ResponseWriter, v interface{}) {
 	}
 }
 
-func setupOIDCService(t *testing.T, idp *fakeIdP, mutate func(*config.OIDC)) (*OIDCService, *repository.UserRepository) {
+func setupOIDCService(t *testing.T, idp *fakeIDP, mutate func(*config.OIDC)) (*OIDCService, *repository.UserRepository) {
 	t.Helper()
 	db := openImporterTestDB(t)
 	userRepo := repository.NewUserRepository(db)
@@ -138,7 +138,7 @@ func seedOwner(t *testing.T, userRepo *repository.UserRepository) {
 }
 
 func TestOIDCProvisionNewUser(t *testing.T) {
-	idp := newFakeIdP(t, map[string]interface{}{
+	idp := newFakeIDP(t, map[string]interface{}{
 		"sub":                "sub-1",
 		"preferred_username": "oidcuser",
 		"email":              "oidcuser@example.com",
@@ -158,7 +158,7 @@ func TestOIDCProvisionNewUser(t *testing.T) {
 }
 
 func TestOIDCReturningUser(t *testing.T) {
-	idp := newFakeIdP(t, map[string]interface{}{
+	idp := newFakeIDP(t, map[string]interface{}{
 		"sub":                "sub-1",
 		"preferred_username": "oidcuser",
 	})
@@ -174,7 +174,7 @@ func TestOIDCReturningUser(t *testing.T) {
 }
 
 func TestOIDCFirstUserAdmin(t *testing.T) {
-	idp := newFakeIdP(t, map[string]interface{}{
+	idp := newFakeIDP(t, map[string]interface{}{
 		"sub":                "sub-first",
 		"preferred_username": "firstuser",
 	})
@@ -185,7 +185,7 @@ func TestOIDCFirstUserAdmin(t *testing.T) {
 }
 
 func TestOIDCAdminClaimMapping(t *testing.T) {
-	idp := newFakeIdP(t, map[string]interface{}{
+	idp := newFakeIDP(t, map[string]interface{}{
 		"sub":                "sub-admin",
 		"preferred_username": "groupadmin",
 		"groups":             []interface{}{"users", "fyom-admins"},
@@ -201,7 +201,7 @@ func TestOIDCAdminClaimMapping(t *testing.T) {
 }
 
 func TestOIDCAutoRegisterDisabled(t *testing.T) {
-	idp := newFakeIdP(t, map[string]interface{}{
+	idp := newFakeIDP(t, map[string]interface{}{
 		"sub":                "sub-denied",
 		"preferred_username": "denieduser",
 	})
@@ -215,7 +215,7 @@ func TestOIDCAutoRegisterDisabled(t *testing.T) {
 }
 
 func TestOIDCLinkByVerifiedEmail(t *testing.T) {
-	idp := newFakeIdP(t, map[string]interface{}{
+	idp := newFakeIDP(t, map[string]interface{}{
 		"sub":            "sub-9",
 		"email":          "person@example.com",
 		"email_verified": true,
@@ -246,7 +246,7 @@ func TestOIDCLinkByVerifiedEmail(t *testing.T) {
 }
 
 func TestOIDCNonceMismatchRejected(t *testing.T) {
-	idp := newFakeIdP(t, map[string]interface{}{
+	idp := newFakeIDP(t, map[string]interface{}{
 		"sub":                "sub-nonce",
 		"preferred_username": "nonceuser",
 	})
@@ -259,7 +259,7 @@ func TestOIDCNonceMismatchRejected(t *testing.T) {
 }
 
 func TestOIDCRedeemCodeOneTime(t *testing.T) {
-	idp := newFakeIdP(t, map[string]interface{}{"sub": "sub-code"})
+	idp := newFakeIDP(t, map[string]interface{}{"sub": "sub-code"})
 	svc, _ := setupOIDCService(t, idp, nil)
 
 	code := svc.IssueCode("tok-1", &model.User{ID: "u1", Username: "x", Password: "hash"})
@@ -276,7 +276,7 @@ func TestOIDCRedeemCodeOneTime(t *testing.T) {
 }
 
 func TestOIDCResolvePrecedence(t *testing.T) {
-	idp := newFakeIdP(t, map[string]interface{}{"sub": "sub-resolve"})
+	idp := newFakeIDP(t, map[string]interface{}{"sub": "sub-resolve"})
 	db := openImporterTestDB(t)
 	userRepo := repository.NewUserRepository(db)
 	settingRepo := repository.NewSystemSettingRepository(db)
