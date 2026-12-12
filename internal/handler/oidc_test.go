@@ -282,3 +282,40 @@ func TestAdminSettingsOIDCSecretMasking(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "topsecret", value)
 }
+
+func TestAdminSettingsGuestToggle(t *testing.T) {
+	db, err := repository.Open(filepath.Join(t.TempDir(), "fyom.db"), 0, 0, 0)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	settingRepo := repository.NewSystemSettingRepository(db)
+	userRepo := repository.NewUserRepository(db)
+	ctx := context.Background()
+	require.NoError(t, userRepo.EnsureGuest(ctx))
+
+	h := &AdminHandler{settingRepo: settingRepo, userRepo: userRepo}
+
+	get := func() string {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/settings", nil)
+		rec := httptest.NewRecorder()
+		h.GetSettings(rec, req)
+		require.Equal(t, http.StatusOK, rec.Code)
+		return rec.Body.String()
+	}
+	put := func(payload string) int {
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/admin/settings", strings.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		h.UpdateSettings(rec, req)
+		return rec.Code
+	}
+
+	require.Contains(t, get(), `"guest_enabled":"false"`)
+	require.Equal(t, http.StatusNoContent, put(`{"guest_enabled":"true"}`))
+	require.Contains(t, get(), `"guest_enabled":"true"`)
+	require.Equal(t, http.StatusBadRequest, put(`{"guest_enabled":"yes"}`))
+
+	guest, err := userRepo.GetGuest(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, guest)
+	require.False(t, guest.Disabled)
+}

@@ -20,12 +20,13 @@ type AdminHandler struct {
 	mediaRepo   *repository.MediaRepository
 	settingRepo *repository.SystemSettingRepository
 	libPermRepo *repository.LibraryPermissionRepository
+	userRepo    *repository.UserRepository
 	db          *repository.DB
 }
 
 // NewAdminHandler creates a new AdminHandler.
-func NewAdminHandler(repo *repository.AdminRepository, mediaRepo *repository.MediaRepository, settingRepo *repository.SystemSettingRepository, libPermRepo *repository.LibraryPermissionRepository, db *repository.DB) *AdminHandler {
-	return &AdminHandler{repo: repo, mediaRepo: mediaRepo, settingRepo: settingRepo, libPermRepo: libPermRepo, db: db}
+func NewAdminHandler(repo *repository.AdminRepository, mediaRepo *repository.MediaRepository, settingRepo *repository.SystemSettingRepository, libPermRepo *repository.LibraryPermissionRepository, userRepo *repository.UserRepository, db *repository.DB) *AdminHandler {
+	return &AdminHandler{repo: repo, mediaRepo: mediaRepo, settingRepo: settingRepo, libPermRepo: libPermRepo, userRepo: userRepo, db: db}
 }
 
 // GetStats returns aggregate system statistics.
@@ -81,6 +82,11 @@ func (h *AdminHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	// browser, only report whether one is configured.
 	result["oidc_client_secret_configured"] = strconv.FormatBool(result["oidc_client_secret"] != "")
 	delete(result, "oidc_client_secret")
+	if h.userRepo != nil {
+		if guest, err := h.userRepo.GetGuest(r.Context()); err == nil && guest != nil {
+			result["guest_enabled"] = strconv.FormatBool(!guest.Disabled)
+		}
+	}
 	response.Success(w, result)
 }
 
@@ -109,12 +115,27 @@ func (h *AdminHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		if key == "guest_enabled" && value != "true" && value != "false" {
+			response.ErrorCode(w, http.StatusBadRequest, errors.CodeValidation, "invalid guest_enabled: must be true or false")
+			return
+		}
 	}
 
 	for key, value := range body {
-		if !allowed[key] && !strings.HasPrefix(key, "library_refresh_interval_") && !oidcSettingKeys[key] {
+		if !allowed[key] && !strings.HasPrefix(key, "library_refresh_interval_") && !oidcSettingKeys[key] && key != "guest_enabled" {
 			response.ErrorCode(w, http.StatusBadRequest, errors.CodeUnknownSetting, "unknown setting: "+key)
 			return
+		}
+		if key == "guest_enabled" {
+			if h.userRepo != nil {
+				if guest, err := h.userRepo.GetGuest(r.Context()); err == nil && guest != nil {
+					if err := h.userRepo.SetDisabled(r.Context(), guest.ID, value != "true"); err != nil {
+						response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
+						return
+					}
+				}
+			}
+			continue
 		}
 		if key == "oidc_client_secret" && value == "" {
 			continue

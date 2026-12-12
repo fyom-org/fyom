@@ -124,7 +124,7 @@ func setupAdminMediaTestRouter(t *testing.T) (*repository.DB, *repository.MediaR
 	adminRepo := repository.NewAdminRepository(db)
 	settingRepo := repository.NewSystemSettingRepository(db)
 	libPermRepo := repository.NewLibraryPermissionRepository(db)
-	adminHandler := NewAdminHandler(adminRepo, mediaRepo, settingRepo, libPermRepo, db)
+	adminHandler := NewAdminHandler(adminRepo, mediaRepo, settingRepo, libPermRepo, repository.NewUserRepository(db), db)
 
 	r := chi.NewRouter()
 	r.Use(middleware.ErrorHandler())
@@ -151,7 +151,7 @@ func setupAdminSecurityRouter(t *testing.T) (*repository.DB, *repository.UserRep
 	adminRepo := repository.NewAdminRepository(db)
 	providerRepo := repository.NewProviderRepository(db)
 	mediaRepo := repository.NewMediaRepository(db)
-	adminHandler := NewAdminHandler(adminRepo, mediaRepo, settingRepo, libPermRepo, db)
+	adminHandler := NewAdminHandler(adminRepo, mediaRepo, settingRepo, libPermRepo, userRepo, db)
 	adminLibHandler := NewAdminLibraryHandler(libRepo, providerRepo, libPermRepo)
 	authService := service.NewAuthService(userRepo, libPermRepo, "test-secret", 24)
 	systemHandler := NewSystemHandler(settingRepo, authService, userRepo)

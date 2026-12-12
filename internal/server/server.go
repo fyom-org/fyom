@@ -86,6 +86,10 @@ func New(
 
 	mediaRepo := repository.NewMediaRepository(db)
 	userRepo := repository.NewUserRepository(db)
+
+	if err := userRepo.EnsureGuest(context.Background()); err != nil {
+		logger.Warn("failed to ensure guest user", "err", err)
+	}
 	jobRepo := repository.NewImportJobRepository(db)
 	settingRepo := repository.NewSystemSettingRepository(db)
 	providerRepo := repository.NewProviderRepository(db)
@@ -152,7 +156,7 @@ func New(
 	)
 	systemHandler := handler.NewSystemHandler(settingRepo, authHandler.GetAuthService(), userRepo)
 	adminProviderHandler := handler.NewAdminProviderHandler(providerRepo, logger)
-	adminHandler := handler.NewAdminHandler(adminRepo, mediaRepo, settingRepo, libPermRepo, db)
+	adminHandler := handler.NewAdminHandler(adminRepo, mediaRepo, settingRepo, libPermRepo, userRepo, db)
 	adminLibHandler := handler.NewAdminLibraryHandler(libRepo, providerRepo, libPermRepo)
 	repairHandler := handler.NewRepairHandler(db, mediaRepo, libRepo, providerRepo)
 	diagHandler := handler.NewDiagHandler(db, FrontendAssetHash(web.Dist))
@@ -239,12 +243,12 @@ func registerUserRoutes(
 		r.Use(middleware.ResolvePermissions(libPermRepo))
 
 		r.Get("/api/v1/auth/me", authHandler.Me)
-		r.Put("/api/v1/auth/me/password", authHandler.ChangePassword)
-		r.Put("/api/v1/auth/me/preferences", authHandler.UpdatePreferences)
+		r.With(middleware.RequireNotGuest).Put("/api/v1/auth/me/password", authHandler.ChangePassword)
+		r.With(middleware.RequireNotGuest).Put("/api/v1/auth/me/preferences", authHandler.UpdatePreferences)
 
 		r.Get("/api/v1/libraries", mediaHandler.GetLibraries)
 		r.Get("/api/v1/media/external-players", mediaHandler.ListExternalPlayers)
-		r.Post("/api/v1/media/{id}/external-play", mediaHandler.ExternalPlay)
+		r.With(middleware.RequireNotGuest).Post("/api/v1/media/{id}/external-play", mediaHandler.ExternalPlay)
 
 		r.Get("/api/v1/library", mediaHandler.List)
 		r.Get("/api/v1/library/continue", mediaHandler.GetContinueWatching)
@@ -254,9 +258,9 @@ func registerUserRoutes(
 		r.Get("/api/v1/library/{id}/episodes", mediaHandler.ListEpisodes)
 		r.Get("/api/v1/library/{id}", mediaHandler.Get)
 
-		r.Put("/api/v1/media/{id}/progress", mediaHandler.UpdateProgress)
+		r.With(middleware.RequireNotGuest).Put("/api/v1/media/{id}/progress", mediaHandler.UpdateProgress)
 		r.Get("/api/v1/media/{id}/progress", mediaHandler.GetProgress)
-		r.Put("/api/v1/media/{id}/status", mediaHandler.SetStatus)
+		r.With(middleware.RequireNotGuest).Put("/api/v1/media/{id}/status", mediaHandler.SetStatus)
 		r.Get("/api/v1/media/{id}/status", mediaHandler.GetStatus)
 		r.Get("/api/v1/media/{id}/subtitles", mediaHandler.ListSubtitles)
 		r.Get("/api/v1/media/{id}/subtitles/{index}", mediaHandler.ServeSubtitle)

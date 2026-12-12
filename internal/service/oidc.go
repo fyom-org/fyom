@@ -303,7 +303,7 @@ func (s *OIDCService) Exchange(ctx context.Context, code, verifier, nonce, redir
 
 	if eff.LinkByVerifiedEmail {
 		if email := claimString(claims, "email"); email != "" && claimBool(claims, "email_verified") {
-			if existing, lookupErr := s.userRepo.GetByUsername(ctx, email); lookupErr == nil && existing != nil {
+			if existing, lookupErr := s.userRepo.GetByUsername(ctx, email); lookupErr == nil && existing != nil && !existing.IsGuest() {
 				if err := s.userRepo.SetOIDCIdentity(ctx, existing.ID, issuer, subject); err != nil {
 					return "", nil, fmt.Errorf("link oidc identity: %w", err)
 				}
@@ -400,7 +400,7 @@ func (s *OIDCService) deriveUsername(cfg config.OIDC, claims map[string]interfac
 	candidates = append(candidates, claimString(claims, "name"))
 
 	for _, candidate := range candidates {
-		if sanitized := sanitizeUsername(candidate); sanitized != "" {
+		if sanitized := sanitizeUsername(candidate); sanitized != "" && !strings.EqualFold(sanitized, "guest") {
 			return sanitized
 		}
 	}

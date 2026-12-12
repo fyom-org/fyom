@@ -51,6 +51,19 @@ func AuthMiddlewareWithUserRepo(jwtSecret string, userRepo *repository.UserRepos
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" {
+				if userRepo != nil {
+					if guest, gerr := userRepo.GetGuest(r.Context()); gerr == nil && guest != nil {
+						if guest.Disabled {
+							slog.Warn("auth_rejected", "reason", "guest_disabled", "path", r.URL.Path)
+						} else {
+							ctx := context.WithValue(r.Context(), keyUserID, guest.ID)
+							ctx = context.WithValue(ctx, keyUsername, guest.Username)
+							ctx = context.WithValue(ctx, keyRole, guest.Role)
+							next.ServeHTTP(w, r.WithContext(ctx))
+							return
+						}
+					}
+				}
 				slog.Warn("auth_rejected", "reason", "missing_auth_header", "path", r.URL.Path)
 				response.ErrorCode(w, http.StatusUnauthorized, errors.CodeMissingAuthHeader, "")
 				return
@@ -92,6 +105,11 @@ func AuthMiddlewareWithUserRepo(jwtSecret string, userRepo *repository.UserRepos
 					response.ErrorCode(w, http.StatusUnauthorized, errors.CodeUnauthorized, "")
 					return
 				}
+				if user.Disabled {
+					slog.Warn("auth_rejected", "reason", "user_disabled", "path", r.URL.Path, "user_id", user.ID)
+					response.ErrorCode(w, http.StatusUnauthorized, errors.CodeUnauthorized, "")
+					return
+				}
 				ctx := context.WithValue(r.Context(), keyUserID, user.ID)
 				ctx = context.WithValue(ctx, keyUsername, user.Username)
 				ctx = context.WithValue(ctx, keyRole, user.Role)
@@ -119,6 +137,20 @@ func RequireAdmin(next http.Handler) http.Handler {
 		if roleStr != "admin" {
 			slog.Warn("rbac_rejected", "role", roleStr, "path", r.URL.Path)
 			response.ErrorCode(w, http.StatusForbidden, errors.CodeAdminRoleRequired, "")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// RequireNotGuest rejects write operations for the guest account.
+// Must be used after AuthMiddleware on user-group write routes: the
+// guest is a read-only browsing identity.
+func RequireNotGuest(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if GetRole(r) == "guest" {
+			slog.Warn("rbac_rejected", "reason", "guest_write", "path", r.URL.Path)
+			response.ErrorCode(w, http.StatusForbidden, errors.CodeForbidden, "")
 			return
 		}
 		next.ServeHTTP(w, r)

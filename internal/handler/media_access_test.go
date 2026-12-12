@@ -179,7 +179,7 @@ func setupMediaAccessRouter(t *testing.T) *mediaAccessFixtures {
 	reg.Register(provider.NewLocalProvider(signer))
 
 	mediaHandler := NewMediaHandler(reg, db, mediaRepo, jobRepo, providerRepo, libRepo, statusRepo, slog.Default(), &mockRefreshCoordinator{})
-	adminHandler := NewAdminHandler(repository.NewAdminRepository(db), mediaRepo, repository.NewSystemSettingRepository(db), libPermRepo, db)
+	adminHandler := NewAdminHandler(repository.NewAdminRepository(db), mediaRepo, repository.NewSystemSettingRepository(db), libPermRepo, repository.NewUserRepository(db), db)
 
 	// Router mirrors internal/server/server.go registerUserRoutes +
 	// registerPresignedMediaRoutes exactly (including route ordering, since chi

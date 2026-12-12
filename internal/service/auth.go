@@ -4,6 +4,7 @@ package service
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/fyom/fyom/internal/model"
@@ -39,6 +40,10 @@ func bytesToStr(b []byte) string {
 // The first user (count == 0) is automatically assigned the "admin" role.
 func (s *AuthService) Register(ctx context.Context, username, password string) (*model.User, error) {
 	if username == "" || password == "" {
+		return nil, errors.Wrap(nil, errors.ErrValidation)
+	}
+
+	if strings.EqualFold(strings.TrimSpace(username), "guest") {
 		return nil, errors.Wrap(nil, errors.ErrValidation)
 	}
 
@@ -98,6 +103,10 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (str
 		return "", nil, errors.Wrap(err, errors.ErrInternal)
 	}
 	if user == nil {
+		return "", nil, errors.NewWithCode(http.StatusUnauthorized, errors.CodeInvalidCredentials, "")
+	}
+
+	if user.Disabled || user.Role == "guest" {
 		return "", nil, errors.NewWithCode(http.StatusUnauthorized, errors.CodeInvalidCredentials, "")
 	}
 
