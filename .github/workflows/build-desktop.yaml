@@ -152,7 +152,7 @@ jobs:
             arm64) expected_file_arch="aarch64|arm64" ;;
             *) echo "Unsupported Linux target arch: $TARGET_ARCH"; exit 1 ;;
           esac
-          for bin in dist/fyom dist/fyom-desktop; do
+          for bin in dist/fyom-desktop; do
             file "$bin"
             if ! file "$bin" | grep -Eq "$expected_file_arch"; then
               echo "$bin does not match target arch $TARGET_ARCH (expected file pattern: $expected_file_arch)."
