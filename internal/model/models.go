@@ -8,6 +8,8 @@ type User struct {
 	Password          string `json:"-" db:"password"`
 	Role              string `json:"role" db:"role"`
 	PreferredLanguage string `json:"preferred_language" db:"preferred_language"`
+	OIDCIssuer        string `json:"-" db:"oidc_issuer"`
+	OIDCSubject       string `json:"-" db:"oidc_subject"`
 	CreatedAt         string `json:"created_at" db:"created_at"`
 	UpdatedAt         string `json:"updated_at" db:"updated_at"`
 }

@@ -34,6 +34,26 @@ type Auth struct {
 	JWTSecret     string `koanf:"jwt_secret"`
 	TokenExpiry   int    `koanf:"token_expiry_hours"`
 	RefreshExpiry int    `koanf:"refresh_expiry_hours"`
+	OIDC          OIDC   `koanf:"oidc"`
+}
+
+// OIDC holds optional OIDC single sign-on configuration. Disabled
+// unless Enabled is true and Issuer/ClientID are set. The client
+// secret should come from FYOM_AUTH_OIDC_CLIENT_SECRET, not the
+// committed config file.
+type OIDC struct {
+	Enabled             bool     `koanf:"enabled"`
+	Issuer              string   `koanf:"issuer"`
+	ClientID            string   `koanf:"client_id"`
+	ClientSecret        string   `koanf:"client_secret"`
+	RedirectURI         string   `koanf:"redirect_uri"`
+	Scopes              []string `koanf:"scopes"`
+	DisplayName         string   `koanf:"display_name"`
+	AutoRegister        bool     `koanf:"auto_register"`
+	LinkByVerifiedEmail bool     `koanf:"link_by_verified_email"`
+	UsernameClaim       string   `koanf:"username_claim"`
+	AdminClaim          string   `koanf:"admin_claim"`
+	AdminValues         []string `koanf:"admin_values"`
 }
 
 // Log holds logging configuration.
@@ -68,6 +88,16 @@ var envKeyMap = map[string]string{
 	"FYOM_AUTH_JWT_SECRET":                    "auth.jwt_secret",
 	"FYOM_AUTH_TOKEN_EXPIRY_HOURS":            "auth.token_expiry_hours",
 	"FYOM_AUTH_REFRESH_EXPIRY_HOURS":          "auth.refresh_expiry_hours",
+	"FYOM_AUTH_OIDC_ENABLED":                  "auth.oidc.enabled",
+	"FYOM_AUTH_OIDC_ISSUER":                   "auth.oidc.issuer",
+	"FYOM_AUTH_OIDC_CLIENT_ID":                "auth.oidc.client_id",
+	"FYOM_AUTH_OIDC_CLIENT_SECRET":            "auth.oidc.client_secret",
+	"FYOM_AUTH_OIDC_REDIRECT_URI":             "auth.oidc.redirect_uri",
+	"FYOM_AUTH_OIDC_DISPLAY_NAME":             "auth.oidc.display_name",
+	"FYOM_AUTH_OIDC_AUTO_REGISTER":            "auth.oidc.auto_register",
+	"FYOM_AUTH_OIDC_LINK_BY_VERIFIED_EMAIL":   "auth.oidc.link_by_verified_email",
+	"FYOM_AUTH_OIDC_USERNAME_CLAIM":           "auth.oidc.username_claim",
+	"FYOM_AUTH_OIDC_ADMIN_CLAIM":              "auth.oidc.admin_claim",
 }
 
 // Load reads configuration from file, env, and defaults using Koanf.
@@ -104,6 +134,11 @@ func Load(cfgPath string) (*Config, error) {
 		"auth.jwt_secret":                    "", // empty = resolved at startup (see resolveJWTSecret in internal/app)
 		"auth.token_expiry_hours":            24,
 		"auth.refresh_expiry_hours":          168,
+		"auth.oidc.enabled":                  false,
+		"auth.oidc.scopes":                   []string{"openid", "profile", "email"},
+		"auth.oidc.display_name":             "SSO",
+		"auth.oidc.auto_register":            true,
+		"auth.oidc.username_claim":           "preferred_username",
 		"log.level":                          "info",
 		"log.format":                         "json",
 	}
