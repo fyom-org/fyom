@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { login, exchangeOIDCCode, getMe, changePassword, updatePreferences, type User } from '@/api/auth';
 import { setGlobalLocale, isSupportedLocale } from '@/composables/useLocale';
 
-export type AuthStatus = 'unknown' | 'rehydrating' | 'authenticated' | 'anonymous' | 'error';
+export type AuthStatus = 'unknown' | 'rehydrating' | 'authenticated' | 'guest' | 'anonymous' | 'error';
 
 interface AuthEventDetail {
   status?: number;
@@ -66,7 +66,10 @@ export const useUserStore = defineStore('user', () => {
 
   const isAuthReady = computed(() => {
     return (
-      status.value === 'authenticated' || status.value === 'anonymous' || status.value === 'error'
+      status.value === 'authenticated' ||
+      status.value === 'guest' ||
+      status.value === 'anonymous' ||
+      status.value === 'error'
     );
   });
 
@@ -76,6 +79,10 @@ export const useUserStore = defineStore('user', () => {
     const role = user.value?.role?.toLowerCase();
 
     return role === 'admin' || role === 'owner';
+  });
+
+  const isGuest = computed(() => {
+    return status.value === 'guest' && user.value?.role?.toLowerCase() === 'guest';
   });
 
   let rehydrationPromise: Promise<void> | null = null;
@@ -153,6 +160,30 @@ export const useUserStore = defineStore('user', () => {
     clearPersistedToken();
   }
 
+  function setGuestSession(guestUser: User): void {
+    token.value = null;
+    user.value = guestUser;
+    status.value = 'guest';
+    lastAuthError.value = '';
+  }
+
+  /**
+   * Probe for the anonymous guest session: GET /auth/me without a
+   * token returns the guest account when guest browsing is enabled.
+   */
+  async function probeGuestSession(): Promise<boolean> {
+    try {
+      const me = await getMe();
+      if (me.role?.toLowerCase() === 'guest') {
+        setGuestSession(me);
+        return true;
+      }
+    } catch {
+      // Guest browsing disabled or backend unavailable: anonymous.
+    }
+    return false;
+  }
+
   function clearStaleSession(): void {
     token.value = null;
     user.value = null;
@@ -185,6 +216,9 @@ export const useUserStore = defineStore('user', () => {
       const persisted = readPersistedToken();
 
       if (!persisted) {
+        if (await probeGuestSession()) {
+          return;
+        }
         setAnonymous();
         return;
       }
@@ -249,6 +283,9 @@ export const useUserStore = defineStore('user', () => {
       const persisted = readPersistedToken();
 
       if (!persisted) {
+        if (await probeGuestSession()) {
+          return false;
+        }
         clearStaleSession();
         return false;
       }
@@ -408,6 +445,7 @@ export const useUserStore = defineStore('user', () => {
     isAuthenticated,
     isAuthReady,
     isAdmin,
+    isGuest,
     rehydrateSession,
     verifySession,
     setAuthenticatedSession,

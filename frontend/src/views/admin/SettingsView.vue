@@ -19,6 +19,18 @@
       </div>
 
       <div class="settings-section">
+        <h2>{{ $t('admin.settings.guestTitle') }}</h2>
+
+        <label class="toggle-row">
+          <input v-model="guestEnabled" type="checkbox" :disabled="saving" />
+          <span>{{ $t('admin.settings.guestEnabled') }}</span>
+        </label>
+
+        <p class="hint">{{ $t('admin.settings.guestHint') }}</p>
+        <p class="hint">{{ $t('admin.settings.guestLibrariesHint') }}</p>
+      </div>
+
+      <div class="settings-section">
         <h2>{{ $t('admin.settings.systemDefaultLanguage') }}</h2>
 
         <div class="locale-row">
@@ -155,12 +167,14 @@ interface SettingsData {
   oidc_username_claim?: string;
   oidc_admin_claim?: string;
   oidc_admin_values?: string;
+  guest_enabled?: string;
 }
 
 const systemStore = useSystemStore();
 
 const allowRegistration = ref(false);
 const defaultLocale = ref<string>('en');
+const guestEnabled = ref(false);
 
 const oidc = reactive({
   enabled: false,
@@ -231,6 +245,7 @@ async function loadSettings(): Promise<void> {
     const data = res.data.data;
 
     allowRegistration.value = data.allow_registration === 'true';
+    guestEnabled.value = data.guest_enabled === 'true';
 
     oidc.enabled = data.oidc_enabled === 'true';
     oidc.issuer = data.oidc_issuer ?? '';
@@ -276,6 +291,7 @@ async function saveSettings(): Promise<void> {
     await authRequest.put<ApiEnvelope<null>>('/admin/settings', {
       allow_registration: allowRegistration.value ? 'true' : 'false',
       default_locale: defaultLocale.value,
+      guest_enabled: guestEnabled.value ? 'true' : 'false',
       oidc_enabled: oidc.enabled ? 'true' : 'false',
       oidc_issuer: oidc.issuer.trim(),
       oidc_client_id: oidc.clientId.trim(),

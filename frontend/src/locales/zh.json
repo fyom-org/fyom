@@ -510,7 +510,11 @@
       "oidcUsernameClaim": "用户名 claim",
       "oidcAdminClaim": "管理员 claim",
       "oidcAdminValues": "管理员 claim 值（逗号分隔）",
-      "oidcAdminHint": "claim 命中任一值的用户在创建时成为管理员。留空则不以 claim 授予管理员。"
+      "oidcAdminHint": "claim 命中任一值的用户在创建时成为管理员。留空则不以 claim 授予管理员。",
+      "guestTitle": "游客访问",
+      "guestEnabled": "启用游客浏览",
+      "guestHint": "启用后，无账号者可只读浏览授予游客用户的媒体库。默认禁用。",
+      "guestLibrariesHint": "在权限页面为游客用户授予媒体库。"
     },
     "missing": {
       "title": "缺失项",

@@ -10,7 +10,7 @@
           {{ $t('player.retry') }}
         </button>
         <button
-          v-if="isDesktop"
+          v-if="isDesktop && !userStore.isGuest"
           type="button"
           :disabled="externalBusy"
           class="error-btn"
@@ -428,10 +428,12 @@ import { resolveResourceUrl } from '@/lib/runtime/resource';
 import { pickDefaultExternalSubtitle } from '@/lib/player/externalSubtitle';
 import { probePlaybackCapability, probeWebGL2InWorker, type MissingCapability } from '@/lib/player/capability';
 import { isDesktopMode } from '@/lib/runtime/env';
+import { useUserStore } from '@/stores/user';
 
 const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
+const userStore = useUserStore();
 
 const mediaId = computed(() => {
   const id = route.params.id;
@@ -557,7 +559,7 @@ function updateMediaInfo(info: MediaInfo): void {
 }
 
 async function markPlayed(): Promise<void> {
-  if (markedPlayed || !mediaId.value) return;
+  if (markedPlayed || !mediaId.value || userStore.isGuest) return;
 
   markedPlayed = true;
   try {
@@ -695,6 +697,7 @@ function reloadCurrentMedia(): void {
 }
 
 async function launchExternalFromPlayer(): Promise<void> {
+  if (userStore.isGuest) return;
   if (externalBusy.value) return;
   if (!mediaId.value) return;
   externalBusy.value = true;

@@ -143,7 +143,7 @@
               {{ versionLabel(version) }}
             </button>
           </section>
-          <section v-if="showExternalPicker" class="versions-section" aria-label="External players">
+          <section v-if="showExternalPicker && !userStore.isGuest" class="versions-section" aria-label="External players">
             <button
               v-for="player in externalPlayers"
               :key="player.id"
@@ -161,7 +161,7 @@
             {{ resumeLabel }}
           </p>
 
-          <section class="status-row" aria-label="Media status">
+          <section v-if="!userStore.isGuest" class="status-row" aria-label="Media status">
             <span class="status-label">{{ $t('library.markAs') }}</span>
             <button
               v-for="status in statusOptions"
@@ -340,6 +340,9 @@ import { resolveResourceUrl } from '@/lib/runtime/resource';
 import { isDesktopMode } from '@/lib/runtime/env';
 import { probeCodecSupport } from '@/lib/player/codecSupport';
 import { useLocaleFormat } from '@/composables/useLocaleFormat';
+import { useUserStore } from '@/stores/user';
+
+const userStore = useUserStore();
 
 interface CastMember {
   name: string;
@@ -520,6 +523,7 @@ async function toggleExternalPicker(): Promise<void> {
 
 async function launchExternal(playerId: string): Promise<void> {
   if (externalBusy.value) return;
+  if (userStore.isGuest) return;
   if (!item.value) return;
   externalBusy.value = true;
   try {
@@ -881,7 +885,7 @@ async function fetchProgressSafely(id: string, generation: number): Promise<void
 }
 
 async function setStatus(status: MediaStatus): Promise<void> {
-  if (!item.value || statusSaving.value || userStatus.value === status) return;
+  if (!item.value || statusSaving.value || userStatus.value === status || userStore.isGuest) return;
 
   const previousStatus = userStatus.value;
 

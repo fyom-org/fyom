@@ -44,6 +44,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
+import { useUserStore } from '@/stores/user';
 import { useNotifications } from '@/composables/useNotifications';
 import {
   setMediaStatus,
@@ -55,6 +56,7 @@ import {
 } from '@/api/library';
 import { resolveResourceUrl } from '@/lib/runtime/resource';
 const { notifyApiError } = useNotifications();
+const userStore = useUserStore();
 
 const props = defineProps<{
   item: {
@@ -111,6 +113,7 @@ const statusEmoji = computed(() => {
 const STATUS_CYCLE = [STATUS_NONE, STATUS_WANT, STATUS_WATCHING, STATUS_WATCHED, STATUS_DROPPED];
 
 async function cycleStatus() {
+  if (userStore.isGuest) return;
   const current = props.item.user_status || STATUS_NONE;
   const idx = STATUS_CYCLE.indexOf(current);
   const next = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];

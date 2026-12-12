@@ -510,7 +510,11 @@
       "oidcUsernameClaim": "Username claim",
       "oidcAdminClaim": "Admin claim",
       "oidcAdminValues": "Admin values (comma-separated)",
-      "oidcAdminHint": "Users whose claim contains one of these values become admins on provisioning. Leave empty to grant no admin by claim."
+      "oidcAdminHint": "Users whose claim contains one of these values become admins on provisioning. Leave empty to grant no admin by claim.",
+      "guestTitle": "Guest Access",
+      "guestEnabled": "Enable guest browsing",
+      "guestHint": "When enabled, anyone without an account can browse the libraries granted to the guest user in read-only mode. Disabled by default.",
+      "guestLibrariesHint": "Grant libraries to the guest user on the Permissions page."
     },
     "missing": {
       "title": "Missing Items",

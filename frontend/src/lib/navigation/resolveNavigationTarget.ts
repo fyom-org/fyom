@@ -6,6 +6,7 @@ export type ResolvableAuthStatus =
   | 'unknown'
   | 'rehydrating'
   | 'authenticated'
+  | 'guest'
   | 'anonymous'
   | 'error';
 
@@ -95,6 +96,13 @@ export function resolveNavigationTarget(input: ResolveNavigationInput): RouteDec
     };
   }
 
+  if (authStatus === 'guest') {
+    if (adminRoute) {
+      return { type: 'redirect', to: HOME_PATH };
+    }
+    return { type: 'allow' };
+  }
+
   if (authStatus === 'anonymous') {
     if (guestRoute) {
       return {
@@ -147,6 +155,7 @@ function normalizeAuthStatus(status: string): ResolvableAuthStatus | 'unsupporte
     case 'unknown':
     case 'rehydrating':
     case 'authenticated':
+    case 'guest':
     case 'anonymous':
     case 'error':
       return status;
