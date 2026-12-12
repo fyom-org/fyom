@@ -132,7 +132,8 @@ jobs:
           nix develop --command bash -lc '
             set -euo pipefail
             task package:linux:deb
-            task build:tarball
+            FYOM_VARIANT=server task build:tarball
+            FYOM_VARIANT=desktop task build:tarball
           '
 
       - name: Collect and normalize Linux assets
@@ -152,7 +153,7 @@ jobs:
             arm64) expected_file_arch="aarch64|arm64" ;;
             *) echo "Unsupported Linux target arch: $TARGET_ARCH"; exit 1 ;;
           esac
-          for bin in dist/fyom-desktop; do
+          for bin in dist/fyom dist/fyom-desktop; do
             file "$bin"
             if ! file "$bin" | grep -Eq "$expected_file_arch"; then
               echo "$bin does not match target arch $TARGET_ARCH (expected file pattern: $expected_file_arch)."
@@ -164,23 +165,19 @@ jobs:
           rm -rf release-assets
           mkdir -p release-assets
 
-          mapfile -t deb_files < <(find release -maxdepth 1 -type f -name '*.deb' -print)
-          mapfile -t tar_files < <(find release -maxdepth 1 -type f -name '*.tar.gz' -print)
+          mapfile -t deb_files < <(find release -maxdepth 1 -type f -name 'fyom-desktop-*.deb' -print)
+          mapfile -t server_tars < <(find release -maxdepth 1 -type f -name 'fyom-server-*.tar.gz' -print)
+          mapfile -t desktop_tars < <(find release -maxdepth 1 -type f -name 'fyom-desktop-*.tar.gz' -print)
 
-          if [ "${#deb_files[@]}" -ne 1 ]; then
-            echo "Expected exactly one Linux .deb package, found ${#deb_files[@]}."
-            printf '%s\n' "${deb_files[@]}"
+          if [ "${#deb_files[@]}" -ne 1 ] || [ "${#server_tars[@]}" -ne 1 ] || [ "${#desktop_tars[@]}" -ne 1 ]; then
+            echo "Expected one desktop .deb and server+desktop .tar.gz archives."
+            printf 'deb: %s\nserver tar: %s\ndesktop tar: %s\n' "${deb_files[@]:-}" "${server_tars[@]:-}" "${desktop_tars[@]:-}"
             exit 1
           fi
 
-          if [ "${#tar_files[@]}" -ne 1 ]; then
-            echo "Expected exactly one Linux .tar.gz archive, found ${#tar_files[@]}."
-            printf '%s\n' "${tar_files[@]}"
-            exit 1
-          fi
-
-          cp "${deb_files[0]}" "release-assets/${asset_prefix}.deb"
-          cp "${tar_files[0]}" "release-assets/${asset_prefix}.tar.gz"
+          cp "${deb_files[0]}" "release-assets/fyom-desktop-${version}-linux-${TARGET_ARCH}.deb"
+          cp "${server_tars[0]}" "release-assets/fyom-server-${version}-linux-${TARGET_ARCH}.tar.gz"
+          cp "${desktop_tars[0]}" "release-assets/fyom-desktop-${version}-linux-${TARGET_ARCH}.tar.gz"
 
           ls -lah release-assets
 
@@ -261,6 +258,7 @@ jobs:
         run: |
           set -euo pipefail
           task package:macos:app
+          task package:macos:server
 
       - name: Collect and normalize macOS assets
         shell: bash
@@ -281,7 +279,7 @@ jobs:
             arm64) expected_file_arch="arm64" ;;
             *) echo "Unsupported macOS target arch: $TARGET_GOARCH"; exit 1 ;;
           esac
-          for bin in "release/macos-stage/fyom.app/Contents/MacOS/fyom" "release/macos-stage/fyom"; do
+          for bin in "release/macos-stage/fyom.app/Contents/MacOS/fyom-desktop" "release/macos-server-stage/fyom"; do
             file "$bin"
             if ! file "$bin" | grep -Eq "$expected_file_arch"; then
               echo "$bin does not match target arch $TARGET_GOARCH (expected file pattern: $expected_file_arch)."
@@ -289,26 +287,20 @@ jobs:
             fi
           done
 
-          asset_prefix="fyom-${version}-macos-${asset_architecture}"
-
           rm -rf release-assets
           mkdir -p release-assets
 
           # macOS ships Bash 3.2, which does not provide mapfile/readarray.
-          # nullglob ensures an unmatched pattern expands to an empty array.
           shopt -s nullglob
 
-          zip_files=(release/*-macos-*.zip)
-          dmg_files=(release/*-macos-*.dmg)
+          server_zips=(release/fyom-server-*-macos-*.zip)
+          desktop_zips=(release/fyom-desktop-*-macos-*.zip)
+          dmg_files=(release/fyom-desktop-*-macos-*.dmg)
 
-          echo "Found ${#zip_files[@]} macOS ZIP archive(s)."
-          printf 'ZIP: %s\n' "${zip_files[@]:-}"
+          echo "Found ${#server_zips[@]} server ZIP, ${#desktop_zips[@]} desktop ZIP, ${#dmg_files[@]} DMG."
 
-          echo "Found ${#dmg_files[@]} macOS DMG image(s)."
-          printf 'DMG: %s\n' "${dmg_files[@]:-}"
-
-          if [ "${#zip_files[@]}" -ne 1 ]; then
-            echo "Expected exactly one macOS .zip archive, found ${#zip_files[@]}."
+          if [ "${#server_zips[@]}" -ne 1 ] || [ "${#desktop_zips[@]}" -ne 1 ]; then
+            echo "Expected exactly one server and one desktop macOS .zip archive."
             exit 1
           fi
 
@@ -317,10 +309,11 @@ jobs:
             exit 1
           fi
 
-          cp "${zip_files[0]}" "release-assets/${asset_prefix}.zip"
+          cp "${server_zips[0]}" "release-assets/fyom-server-${version}-macos-${asset_architecture}.zip"
+          cp "${desktop_zips[0]}" "release-assets/fyom-desktop-${version}-macos-${asset_architecture}.zip"
 
           if [ "${#dmg_files[@]}" -eq 1 ]; then
-            cp "${dmg_files[0]}" "release-assets/${asset_prefix}.dmg"
+            cp "${dmg_files[0]}" "release-assets/fyom-desktop-${version}-macos-${asset_architecture}.dmg"
           fi
 
           echo "Normalized macOS release assets:"
@@ -387,6 +380,9 @@ jobs:
           BUILD_TIME: ${{ github.run_id }}
         run: |
           $ErrorActionPreference = "Stop"
+          $env:FYOM_VARIANT = "server"
+          task package:windows:zip
+          $env:FYOM_VARIANT = "desktop"
           task package:windows:zip
 
       - name: Collect and normalize Windows assets
@@ -397,7 +393,6 @@ jobs:
           $ErrorActionPreference = "Stop"
 
           $version = $env:TAG_NAME -replace '^v', ''
-          $destination = "release-assets/fyom-$version-windows-x64.zip"
 
           if (Test-Path "release-assets") {
             Remove-Item "release-assets" -Recurse -Force
@@ -405,17 +400,18 @@ jobs:
 
           New-Item -ItemType Directory -Path "release-assets" | Out-Null
 
-          $zipFiles = @(
-            Get-ChildItem "release" -File -Filter "*-windows-*.zip"
-          )
+          $serverZips = @(Get-ChildItem "release" -File -Filter "fyom-server-*-windows-*.zip")
+          $desktopZips = @(Get-ChildItem "release" -File -Filter "fyom-desktop-*-windows-*.zip")
 
-          if ($zipFiles.Count -ne 1) {
-            Write-Error "Expected exactly one Windows .zip archive, found $($zipFiles.Count)."
-            $zipFiles | ForEach-Object { Write-Host $_.FullName }
+          if ($serverZips.Count -ne 1 -or $desktopZips.Count -ne 1) {
+            Write-Error "Expected exactly one server and one desktop Windows .zip archive."
+            $serverZips | ForEach-Object { Write-Host $_.FullName }
+            $desktopZips | ForEach-Object { Write-Host $_.FullName }
             exit 1
           }
 
-          Copy-Item $zipFiles[0].FullName $destination
+          Copy-Item $serverZips[0].FullName "release-assets/fyom-server-$version-windows-x64.zip"
+          Copy-Item $desktopZips[0].FullName "release-assets/fyom-desktop-$version-windows-x64.zip"
 
           Get-ChildItem "release-assets"
 
@@ -469,7 +465,7 @@ jobs:
           set -euo pipefail
 
           version="${TAG_NAME#v}"
-          expected_prefix="fyom-${version}"
+          # Assets are fyom-server-VERSION-* / fyom-desktop-VERSION-*
 
           rm -rf staged
           mkdir -p staged
@@ -477,7 +473,7 @@ jobs:
           while IFS= read -r -d '' file; do
             base_name="$(basename "$file")"
 
-            if [[ "$base_name" != "${expected_prefix}-"* ]]; then
+            if [[ "$base_name" != "fyom-server-${version}-"* && "$base_name" != "fyom-desktop-${version}-"* ]]; then
               echo "Unexpected release asset name: $base_name"
               exit 1
             fi
@@ -492,22 +488,29 @@ jobs:
 
           asset_count="$(find staged -maxdepth 1 -type f | wc -l)"
 
-          # Core assets: linux deb+tar (amd64, arm64), windows zip, macos
-          # zip (arm64, x64) = 7; macOS dmg is optional per arch (+0-2).
-          if [ "$asset_count" -lt 7 ] || [ "$asset_count" -gt 9 ]; then
-            echo "Expected 7 to 9 release assets, found $asset_count."
+          # Core assets: linux server tar (amd64, arm64), linux desktop
+          # deb+tar (amd64, arm64), windows server+desktop zip, macos
+          # server+desktop zip (arm64, x64) = 12; macOS desktop dmg is
+          # optional per arch (+0-2).
+          if [ "$asset_count" -lt 12 ] || [ "$asset_count" -gt 14 ]; then
+            echo "Expected 12 to 14 release assets, found $asset_count."
             find staged -maxdepth 1 -type f -printf '%f\n'
             exit 1
           fi
 
           required_assets=(
-            "fyom-${version}-linux-amd64.deb"
-            "fyom-${version}-linux-amd64.tar.gz"
-            "fyom-${version}-linux-arm64.deb"
-            "fyom-${version}-linux-arm64.tar.gz"
-            "fyom-${version}-windows-x64.zip"
-            "fyom-${version}-macos-arm64.zip"
-            "fyom-${version}-macos-x64.zip"
+            "fyom-server-${version}-linux-amd64.tar.gz"
+            "fyom-server-${version}-linux-arm64.tar.gz"
+            "fyom-desktop-${version}-linux-amd64.deb"
+            "fyom-desktop-${version}-linux-amd64.tar.gz"
+            "fyom-desktop-${version}-linux-arm64.deb"
+            "fyom-desktop-${version}-linux-arm64.tar.gz"
+            "fyom-server-${version}-windows-x64.zip"
+            "fyom-desktop-${version}-windows-x64.zip"
+            "fyom-server-${version}-macos-arm64.zip"
+            "fyom-desktop-${version}-macos-arm64.zip"
+            "fyom-server-${version}-macos-x64.zip"
+            "fyom-desktop-${version}-macos-x64.zip"
           )
 
           for asset in "${required_assets[@]}"; do
@@ -519,12 +522,12 @@ jobs:
 
           macos_zip_count="$(
             find staged -maxdepth 1 -type f \
-              -name "fyom-${version}-macos-*.zip" |
+              -name "fyom-*-${version}-macos-*.zip" |
               wc -l
           )"
 
-          if [ "$macos_zip_count" -ne 2 ]; then
-            echo "Expected exactly two macOS .zip assets, found $macos_zip_count."
+          if [ "$macos_zip_count" -ne 4 ]; then
+            echo "Expected exactly four macOS .zip assets, found $macos_zip_count."
             exit 1
           fi
 
