@@ -16,21 +16,24 @@ import zipfile
 
 
 def main() -> int:
-    if len(sys.argv) != 4:
+    args = sys.argv[1:]
+    if len(args) < 3 or len(args) % 2 == 0:
         print(__doc__, file=sys.stderr)
         return 2
-    output, arcname, source = sys.argv[1], sys.argv[2], sys.argv[3]
+    output = args[0]
+    pairs = [(args[i], args[i + 1]) for i in range(1, len(args), 2)]
 
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as zf:
-        if os.path.isdir(source):
-            for dirpath, _dirnames, filenames in os.walk(source):
-                for name in filenames:
-                    full = os.path.join(dirpath, name)
-                    rel = os.path.relpath(full, source)
-                    arc = f"{arcname}/{rel}"
-                    write_with_perm(zf, full, arc)
-        else:
-            write_with_perm(zf, source, arcname)
+        for arcname, source in pairs:
+            if os.path.isdir(source):
+                for dirpath, _dirnames, filenames in os.walk(source):
+                    for name in filenames:
+                        full = os.path.join(dirpath, name)
+                        rel = os.path.relpath(full, source)
+                        arc = f"{arcname}/{rel}"
+                        write_with_perm(zf, full, arc)
+            else:
+                write_with_perm(zf, source, arcname)
     return 0
 
 

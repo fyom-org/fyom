@@ -3,6 +3,7 @@ version: "3"
 vars:
   APP_NAME: fyom
   BINARY_NAME: fyom
+  DESKTOP_BINARY_NAME: fyom-desktop
   BIN_DIR: dist
   BUILD_DIR: ./dist
   CMD_PATH: ./cmd/fyom
@@ -112,7 +113,8 @@ tasks:
   package:linux:deb:
     desc: "Build Linux .deb package under release/ (needs dpkg-deb; provided by nix develop)"
     deps:
-      - build
+      - _build:backend
+      - _build:desktop-bin
     cmds:
       - |
         bash <<'EOF'
@@ -144,7 +146,8 @@ tasks:
                  "$stage/usr/share/doc/fyom"
 
         cp "{{.BUILD_DIR}}/{{.BINARY_NAME}}" "$stage/usr/bin/fyom"
-        chmod 755 "$stage/usr/bin/fyom"
+        cp "{{.BUILD_DIR}}/{{.DESKTOP_BINARY_NAME}}" "$stage/usr/bin/fyom-desktop"
+        chmod 755 "$stage/usr/bin/fyom" "$stage/usr/bin/fyom-desktop"
         cp packaging/linux/fyom.desktop "$stage/usr/share/applications/fyom.desktop"
         cp build/appicon.png "$stage/usr/share/icons/hicolor/512x512/apps/fyom.png"
         cp README.md "$stage/usr/share/doc/fyom/README.md"
@@ -158,8 +161,8 @@ tasks:
         Maintainer: fyom contributors
         Description: fyom - For Your Own Media
          A lightweight, self-hosted media catalog and resource
-         dispatcher: no transcoding, no scraping. Launch the
-         desktop UI with: fyom --mode desktop
+         dispatcher: no transcoding, no scraping. Binaries:
+         fyom (server) and fyom-desktop (desktop UI).
         CONTROL
 
         dpkg-deb --root-owner-group --build "$stage" "release/fyom_${deb_ver}_${arch}.deb"
@@ -170,7 +173,8 @@ tasks:
   package:macos:app:
     desc: "Build macOS .app bundle (+ zip, and dmg when hdiutil exists) under release/"
     deps:
-      - build
+      - _build:backend
+      - _build:desktop-bin
     cmds:
       - |
         bash <<'EOF'
@@ -185,21 +189,28 @@ tasks:
           *) arch="x86_64" ;;
         esac
 
-        bin="{{.BIN_DIR}}/{{.APP_NAME}}"
-        if [ ! -f "$bin" ]; then
-          bin="{{.BIN_DIR}}/{{.APP_NAME}}.exe"
+        desktop_bin="{{.BUILD_DIR}}/{{.DESKTOP_BINARY_NAME}}"
+        if [ ! -f "$desktop_bin" ]; then
+          desktop_bin="{{.BUILD_DIR}}/{{.DESKTOP_BINARY_NAME}}.exe"
         fi
-        if [ ! -f "$bin" ]; then
-          echo "Binary not found under {{.BIN_DIR}} (run task build first)"
+        server_bin="{{.BUILD_DIR}}/{{.BINARY_NAME}}"
+        if [ ! -f "$server_bin" ]; then
+          server_bin="{{.BUILD_DIR}}/{{.BINARY_NAME}}.exe"
+        fi
+        if [ ! -f "$desktop_bin" ] || [ ! -f "$server_bin" ]; then
+          echo "Binaries not found under {{.BIN_DIR}} (build _build:backend and _build:desktop-bin first)"
           exit 1
         fi
 
-        app="release/fyom.app"
-        rm -rf "$app" "release/fyom-${ver}-macos-${arch}.zip" "release/fyom-${ver}-macos-${arch}.dmg"
+        stage_dir="release/macos-stage"
+        app="$stage_dir/fyom.app"
+        rm -rf "$stage_dir" "release/fyom-${ver}-macos-${arch}.zip" "release/fyom-${ver}-macos-${arch}.dmg"
         mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
-        cp "$bin" "$app/Contents/MacOS/fyom"
+        cp "$desktop_bin" "$app/Contents/MacOS/fyom"
         chmod 755 "$app/Contents/MacOS/fyom"
+        cp "$server_bin" "$stage_dir/fyom"
+        chmod 755 "$stage_dir/fyom"
         sed "s/__VERSION__/${ver}/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
 
         # Custom icon needs macOS iconutil+sips; elsewhere the bundle
@@ -226,24 +237,25 @@ tasks:
         # Real ZIP via zip/bsdtar/python fallback (GNU tar -a would
         # produce a gzip tarball misnamed .zip on Linux).
         if command -v zip >/dev/null 2>&1; then
-          (cd release && zip -qr "fyom-${ver}-macos-${arch}.zip" fyom.app)
+          (cd "$stage_dir" && zip -qr "../fyom-${ver}-macos-${arch}.zip" fyom.app fyom)
         elif tar --version 2>/dev/null | grep -qi bsdtar; then
-          (cd release && tar -a -cf "fyom-${ver}-macos-${arch}.zip" fyom.app)
+          tar -a -cf "release/fyom-${ver}-macos-${arch}.zip" -C "$stage_dir" fyom.app fyom
         else
-          python3 packaging/scripts/make_zip.py "release/fyom-${ver}-macos-${arch}.zip" fyom.app "$app"
+          python3 packaging/scripts/make_zip.py "release/fyom-${ver}-macos-${arch}.zip" fyom.app "$app" fyom "$server_bin"
         fi
         echo "Created release/fyom-${ver}-macos-${arch}.zip (bundle: $app)"
 
         if command -v hdiutil >/dev/null 2>&1; then
-          hdiutil create -volname fyom -srcfolder "$app" -ov -format UDZO "release/fyom-${ver}-macos-${arch}.dmg" >/dev/null
+          hdiutil create -volname fyom -srcfolder "$stage_dir" -ov -format UDZO "release/fyom-${ver}-macos-${arch}.dmg" >/dev/null
           echo "Created release/fyom-${ver}-macos-${arch}.dmg"
         fi
         EOF
 
   package:windows:zip:
-    desc: "Build Windows zip containing fyom.exe under release/"
+    desc: "Build Windows zip containing fyom.exe (server) and fyom-desktop.exe under release/"
     deps:
-      - build
+      - _build:backend
+      - _build:desktop-bin
     cmds:
       - |
         bash <<'EOF'
@@ -257,26 +269,31 @@ tasks:
           *) arch="x64" ;;
         esac
 
-        bin="{{.BIN_DIR}}/{{.APP_NAME}}.exe"
-        if [ ! -f "$bin" ]; then
-          bin="{{.BIN_DIR}}/{{.APP_NAME}}"
+        server_bin="{{.BUILD_DIR}}/{{.BINARY_NAME}}.exe"
+        if [ ! -f "$server_bin" ]; then
+          server_bin="{{.BUILD_DIR}}/{{.BINARY_NAME}}"
         fi
-        if [ ! -f "$bin" ]; then
-          echo "Binary not found under {{.BIN_DIR}} (run task build first)"
+        desktop_bin="{{.BUILD_DIR}}/{{.DESKTOP_BINARY_NAME}}.exe"
+        if [ ! -f "$desktop_bin" ]; then
+          desktop_bin="{{.BUILD_DIR}}/{{.DESKTOP_BINARY_NAME}}"
+        fi
+        if [ ! -f "$server_bin" ] || [ ! -f "$desktop_bin" ]; then
+          echo "Binaries not found under {{.BIN_DIR}} (build _build:backend and _build:desktop-bin first)"
           exit 1
         fi
 
         stage="release/win-stage"
         rm -rf "$stage" "release/fyom-${ver}-windows-${arch}.zip"
         mkdir -p "$stage"
-        cp "$bin" "$stage/fyom.exe"
+        cp "$server_bin" "$stage/fyom.exe"
+        cp "$desktop_bin" "$stage/fyom-desktop.exe"
         # Real ZIP via zip/bsdtar/python fallback (see macOS task).
         if command -v zip >/dev/null 2>&1; then
-          (cd "$stage" && zip -q "../fyom-${ver}-windows-${arch}.zip" fyom.exe)
+          (cd "$stage" && zip -q "../fyom-${ver}-windows-${arch}.zip" fyom.exe fyom-desktop.exe)
         elif tar --version 2>/dev/null | grep -qi bsdtar; then
-          tar -a -cf "release/fyom-${ver}-windows-${arch}.zip" -C "$stage" fyom.exe
+          tar -a -cf "release/fyom-${ver}-windows-${arch}.zip" -C "$stage" fyom.exe fyom-desktop.exe
         else
-          python3 packaging/scripts/make_zip.py "release/fyom-${ver}-windows-${arch}.zip" fyom.exe "$stage/fyom.exe"
+          python3 packaging/scripts/make_zip.py "release/fyom-${ver}-windows-${arch}.zip" fyom.exe "$stage/fyom.exe" fyom-desktop.exe "$stage/fyom-desktop.exe"
         fi
         rm -rf "$stage"
         echo "Created release/fyom-${ver}-windows-${arch}.zip"
@@ -297,6 +314,18 @@ tasks:
         CGO_ENABLED=0 go build
         -ldflags "{{.LD_FLAGS}}"
         -o "{{.BUILD_DIR}}/{{.BINARY_NAME}}"
+        "{{.CMD_PATH}}"
+
+  _build:desktop-bin:
+    internal: true
+    deps:
+      - build:frontend:dist
+    cmds:
+      - mkdir -p "{{.BUILD_DIR}}"
+      - >
+        CGO_ENABLED=0 go build -tags desktop
+        -ldflags "{{.LD_FLAGS}} -X main.defaultMode=desktop"
+        -o "{{.BUILD_DIR}}/{{.DESKTOP_BINARY_NAME}}"
         "{{.CMD_PATH}}"
 
   _go:packages:
@@ -570,16 +599,18 @@ tasks:
   build:tarball:
     desc: "Build Linux tar.gz artifact"
     deps:
-      - build
+      - _build:backend
+      - _build:desktop-bin
     cmds:
       - |
         set -eu
 
         binary="{{.BUILD_DIR}}/{{.BINARY_NAME}}"
+        desktop_binary="{{.BUILD_DIR}}/{{.DESKTOP_BINARY_NAME}}"
 
-        if [ ! -f "$binary" ]; then
-          echo "Binary not found: $binary"
-          echo "Run: task build"
+        if [ ! -f "$binary" ] || [ ! -f "$desktop_binary" ]; then
+          echo "Binaries not found: $binary / $desktop_binary"
+          echo "Run: task _build:backend and task _build:desktop-bin"
           exit 1
         fi
 
@@ -595,6 +626,7 @@ tasks:
                  "release/fyom-linux-${arch}/share/icons/hicolor/512x512/apps"
 
         cp "$binary" "release/fyom-linux-${arch}/"
+        cp "$desktop_binary" "release/fyom-linux-${arch}/"
         cp packaging/linux/fyom.desktop "release/fyom-linux-${arch}/share/applications/"
         cp build/appicon.png "release/fyom-linux-${arch}/share/icons/hicolor/512x512/apps/fyom.png"
         tar -czf "release/fyom-linux-${arch}.tar.gz" -C release "fyom-linux-${arch}"

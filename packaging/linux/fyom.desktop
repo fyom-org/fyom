@@ -2,7 +2,7 @@
 Type=Application
 Name=fyom
 Comment=For Your Own Media — media catalog and player launcher
-Exec=fyom --mode desktop
+Exec=fyom-desktop
 Icon=fyom
 Categories=AudioVideo;Player;Video;
 Terminal=false
