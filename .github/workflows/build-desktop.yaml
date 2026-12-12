@@ -116,12 +116,17 @@ jobs:
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v14
 
+      - name: Record build time
+        id: build-time
+        shell: bash
+        run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Package Linux artifacts
         shell: bash
         env:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
-          BUILD_TIME: ${{ github.run_id }}
+          BUILD_TIME: ${{ steps.build-time.outputs.value }}
           GOOS: linux
           GOARCH: ${{ matrix.arch }}
           CGO_ENABLED: "0"
@@ -245,12 +250,17 @@ jobs:
         shell: bash
         run: bun install --frozen-lockfile
 
+      - name: Record build time
+        id: build-time
+        shell: bash
+        run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Package macOS artifacts
         shell: bash
         env:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
-          BUILD_TIME: ${{ github.run_id }}
+          BUILD_TIME: ${{ steps.build-time.outputs.value }}
           GOOS: darwin
           GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: "0"
@@ -372,12 +382,17 @@ jobs:
         shell: bash
         run: bun install --frozen-lockfile
 
+      - name: Record build time
+        id: build-time
+        shell: bash
+        run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Package Windows artifacts
         shell: pwsh
         env:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
-          BUILD_TIME: ${{ github.run_id }}
+          BUILD_TIME: ${{ steps.build-time.outputs.value }}
         run: |
           $ErrorActionPreference = "Stop"
           $env:FYOM_VARIANT = "server"
