@@ -1272,6 +1272,15 @@ errors), `web/src/main.ts`, `web/index.html`, `pkg/response/response.go`,
 - [x] **macOS measured (2026-12, Sonoma Intel)**: Safari (localhost) and MyGo WKWebView both report missing audio_decoder at the capability probe; Brave on localhost plays. External launch verified working.
 - [x] **Windows measured (2026-12)**: MyGo WebView2 passes the existence probe but rejects HEVC Main10 configs at decode time (hvc1.2.4.H150.90, 1920x1040, MediaInfo-confirmed) while Brave and mpv play the same files. HEVC-extension distinguishing test shelved; documented known gap covered by external fallback. See the matrix in `docs/external-player-fallback.md`.
 
+### 9.11 OIDC Single Sign-On ✅
+
+- [x] Config-gated OIDC login (auth.oidc.* via config/env; provider discovery via issuer)
+- [x] Authorization-code flow with state, nonce and PKCE; ID token verified via go-oidc (JWKS)
+- [x] One-time exchange-code handoff to the frontend (fyom token never in a redirect URL)
+- [x] Identity columns (issuer + subject, partial unique index) and auto-provisioning (username claim chain, first-user admin, admin-claim role mapping)
+- [x] Verified-email linking behind explicit opt-in (default off); desktop loopback flow deferred
+- [x] Fake-IdP tests (provisioning, linking, role mapping, state/nonce, one-time code)
+
 # Production: Scaling & Ecosystem
 
 > **⚠️ Historical snapshots — read before citing.** Production

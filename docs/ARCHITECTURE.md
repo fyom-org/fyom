@@ -122,6 +122,10 @@ authoritative; this table is a summary.
 | GET | `/api/v1/system/status` | System status (`supported_locales`, …) |
 | POST | `/api/v1/system/initialize` | Legacy first-run setup endpoint; not part of the normal flow (see below) |
 | POST | `/api/v1/auth/register`, `/api/v1/auth/login` | Register / login (JWT) |
+| GET | `/api/v1/auth/oidc/config` | OIDC availability probe (`enabled`, `display_name`) |
+| GET | `/api/v1/auth/oidc/login` | Start OIDC flow (302 to provider; 404 when disabled) |
+| GET | `/api/v1/auth/oidc/callback` | Provider callback; redirects to login with a one-time exchange code or a generic error flag |
+| POST | `/api/v1/auth/oidc/exchange` | Redeem one-time code for a session (same payload as login) |
 
 First run has **zero users by design** — the backend generates no
 admin account or password. Registration is open while zero users
@@ -283,6 +287,22 @@ log:      { level: "info", format: "json" }
 - Libraries and providers are **not** in YAML; they are DB-managed
   via `/api/v1/admin/libraries` and `/api/v1/admin/providers`.
 
+
+### OIDC single sign-on — `auth.oidc`
+
+Optional single-issuer OIDC login: authorization-code flow with PKCE, ID token verified via provider discovery/JWKS (`coreos/go-oidc`). Disabled unless `enabled` is true and `issuer`/`client_id` are set; while disabled the login/callback/exchange endpoints behave as 404 and the login page hides the SSO button. Identity is keyed by `(issuer, sub)` (migration 0024) and a successful login issues the same session JWT as password login. The callback hands the frontend a one-time exchange code, so the session token never appears in a redirect URL. Browser mode only in v1: the desktop shell hides the SSO button (loopback flow deferred).
+
+| Key | Purpose |
+|---|---|
+| `issuer` | Provider discovery base URL |
+| `client_id` / `client_secret` | OAuth client credentials; prefer `FYOM_AUTH_OIDC_CLIENT_SECRET` env over the file |
+| `redirect_uri` | Exact callback URL registered with the provider (default: derived from the request origin, `/api/v1/auth/oidc/callback`) |
+| `scopes` | Default `openid`, `profile`, `email` |
+| `display_name` | Login button label suffix (default `SSO`) |
+| `auto_register` | Provision a fyom user on first OIDC login (default true) |
+| `link_by_verified_email` | Link an existing account when the verified email matches its username (default false) |
+| `username_claim` | Claim tried first for the username (default `preferred_username`; fallback chain: email, name, subject-derived) |
+| `admin_claim` / `admin_values` | Claim values that grant the admin role on provisioning |
 ### Desktop config — `fyom-desktop.json` (NOT in this repo)
 
 Desktop player settings live outside the repo and outside

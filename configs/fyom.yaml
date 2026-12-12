@@ -16,6 +16,12 @@ auth:
   jwt_secret: ""
   token_expiry_hours: 24
   refresh_expiry_hours: 168
+  oidc:
+    enabled: false
+    # issuer, client_id, client_secret (prefer FYOM_AUTH_OIDC_CLIENT_SECRET),
+    # redirect_uri, scopes, display_name, auto_register,
+    # link_by_verified_email, username_claim, admin_claim, admin_values.
+    # All other keys default in code; see docs/ARCHITECTURE.md Section 9.
 
 log:
   level: "info"
