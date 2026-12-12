@@ -562,6 +562,13 @@ jobs:
 
           echo "Validated release assets:"
           ls -lah staged
+      - name: Generate SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd staged
+          sha256sum fyom-* > SHA256SUMS
+          cat SHA256SUMS
 
       - name: Create or update GitHub Release
         shell: bash
