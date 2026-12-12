@@ -236,6 +236,8 @@ jobs:
           file: ${{ env.DOCKERFILE }}
           platforms: linux/amd64,linux/arm64
           push: true
+          provenance: false
+          sbom: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
@@ -292,6 +294,8 @@ jobs:
           file: ${{ env.DOCKERFILE }}
           platforms: ${{ matrix.platform }}
           push: false
+          provenance: false
+          sbom: false
           tags: ${{ steps.image.outputs.image_name }}:${{ github.ref_name }}
           outputs: type=docker,dest=/tmp/fyom-${{ github.ref_name }}-linux-${{ matrix.arch }}.tar
           build-args: |
