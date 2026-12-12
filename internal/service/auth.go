@@ -105,6 +105,20 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (str
 		return "", nil, errors.NewWithCode(http.StatusUnauthorized, errors.CodeInvalidCredentials, "")
 	}
 
+	tokenString, err := s.issueToken(user)
+	if err != nil {
+		return "", nil, err
+	}
+
+	// Never return the password hash
+	user.Password = ""
+	return tokenString, user, nil
+}
+
+// issueToken mints the HS256 session JWT shared by password login
+// and OIDC login. Claims are revalidated against the DB on every
+// request by the auth middleware.
+func (s *AuthService) issueToken(user *model.User) (string, error) {
 	now := time.Now()
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"sub":      user.ID,
@@ -116,12 +130,14 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (str
 
 	tokenString, err := token.SignedString([]byte(s.jwtSecret))
 	if err != nil {
-		return "", nil, errors.Wrap(err, errors.ErrInternal)
+		return "", errors.Wrap(err, errors.ErrInternal)
 	}
+	return tokenString, nil
+}
 
-	// Never return the password hash
-	user.Password = ""
-	return tokenString, user, nil
+// IssueToken mints a session token for an already-authenticated user.
+func (s *AuthService) IssueToken(user *model.User) (string, error) {
+	return s.issueToken(user)
 }
 
 // GetUserByID returns a user by ID (includes password hash for internal use).

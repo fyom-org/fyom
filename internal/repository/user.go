@@ -34,7 +34,9 @@ func (r *UserRepository) GetByUsername(ctx context.Context, username string) (*m
             role,
             preferred_language,
             created_at,
-            updated_at
+            updated_at,
+            oidc_issuer,
+            oidc_subject
         FROM users
         WHERE username = ?
         `,
@@ -56,7 +58,9 @@ func (r *UserRepository) GetByID(ctx context.Context, id string) (*model.User, e
             role,
             preferred_language,
             created_at,
-            updated_at
+            updated_at,
+            oidc_issuer,
+            oidc_subject
         FROM users
         WHERE id = ?
         `,
@@ -87,6 +91,13 @@ func (r *UserRepository) Create(ctx context.Context, u *model.User) error {
 	}
 
 	u.UpdatedAt = now
+	var oidcIssuer, oidcSubject sql.NullString
+	if u.OIDCIssuer != "" {
+		oidcIssuer = sql.NullString{String: u.OIDCIssuer, Valid: true}
+	}
+	if u.OIDCSubject != "" {
+		oidcSubject = sql.NullString{String: u.OIDCSubject, Valid: true}
+	}
 
 	_, err := r.db.ExecContext(
 		ctx,
@@ -98,9 +109,11 @@ func (r *UserRepository) Create(ctx context.Context, u *model.User) error {
             role,
             preferred_language,
             created_at,
-            updated_at
+            updated_at,
+            oidc_issuer,
+            oidc_subject
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
 		u.ID,
 		u.Username,
@@ -109,6 +122,8 @@ func (r *UserRepository) Create(ctx context.Context, u *model.User) error {
 		u.PreferredLanguage,
 		u.CreatedAt,
 		u.UpdatedAt,
+		oidcIssuer,
+		oidcSubject,
 	)
 
 	return err
@@ -173,6 +188,7 @@ type userScanner interface {
 
 func scanUser(row userScanner) (*model.User, error) {
 	var u model.User
+	var oidcIssuer, oidcSubject sql.NullString
 
 	err := row.Scan(
 		&u.ID,
@@ -182,6 +198,8 @@ func scanUser(row userScanner) (*model.User, error) {
 		&u.PreferredLanguage,
 		&u.CreatedAt,
 		&u.UpdatedAt,
+		&oidcIssuer,
+		&oidcSubject,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
@@ -191,10 +209,43 @@ func scanUser(row userScanner) (*model.User, error) {
 	if err != nil {
 		return nil, err
 	}
+	u.OIDCIssuer = oidcIssuer.String
+	u.OIDCSubject = oidcSubject.String
 
 	return &u, nil
 }
 
 func nowString() string {
 	return time.Now().UTC().Format(time.RFC3339)
+}
+
+// GetByOIDCSubject finds a user linked to an OIDC identity.
+func (r *UserRepository) GetByOIDCSubject(ctx context.Context, issuer, subject string) (*model.User, error) {
+	row := r.db.QueryRowContext(ctx, `
+        SELECT
+            id,
+            username,
+            password,
+            role,
+            preferred_language,
+            created_at,
+            updated_at,
+            oidc_issuer,
+            oidc_subject
+        FROM users
+        WHERE oidc_issuer = ? AND oidc_subject = ?
+        `, issuer, subject)
+	return scanUser(row)
+}
+
+// SetOIDCIdentity links an OIDC identity to an existing user.
+func (r *UserRepository) SetOIDCIdentity(ctx context.Context, userID, issuer, subject string) error {
+	_, err := r.db.ExecContext(ctx, `
+        UPDATE users
+        SET oidc_issuer = ?,
+            oidc_subject = ?,
+            updated_at = ?
+        WHERE id = ?
+        `, issuer, subject, nowString(), userID)
+	return err
 }
