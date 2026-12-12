@@ -122,6 +122,8 @@ export interface MediaItem {
 export interface MediaListResponse {
   items: MediaItem[];
   total: number;
+  page?: number;
+  limit?: number;
 }
 
 export interface ContinueWatchingResponse {
@@ -293,6 +295,8 @@ function normalizeMediaListResponse(value: unknown): MediaListResponse {
   return {
     items,
     total: Number.isFinite(total) ? total : items.length,
+    page: Number.isFinite(Number(data.page)) ? Number(data.page) : undefined,
+    limit: Number.isFinite(Number(data.limit)) ? Number(data.limit) : undefined,
   };
 }
 
@@ -803,12 +807,14 @@ export async function setMediaStatus(
 
 export async function getMediaByStatus(
   status: MediaStatus | string,
-  limit = 20
+  limit = 20,
+  page?: number
 ): Promise<MediaListResponse> {
   const response = await authRequest.get<ApiEnvelope<MediaListResponse>>('/library/by-status', {
     query: stripUndefined({
       status,
       limit,
+      page,
     }),
     authFailureMode: 'soft',
   });

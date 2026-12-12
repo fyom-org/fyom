@@ -365,6 +365,23 @@ func attachUserStatuses(ctx context.Context, statusRepo *repository.UserMediaSta
 			result[i].UserStatus = s
 		}
 	}
+	if len(result) > 0 {
+		var showIDs []string
+		for _, r := range result {
+			if r.Type == "show" {
+				showIDs = append(showIDs, r.ID)
+			}
+		}
+		if len(showIDs) > 0 {
+			if derived, err := statusRepo.GetShowEffectiveStatuses(ctx, userID, showIDs); err == nil {
+				for i := range result {
+					if s, ok := derived[result[i].ID]; ok {
+						result[i].UserStatus = s
+					}
+				}
+			}
+		}
+	}
 }
 
 // filterMediaItemsByAllowedLibraries removes media items whose library the
@@ -1142,6 +1159,13 @@ func (h *MediaHandler) GetByStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	page := 1
+	if p := r.URL.Query().Get("page"); p != "" {
+		if n, err := strconv.Atoi(p); err == nil && n > 0 {
+			page = n
+		}
+	}
+
 	limit := 20
 	if l := r.URL.Query().Get("limit"); l != "" {
 		if n, err := strconv.Atoi(l); err == nil && n > 0 && n <= 100 {
@@ -1149,7 +1173,7 @@ func (h *MediaHandler) GetByStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	items, err := h.statusRepo.GetItemsByStatus(r.Context(), userIDStr, status, limit)
+	items, total, err := h.statusRepo.GetItemsByStatus(r.Context(), userIDStr, status, limit, (page-1)*limit, middleware.GetAllowedLibraryIDs(r))
 	if err != nil {
 		h.logger.Error("failed to get items by status", "user_id", userIDStr, "status", status, "err", err)
 		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
@@ -1160,8 +1184,6 @@ func (h *MediaHandler) GetByStatus(w http.ResponseWriter, r *http.Request) {
 		items = []model.MediaItem{}
 	}
 
-	items = filterMediaItemsByAllowedLibraries(r, items)
-
 	result := attachPresignedURLsList(r.Context(), items, h.registry, h.logger)
 
 	for i := range result {
@@ -1170,7 +1192,9 @@ func (h *MediaHandler) GetByStatus(w http.ResponseWriter, r *http.Request) {
 
 	response.Success(w, map[string]interface{}{
 		"items": result,
-		"total": len(items),
+		"total": total,
+		"page":  page,
+		"limit": limit,
 	})
 }
 
