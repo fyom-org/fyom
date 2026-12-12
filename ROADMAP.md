@@ -1280,6 +1280,7 @@ errors), `web/src/main.ts`, `web/index.html`, `pkg/response/response.go`,
 - [x] Identity columns (issuer + subject, partial unique index) and auto-provisioning (username claim chain, first-user admin, admin-claim role mapping)
 - [x] Verified-email linking behind explicit opt-in (default off); desktop loopback flow deferred
 - [x] Fake-IdP tests (provisioning, linking, role mapping, state/nonce, one-time code)
+- [x] Admin panel OIDC configuration (Settings page, `oidc_*` system settings; env wins over panel, secret write-only)
 
 # Production: Scaling & Ecosystem
 

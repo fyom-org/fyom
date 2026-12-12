@@ -303,6 +303,17 @@ Optional single-issuer OIDC login: authorization-code flow with PKCE, ID token v
 | `link_by_verified_email` | Link an existing account when the verified email matches its username (default false) |
 | `username_claim` | Claim tried first for the username (default `preferred_username`; fallback chain: email, name, subject-derived) |
 | `admin_claim` / `admin_values` | Claim values that grant the admin role on provisioning |
+
+The same keys are manageable from the Admin panel (Settings page,
+OIDC section), stored in `system_settings` under `oidc_*` keys and
+applied on the next login without a restart (provider discovery is
+cached per issuer/client/secret). Precedence, lowest to highest:
+config file, DB panel values, then `FYOM_AUTH_OIDC_*` environment
+variables re-read on each resolution, so env always wins over the
+panel. Settings API notes: `oidc_client_secret` is write-only
+(GET returns `oidc_client_secret_configured` instead, an empty PUT
+keeps the stored secret), issuer/redirect URI must be http(s) URLs,
+and scopes/admin values are JSON arrays of strings in the DB.
 ### Desktop config — `fyom-desktop.json` (NOT in this repo)
 
 Desktop player settings live outside the repo and outside
