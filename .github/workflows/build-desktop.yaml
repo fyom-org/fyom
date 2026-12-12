@@ -116,19 +116,6 @@ jobs:
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v14
 
-      - name: Build desktop app in Nix dev shell
-        shell: bash
-        env:
-          VERSION: ${{ github.ref_name }}
-          COMMIT: ${{ github.sha }}
-          BUILD_TIME: ${{ github.run_id }}
-          GOOS: linux
-          GOARCH: ${{ matrix.arch }}
-          CGO_ENABLED: "0"
-        run: |
-          set -euo pipefail
-          nix develop --command task build:desktop
-
       - name: Package Linux artifacts
         shell: bash
         env:
@@ -165,11 +152,13 @@ jobs:
             arm64) expected_file_arch="aarch64|arm64" ;;
             *) echo "Unsupported Linux target arch: $TARGET_ARCH"; exit 1 ;;
           esac
-          file dist/fyom
-          if ! file dist/fyom | grep -Eq "$expected_file_arch"; then
-            echo "dist/fyom does not match target arch $TARGET_ARCH (expected file pattern: $expected_file_arch)."
-            exit 1
-          fi
+          for bin in dist/fyom dist/fyom-desktop; do
+            file "$bin"
+            if ! file "$bin" | grep -Eq "$expected_file_arch"; then
+              echo "$bin does not match target arch $TARGET_ARCH (expected file pattern: $expected_file_arch)."
+              exit 1
+            fi
+          done
 
 
           rm -rf release-assets
@@ -259,19 +248,6 @@ jobs:
         shell: bash
         run: bun install --frozen-lockfile
 
-      - name: Build desktop app
-        shell: bash
-        env:
-          VERSION: ${{ github.ref_name }}
-          COMMIT: ${{ github.sha }}
-          BUILD_TIME: ${{ github.run_id }}
-          GOOS: darwin
-          GOARCH: ${{ matrix.goarch }}
-          CGO_ENABLED: "0"
-        run: |
-          set -euo pipefail
-          task build:desktop
-
       - name: Package macOS artifacts
         shell: bash
         env:
@@ -305,11 +281,13 @@ jobs:
             arm64) expected_file_arch="arm64" ;;
             *) echo "Unsupported macOS target arch: $TARGET_GOARCH"; exit 1 ;;
           esac
-          file "release/fyom.app/Contents/MacOS/fyom"
-          if ! file "release/fyom.app/Contents/MacOS/fyom" | grep -Eq "$expected_file_arch"; then
-            echo "Bundled binary does not match target arch $TARGET_GOARCH (expected file pattern: $expected_file_arch)."
-            exit 1
-          fi
+          for bin in "release/macos-stage/fyom.app/Contents/MacOS/fyom" "release/macos-stage/fyom"; do
+            file "$bin"
+            if ! file "$bin" | grep -Eq "$expected_file_arch"; then
+              echo "$bin does not match target arch $TARGET_GOARCH (expected file pattern: $expected_file_arch)."
+              exit 1
+            fi
+          done
 
           asset_prefix="fyom-${version}-macos-${asset_architecture}"
 
@@ -400,16 +378,6 @@ jobs:
         working-directory: frontend
         shell: bash
         run: bun install --frozen-lockfile
-
-      - name: Build desktop app
-        shell: pwsh
-        env:
-          VERSION: ${{ github.ref_name }}
-          COMMIT: ${{ github.sha }}
-          BUILD_TIME: ${{ github.run_id }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          task build:desktop
 
       - name: Package Windows artifacts
         shell: pwsh
