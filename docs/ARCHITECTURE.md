@@ -370,10 +370,14 @@ task build:backend                 # → dist/fyom (frontend embedded)
 ./dist/fyom --mode desktop         # MyGo desktop window, same binary
 ```
 
-Release packages ship both variants side by side: `fyom` (server
-build, default mode serve) and `fyom-desktop` (desktop-tagged build
-with `-X main.defaultMode=desktop`, so launching it bare opens the
-desktop window; `-mode` still overrides either way).
+Release packages ship the same desktop-tagged binary under two
+names: `fyom` (bare run defaults to serve) and `fyom-desktop`
+(bare run defaults to desktop; the implicit mode is picked from
+the executable name in `cmd/fyom`, and `-mode` still overrides).
+Linux staging hardlinks the second name, macOS zips carry it as a
+symlink to the app binary, and Windows ships a tiny
+`fyom-desktop.exe` launcher that forwards to `fyom.exe --mode
+desktop` — so packages stay single-binary sized.
 
 The Go binary embeds the built Vue frontend via `//go:embed` in
 `frontend/embed.go`. One binary, one SQLite file — no separate
