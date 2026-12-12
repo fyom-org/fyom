@@ -125,6 +125,41 @@ export async function register(payload: RegisterPayload): Promise<User> {
   return normalizeUser(response.data);
 }
 
+export interface OIDCConfig {
+  enabled: boolean;
+  display_name?: string;
+}
+
+/**
+ * Probe whether OIDC login is configured (public endpoint).
+ * Failures are treated as disabled by callers.
+ */
+export async function getOIDCConfig(): Promise<OIDCConfig> {
+  const response = await authRequest.get<MaybeEnvelope<OIDCConfig>>('/auth/oidc/config', {
+    authFailureMode: 'silent',
+  });
+  const data = unwrapEnvelope(response.data);
+  if (!isRecord(data) || data.enabled !== true) {
+    return { enabled: false };
+  }
+  return {
+    enabled: true,
+    display_name: typeof data.display_name === 'string' ? data.display_name : undefined,
+  };
+}
+
+/**
+ * Redeem a one-time OIDC handoff code for a session.
+ */
+export async function exchangeOIDCCode(code: string): Promise<LoginData> {
+  const response = await authRequest.post<MaybeEnvelope<LoginData>>(
+    '/auth/oidc/exchange',
+    { code },
+    { authFailureMode: 'silent' }
+  );
+  return normalizeLoginData(response.data);
+}
+
 /**
  * Change the current user's password.
  *

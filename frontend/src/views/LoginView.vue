@@ -81,6 +81,10 @@
           <span>{{ loading ? $t('auth.signingIn') : $t('auth.signIn') }}</span>
         </button>
       </form>
+      <div v-if="oidcEnabled && !isDesktop" class="oidc-block">
+        <div class="oidc-divider"><span>{{ $t('auth.oidcOr') }}</span></div>
+        <a class="oidc-btn" href="/api/v1/auth/oidc/login">{{ $t('auth.oidcSignInWith', { name: oidcDisplayName }) }}</a>
+      </div>
 
       <p class="bottom-link">
         {{ $t('auth.noAccount') }}
@@ -100,6 +104,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '@/stores/user';
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
+import { getOIDCConfig } from '@/api/auth';
+import { isDesktopMode } from '@/lib/runtime/env';
 
 const { t } = useI18n();
 
@@ -117,6 +123,9 @@ const password = ref('');
 const loading = ref(false);
 const error = ref('');
 const showPassword = ref(false);
+const oidcEnabled = ref(false);
+const oidcDisplayName = ref('SSO');
+const isDesktop = isDesktopMode();
 
 const fieldErrors = reactive<Record<LoginField, string>>({
   username: '',
@@ -133,6 +142,35 @@ const registeredMessage = computed(() => {
 
 onMounted(async () => {
   await nextTick();
+
+  // OIDC callback landing: redeem the one-time code for a session.
+  const oidcCode = route.query.oidc_code;
+  const oidcError = route.query.oidc_error;
+  if (typeof oidcCode === 'string' && oidcCode) {
+    try {
+      await store.completeOIDCLogin(oidcCode);
+      await router.replace(getRedirectPath());
+      return;
+    } catch {
+      error.value = t('auth.oidcFailed');
+    }
+    await router.replace({ query: {} });
+  } else if (oidcError) {
+    error.value = t('auth.oidcFailed');
+    await router.replace({ query: {} });
+  }
+
+  getOIDCConfig()
+    .then((cfg) => {
+      if (cfg.enabled) {
+        oidcEnabled.value = true;
+        if (cfg.display_name) {
+          oidcDisplayName.value = cfg.display_name;
+        }
+      }
+    })
+    .catch(() => undefined);
+
   usernameInput.value?.focus();
 });
 
@@ -624,5 +662,36 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   .spinner {
     animation: none;
   }
+}
+.oidc-block {
+  margin-top: 20px;
+  text-align: center;
+}
+.oidc-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #666688;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+.oidc-divider::before, .oidc-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #2a2a3e;
+}
+.oidc-btn {
+  display: block;
+  padding: 12px 16px;
+  border: 1px solid #6c63ff;
+  border-radius: 8px;
+  color: #8b83ff;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.oidc-btn:hover {
+  background: #2a2a3e;
 }
 </style>

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { login, getMe, changePassword, updatePreferences, type User } from '@/api/auth';
+import { login, exchangeOIDCCode, getMe, changePassword, updatePreferences, type User } from '@/api/auth';
 import { setGlobalLocale, isSupportedLocale } from '@/composables/useLocale';
 
 export type AuthStatus = 'unknown' | 'rehydrating' | 'authenticated' | 'anonymous' | 'error';
@@ -295,12 +295,7 @@ export const useUserStore = defineStore('user', () => {
    * Navigation is intentionally not handled here. The caller should decide
    * where to redirect after login.
    */
-  async function doLogin(username: string, password: string): Promise<void> {
-    const data = await login({
-      username,
-      password,
-    });
-
+  async function persistLoginData(data: Awaited<ReturnType<typeof login>>): Promise<void> {
     const accessToken = data.access_token;
 
     if (!accessToken) {
@@ -333,6 +328,26 @@ export const useUserStore = defineStore('user', () => {
         ? new Error('Failed to load user profile after sign-in.', { cause: error })
         : new Error('Failed to load user profile after sign-in.');
     }
+  }
+
+  async function doLogin(username: string, password: string): Promise<void> {
+    const data = await login({
+      username,
+      password,
+    });
+
+    await persistLoginData(data);
+  }
+
+  /**
+   * Complete an OIDC login by redeeming the one-time handoff code
+   * and persisting the resulting session (same flow as doLogin).
+   * Navigation is left to the caller.
+   */
+  async function completeOIDCLogin(code: string): Promise<void> {
+    const data = await exchangeOIDCCode(code);
+
+    await persistLoginData(data);
   }
 
   /**
@@ -401,6 +416,7 @@ export const useUserStore = defineStore('user', () => {
     clearStaleSession,
     markAuthError,
     doLogin,
+    completeOIDCLogin,
     updatePassword,
     updatePreferredLanguage,
     logout,
