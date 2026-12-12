@@ -160,6 +160,22 @@ error.
 
 There is no `/auth/refresh` endpoint.
 
+The singleton `guest` account (role `guest`, migration 0025)
+enables anonymous read-only browsing when an admin turns it on in
+Settings (`guest_enabled`). It is seeded disabled at startup via
+`EnsureGuest`, can never password- or OIDC-login, and is excluded
+from user counts (first-run/admin semantics) and from bulk library
+grants. Without an Authorization header the auth middleware
+injects the guest identity (401 with reason `guest_disabled`
+while it is off; a bad token never downgrades to guest), and
+`GET /auth/me` then returns the guest profile for frontend
+probing. Guest library access resolves through the same
+`library_permissions` rows as any user (grant them in the
+Permissions page). All writes (progress, status, preferences,
+password, external play) are rejected for guest by
+`RequireNotGuest`. The generic `users.disabled` flag also blocks
+login and token use for ordinary disabled accounts.
+
 ### Admin (JWT + `RequireAdmin`, under `/api/v1/admin`)
 
 Stats, import jobs, settings (GET/PUT), media list/delete,

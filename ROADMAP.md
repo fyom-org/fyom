@@ -1282,6 +1282,13 @@ errors), `web/src/main.ts`, `web/index.html`, `pkg/response/response.go`,
 - [x] Fake-IdP tests (provisioning, linking, role mapping, state/nonce, one-time code)
 - [x] Admin panel OIDC configuration (Settings page, `oidc_*` system settings; env wins over panel, secret write-only)
 
+### 9.12 Guest User ✅
+
+- [x] Singleton guest account (role `guest`, seeded disabled, partial unique index); anonymous requests resolve to it when enabled, 401 while disabled
+- [x] Read-only RBAC: writes rejected via `RequireNotGuest`; library access via `library_permissions`; excluded from user counts and bulk library grants
+- [x] Generic `users.disabled` flag enforced at login and in middleware; admin Settings toggle (`guest_enabled`)
+- [x] Frontend guest session via anonymous `GET /auth/me` probe, navigation resolver + write-UI gating
+
 # Production: Scaling & Ecosystem
 
 > **⚠️ Historical snapshots — read before citing.** Production
