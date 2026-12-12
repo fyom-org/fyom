@@ -6,8 +6,10 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -28,15 +30,17 @@ import (
 // codes. It issues the same session JWTs as password login, so the
 // auth middleware and RBAC layers are unchanged.
 type OIDCService struct {
-	cfg      config.OIDC
-	auth     *AuthService
-	userRepo *repository.UserRepository
+	cfg         config.OIDC
+	auth        *AuthService
+	userRepo    *repository.UserRepository
+	settingRepo *repository.SystemSettingRepository
 
 	mu          sync.Mutex
 	provider    *oidc.Provider
 	oauth2Cfg   *oauth2.Config
 	providerErr error
 	providerOK  bool
+	providerKey string
 
 	codesMu sync.Mutex
 	codes   map[string]oidcCodeEntry
@@ -51,80 +55,191 @@ type oidcCodeEntry struct {
 // oidcCodeTTL bounds how long a one-time exchange code stays valid.
 const oidcCodeTTL = 5 * time.Minute
 
-func NewOIDCService(cfg config.OIDC, auth *AuthService, userRepo *repository.UserRepository) *OIDCService {
+func NewOIDCService(cfg config.OIDC, auth *AuthService, userRepo *repository.UserRepository, settingRepo *repository.SystemSettingRepository) *OIDCService {
 	return &OIDCService{
-		cfg:      cfg,
-		auth:     auth,
-		userRepo: userRepo,
-		codes:    make(map[string]oidcCodeEntry),
+		cfg:         cfg,
+		auth:        auth,
+		userRepo:    userRepo,
+		settingRepo: settingRepo,
+		codes:       make(map[string]oidcCodeEntry),
 	}
 }
 
-// Enabled reports whether OIDC login is configured. A partially
-// configured OIDC section (enabled without issuer/client) is treated
-// as disabled rather than failing startup.
-func (s *OIDCService) Enabled() bool {
-	return s.cfg.Enabled && strings.TrimSpace(s.cfg.Issuer) != "" && strings.TrimSpace(s.cfg.ClientID) != ""
+// Resolve computes the effective OIDC configuration for one
+// operation. Precedence (lowest to highest): file/base values,
+// then DB panel settings when present, then FYOM_AUTH_OIDC_*
+// environment variables (re-read live, so they always win over
+// the panel). A configured file/env client secret always wins
+// over the DB-stored one.
+func (s *OIDCService) Resolve(ctx context.Context) config.OIDC {
+	cfg := s.cfg
+	if s.settingRepo != nil {
+		if rows, err := s.settingRepo.List(ctx); err == nil {
+			m := make(map[string]string, len(rows))
+			for _, row := range rows {
+				m[row.Key] = row.Value
+			}
+			applyString := func(key string, dst *string) {
+				if v, ok := m[key]; ok && v != "" {
+					*dst = v
+				}
+			}
+			applyBool := func(key string, dst *bool) {
+				if v, ok := m[key]; ok {
+					*dst = v == "true"
+				}
+			}
+			applyString("oidc_issuer", &cfg.Issuer)
+			applyString("oidc_client_id", &cfg.ClientID)
+			applyString("oidc_redirect_uri", &cfg.RedirectURI)
+			applyString("oidc_display_name", &cfg.DisplayName)
+			applyString("oidc_username_claim", &cfg.UsernameClaim)
+			applyString("oidc_admin_claim", &cfg.AdminClaim)
+			applyBool("oidc_enabled", &cfg.Enabled)
+			applyBool("oidc_auto_register", &cfg.AutoRegister)
+			applyBool("oidc_link_by_verified_email", &cfg.LinkByVerifiedEmail)
+			if v, ok := m["oidc_scopes"]; ok && v != "" {
+				var scopes []string
+				if json.Unmarshal([]byte(v), &scopes) == nil && len(scopes) > 0 {
+					cfg.Scopes = scopes
+				}
+			}
+			if v, ok := m["oidc_admin_values"]; ok && v != "" {
+				var values []string
+				if json.Unmarshal([]byte(v), &values) == nil {
+					cfg.AdminValues = values
+				}
+			}
+			if strings.TrimSpace(cfg.ClientSecret) == "" {
+				cfg.ClientSecret = m["oidc_client_secret"]
+			}
+		}
+	}
+	applyEnvString := func(envName string, dst *string) {
+		if v, ok := os.LookupEnv(envName); ok {
+			*dst = v
+		}
+	}
+	applyEnvBool := func(envName string, dst *bool) {
+		if v, ok := os.LookupEnv(envName); ok {
+			*dst = v == "true"
+		}
+	}
+	applyEnvString("FYOM_AUTH_OIDC_ISSUER", &cfg.Issuer)
+	applyEnvString("FYOM_AUTH_OIDC_CLIENT_ID", &cfg.ClientID)
+	applyEnvString("FYOM_AUTH_OIDC_CLIENT_SECRET", &cfg.ClientSecret)
+	applyEnvString("FYOM_AUTH_OIDC_REDIRECT_URI", &cfg.RedirectURI)
+	applyEnvString("FYOM_AUTH_OIDC_DISPLAY_NAME", &cfg.DisplayName)
+	applyEnvString("FYOM_AUTH_OIDC_USERNAME_CLAIM", &cfg.UsernameClaim)
+	applyEnvString("FYOM_AUTH_OIDC_ADMIN_CLAIM", &cfg.AdminClaim)
+	applyEnvBool("FYOM_AUTH_OIDC_ENABLED", &cfg.Enabled)
+	applyEnvBool("FYOM_AUTH_OIDC_AUTO_REGISTER", &cfg.AutoRegister)
+	applyEnvBool("FYOM_AUTH_OIDC_LINK_BY_VERIFIED_EMAIL", &cfg.LinkByVerifiedEmail)
+	applyEnvList := func(envName string, dst *[]string) {
+		v, ok := os.LookupEnv(envName)
+		if !ok || strings.TrimSpace(v) == "" {
+			return
+		}
+		if strings.HasPrefix(strings.TrimSpace(v), "[") {
+			var arr []string
+			if json.Unmarshal([]byte(v), &arr) == nil {
+				*dst = arr
+			}
+			return
+		}
+		parts := strings.Split(v, ",")
+		out := make([]string, 0, len(parts))
+		for _, p := range parts {
+			if p = strings.TrimSpace(p); p != "" {
+				out = append(out, p)
+			}
+		}
+		*dst = out
+	}
+	applyEnvList("FYOM_AUTH_OIDC_SCOPES", &cfg.Scopes)
+	applyEnvList("FYOM_AUTH_OIDC_ADMIN_VALUES", &cfg.AdminValues)
+	return cfg
+}
+
+// EffectiveConfig resolves the effective configuration and whether
+// OIDC login is usable (enabled with issuer and client configured).
+// A partially configured section is treated as disabled rather
+// than failing startup.
+func (s *OIDCService) EffectiveConfig(ctx context.Context) (config.OIDC, bool) {
+	cfg := s.Resolve(ctx)
+	enabled := cfg.Enabled && strings.TrimSpace(cfg.Issuer) != "" && strings.TrimSpace(cfg.ClientID) != ""
+	return cfg, enabled
+}
+
+// Enabled reports whether OIDC login is currently usable.
+func (s *OIDCService) Enabled(ctx context.Context) bool {
+	_, enabled := s.EffectiveConfig(ctx)
+	return enabled
 }
 
 // DisplayName returns the configured login button label.
-func (s *OIDCService) DisplayName() string {
-	if strings.TrimSpace(s.cfg.DisplayName) != "" {
-		return s.cfg.DisplayName
+func (s *OIDCService) DisplayName(ctx context.Context) string {
+	if name := strings.TrimSpace(s.Resolve(ctx).DisplayName); name != "" {
+		return name
 	}
 	return "SSO"
 }
 
-// Config returns the OIDC configuration (for redirect URI resolution).
-func (s *OIDCService) Config() config.OIDC {
-	return s.cfg
-}
-
-func (s *OIDCService) scopes() []string {
-	if len(s.cfg.Scopes) > 0 {
-		return s.cfg.Scopes
+func scopesFor(cfg config.OIDC) []string {
+	if len(cfg.Scopes) > 0 {
+		return cfg.Scopes
 	}
 	return []string{oidc.ScopeOpenID, "profile", "email"}
 }
 
 // ensureProvider lazily performs OIDC discovery and caches the
-// provider/config. The discovery result (or its error) is cached
-// for the process lifetime.
-func (s *OIDCService) ensureProvider(ctx context.Context) (*oidc.Provider, *oauth2.Config, error) {
+// provider/config keyed by issuer+client+secret, so panel changes
+// take effect on the next login without a restart.
+func (s *OIDCService) ensureProvider(ctx context.Context, cfg config.OIDC) (*oidc.Provider, *oauth2.Config, error) {
+	key := providerCacheKey(cfg)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.providerOK {
+	if s.providerOK && s.providerKey == key {
 		return s.provider, s.oauth2Cfg, nil
 	}
-	if s.providerErr != nil {
+	if s.providerErr != nil && s.providerKey == key {
 		return nil, nil, s.providerErr
 	}
-	provider, err := oidc.NewProvider(ctx, s.cfg.Issuer)
+	provider, err := oidc.NewProvider(ctx, cfg.Issuer)
+	s.providerKey = key
 	if err != nil {
 		s.providerErr = fmt.Errorf("oidc discovery: %w", err)
+		s.providerOK = false
 		return nil, nil, s.providerErr
 	}
 	s.provider = provider
+	s.providerErr = nil
 	s.oauth2Cfg = &oauth2.Config{
-		ClientID:     s.cfg.ClientID,
-		ClientSecret: s.cfg.ClientSecret,
+		ClientID:     cfg.ClientID,
+		ClientSecret: cfg.ClientSecret,
 		Endpoint:     provider.Endpoint(),
-		Scopes:       s.scopes(),
+		Scopes:       scopesFor(cfg),
 	}
 	s.providerOK = true
 	return s.provider, s.oauth2Cfg, nil
 }
 
+func providerCacheKey(cfg config.OIDC) string {
+	sum := sha256.Sum256([]byte(cfg.ClientSecret))
+	return cfg.Issuer + "|" + cfg.ClientID + "|" + hex.EncodeToString(sum[:8])
+}
+
 // AuthorizationURL builds the IdP authorize URL for the login
 // redirect, binding state, nonce and PKCE challenge.
 func (s *OIDCService) AuthorizationURL(ctx context.Context, redirectURI, state, nonce, verifier string) (string, error) {
-	_, oauthCfg, err := s.ensureProvider(ctx)
+	cfg := s.Resolve(ctx)
+	_, oauthCfg, err := s.ensureProvider(ctx, cfg)
 	if err != nil {
 		return "", err
 	}
-	cfg := *oauthCfg
-	cfg.RedirectURL = redirectURI
-	return cfg.AuthCodeURL(
+	oauthCopy := *oauthCfg
+	oauthCopy.RedirectURL = redirectURI
+	return oauthCopy.AuthCodeURL(
 		state,
 		oidc.Nonce(nonce),
 		oauth2.SetAuthURLParam("code_challenge", pkceChallenge(verifier)),
@@ -142,14 +257,15 @@ func pkceChallenge(verifier string) string {
 // audience, expiry via go-oidc), checks the nonce, then finds,
 // links or provisions the fyom user and mints a session token.
 func (s *OIDCService) Exchange(ctx context.Context, code, verifier, nonce, redirectURI string) (string, *model.User, error) {
-	provider, oauthCfg, err := s.ensureProvider(ctx)
+	eff := s.Resolve(ctx)
+	provider, oauthCfg, err := s.ensureProvider(ctx, eff)
 	if err != nil {
 		return "", nil, err
 	}
-	cfg := *oauthCfg
-	cfg.RedirectURL = redirectURI
+	oauthCopy := *oauthCfg
+	oauthCopy.RedirectURL = redirectURI
 
-	oauthToken, err := cfg.Exchange(ctx, code, oauth2.VerifierOption(verifier))
+	oauthToken, err := oauthCopy.Exchange(ctx, code, oauth2.VerifierOption(verifier))
 	if err != nil {
 		return "", nil, fmt.Errorf("oidc code exchange: %w", err)
 	}
@@ -158,7 +274,7 @@ func (s *OIDCService) Exchange(ctx context.Context, code, verifier, nonce, redir
 		return "", nil, fmt.Errorf("oidc exchange: no id_token in token response")
 	}
 
-	verifierOIDC := provider.Verifier(&oidc.Config{ClientID: s.cfg.ClientID})
+	verifierOIDC := provider.Verifier(&oidc.Config{ClientID: eff.ClientID})
 	idToken, err := verifierOIDC.Verify(ctx, rawIDToken)
 	if err != nil {
 		return "", nil, fmt.Errorf("oidc id_token verification: %w", err)
@@ -185,7 +301,7 @@ func (s *OIDCService) Exchange(ctx context.Context, code, verifier, nonce, redir
 		return s.finishLogin(user)
 	}
 
-	if s.cfg.LinkByVerifiedEmail {
+	if eff.LinkByVerifiedEmail {
 		if email := claimString(claims, "email"); email != "" && claimBool(claims, "email_verified") {
 			if existing, lookupErr := s.userRepo.GetByUsername(ctx, email); lookupErr == nil && existing != nil {
 				if err := s.userRepo.SetOIDCIdentity(ctx, existing.ID, issuer, subject); err != nil {
@@ -197,11 +313,11 @@ func (s *OIDCService) Exchange(ctx context.Context, code, verifier, nonce, redir
 		}
 	}
 
-	if !s.cfg.AutoRegister {
+	if !eff.AutoRegister {
 		return "", nil, fmt.Errorf("oidc auto-registration is disabled")
 	}
 
-	user, err = s.provisionUser(ctx, issuer, subject, claims)
+	user, err = s.provisionUser(ctx, eff, issuer, subject, claims)
 	if err != nil {
 		return "", nil, err
 	}
@@ -217,9 +333,9 @@ func (s *OIDCService) finishLogin(user *model.User) (string, *model.User, error)
 	return token, user, nil
 }
 
-func (s *OIDCService) provisionUser(ctx context.Context, issuer, subject string, claims map[string]interface{}) (*model.User, error) {
-	username := s.deriveUsername(claims, subject)
-	role := s.determineRole(ctx, claims)
+func (s *OIDCService) provisionUser(ctx context.Context, cfg config.OIDC, issuer, subject string, claims map[string]interface{}) (*model.User, error) {
+	username := s.deriveUsername(cfg, claims, subject)
+	role := s.determineRole(ctx, cfg, claims)
 
 	randomPw := make([]byte, 32)
 	if _, err := rand.Read(randomPw); err != nil {
@@ -253,8 +369,8 @@ func (s *OIDCService) provisionUser(ctx context.Context, issuer, subject string,
 	return user, nil
 }
 
-func (s *OIDCService) determineRole(ctx context.Context, claims map[string]interface{}) string {
-	if s.cfg.AdminClaim != "" && len(s.cfg.AdminValues) > 0 && claimContains(claims[s.cfg.AdminClaim], s.cfg.AdminValues) {
+func (s *OIDCService) determineRole(ctx context.Context, cfg config.OIDC, claims map[string]interface{}) string {
+	if cfg.AdminClaim != "" && len(cfg.AdminValues) > 0 && claimContains(claims[cfg.AdminClaim], cfg.AdminValues) {
 		return "admin"
 	}
 	// Mirror password registration: the very first account is admin.
@@ -268,10 +384,10 @@ func (s *OIDCService) determineRole(ctx context.Context, claims map[string]inter
 // deriveUsername resolves a login username from claims in priority
 // order: configured username claim, preferred_username, email local
 // part, name, then a subject-derived fallback.
-func (s *OIDCService) deriveUsername(claims map[string]interface{}, subject string) string {
+func (s *OIDCService) deriveUsername(cfg config.OIDC, claims map[string]interface{}, subject string) string {
 	candidates := []string{}
-	if s.cfg.UsernameClaim != "" {
-		candidates = append(candidates, claimString(claims, s.cfg.UsernameClaim))
+	if cfg.UsernameClaim != "" {
+		candidates = append(candidates, claimString(claims, cfg.UsernameClaim))
 	}
 	candidates = append(candidates, claimString(claims, "preferred_username"))
 	if email := claimString(claims, "email"); email != "" {

@@ -118,7 +118,7 @@ func setupOIDCService(t *testing.T, idp *fakeIdP, mutate func(*config.OIDC)) (*O
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	return NewOIDCService(cfg, authSvc, userRepo), userRepo
+	return NewOIDCService(cfg, authSvc, userRepo, nil), userRepo
 }
 
 func exchange(t *testing.T, svc *OIDCService) (string, *model.User) {
@@ -273,4 +273,38 @@ func TestOIDCRedeemCodeOneTime(t *testing.T) {
 
 	_, _, err = svc.RedeemCode(code)
 	require.Error(t, err)
+}
+
+func TestOIDCResolvePrecedence(t *testing.T) {
+	idp := newFakeIdP(t, map[string]interface{}{"sub": "sub-resolve"})
+	db := openImporterTestDB(t)
+	userRepo := repository.NewUserRepository(db)
+	settingRepo := repository.NewSystemSettingRepository(db)
+	authSvc := NewAuthService(userRepo, nil, "test-secret", 24)
+	ctx := context.Background()
+
+	require.NoError(t, settingRepo.SetSetting(ctx, "oidc_enabled", "true"))
+	require.NoError(t, settingRepo.SetSetting(ctx, "oidc_issuer", idp.server.URL))
+	require.NoError(t, settingRepo.SetSetting(ctx, "oidc_client_id", "fyom"))
+	require.NoError(t, settingRepo.SetSetting(ctx, "oidc_client_secret", "db-secret"))
+	require.NoError(t, settingRepo.SetSetting(ctx, "oidc_auto_register", "false"))
+
+	svc := NewOIDCService(config.OIDC{
+		Issuer:   "https://file-issuer.example",
+		ClientID: "file-client",
+	}, authSvc, userRepo, settingRepo)
+	cfg, enabled := svc.EffectiveConfig(ctx)
+	require.True(t, enabled)
+	require.Equal(t, idp.server.URL, cfg.Issuer)
+	require.Equal(t, "fyom", cfg.ClientID)
+	require.Equal(t, "db-secret", cfg.ClientSecret)
+	require.False(t, cfg.AutoRegister)
+
+	t.Setenv("FYOM_AUTH_OIDC_ISSUER", "https://env-issuer.example")
+	require.Equal(t, "https://env-issuer.example", svc.Resolve(ctx).Issuer)
+
+	svc2 := NewOIDCService(config.OIDC{
+		Enabled: true, Issuer: idp.server.URL, ClientID: "fyom", ClientSecret: "file-secret",
+	}, authSvc, userRepo, settingRepo)
+	require.Equal(t, "file-secret", svc2.Resolve(ctx).ClientSecret)
 }
