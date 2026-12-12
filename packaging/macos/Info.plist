@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
-	<string>fyom</string>
+	<string>fyom-desktop</string>
 	<key>CFBundleIdentifier</key>
 	<string>org.fyom.fyom</string>
 	<key>CFBundleInfoDictionaryVersion</key>
