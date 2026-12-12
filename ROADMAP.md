@@ -1545,9 +1545,9 @@ More info about this Phase:
 > database. Revisit only after alpha if the read-only stance changes.
 
 - [x] Server-side genre filtering (query param, not client-side; done via `json_each()` membership filters - see Architecture Note)
-- [ ] Show-level status aggregation (status is per media item today; no show-level rollup)
-- [ ] by-status pagination (`GetItemsByStatus` is limit-only; no page/offset)
-- [ ] Code signing / notarization (still unsigned — see `docs/ARCHITECTURE.md` §10)
+- [x] Show-level status aggregation (derived at read time: explicit want_to_watch/dropped win, otherwise watched/watching derive from aired default-version episodes)
+- [x] by-status pagination (page/limit with full total; library filtering applied in SQL)
+- [ ] Code signing / notarization (still unsigned; releases ship SHA256SUMS, signing shelved pending certificate procurement)
 
 ## Production Phase 5: Desktop Migration: Wails3 to MyGo ✅
 
