@@ -2,12 +2,15 @@ package repository
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"time"
 
 	"github.com/fyom/fyom/internal/model"
 	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // UserRepository provides access to users.
@@ -36,7 +39,8 @@ func (r *UserRepository) GetByUsername(ctx context.Context, username string) (*m
             created_at,
             updated_at,
             oidc_issuer,
-            oidc_subject
+            oidc_subject,
+            disabled
         FROM users
         WHERE username = ?
         `,
@@ -60,7 +64,8 @@ func (r *UserRepository) GetByID(ctx context.Context, id string) (*model.User, e
             created_at,
             updated_at,
             oidc_issuer,
-            oidc_subject
+            oidc_subject,
+            disabled
         FROM users
         WHERE id = ?
         `,
@@ -111,9 +116,10 @@ func (r *UserRepository) Create(ctx context.Context, u *model.User) error {
             created_at,
             updated_at,
             oidc_issuer,
-            oidc_subject
+            oidc_subject,
+            disabled
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
 		u.ID,
 		u.Username,
@@ -124,18 +130,21 @@ func (r *UserRepository) Create(ctx context.Context, u *model.User) error {
 		u.UpdatedAt,
 		oidcIssuer,
 		oidcSubject,
+		boolToInt(u.Disabled),
 	)
 
 	return err
 }
 
-// Count returns the total number of users.
+// Count returns the number of non-guest users. The singleton guest
+// row is excluded so first-run semantics (first user is admin,
+// system initialized) only count real accounts.
 func (r *UserRepository) Count(ctx context.Context) (int, error) {
 	var count int
 
 	err := r.db.QueryRowContext(
 		ctx,
-		"SELECT COUNT(*) FROM users",
+		"SELECT COUNT(*) FROM users WHERE role <> 'guest'",
 	).Scan(&count)
 
 	return count, err
@@ -189,6 +198,7 @@ type userScanner interface {
 func scanUser(row userScanner) (*model.User, error) {
 	var u model.User
 	var oidcIssuer, oidcSubject sql.NullString
+	var disabled int
 
 	err := row.Scan(
 		&u.ID,
@@ -200,6 +210,7 @@ func scanUser(row userScanner) (*model.User, error) {
 		&u.UpdatedAt,
 		&oidcIssuer,
 		&oidcSubject,
+		&disabled,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
@@ -211,6 +222,7 @@ func scanUser(row userScanner) (*model.User, error) {
 	}
 	u.OIDCIssuer = oidcIssuer.String
 	u.OIDCSubject = oidcSubject.String
+	u.Disabled = disabled != 0
 
 	return &u, nil
 }
@@ -231,7 +243,8 @@ func (r *UserRepository) GetByOIDCSubject(ctx context.Context, issuer, subject s
             created_at,
             updated_at,
             oidc_issuer,
-            oidc_subject
+            oidc_subject,
+            disabled
         FROM users
         WHERE oidc_issuer = ? AND oidc_subject = ?
         `, issuer, subject)
@@ -247,5 +260,60 @@ func (r *UserRepository) SetOIDCIdentity(ctx context.Context, userID, issuer, su
             updated_at = ?
         WHERE id = ?
         `, issuer, subject, nowString(), userID)
+	return err
+}
+
+// GetGuest returns the singleton guest user, or nil when absent.
+func (r *UserRepository) GetGuest(ctx context.Context) (*model.User, error) {
+	row := r.db.QueryRowContext(ctx, `
+        SELECT
+            id,
+            username,
+            password,
+            role,
+            preferred_language,
+            created_at,
+            updated_at,
+            oidc_issuer,
+            oidc_subject,
+            disabled
+        FROM users
+        WHERE role = 'guest'
+        LIMIT 1
+        `)
+	return scanUser(row)
+}
+
+// EnsureGuest creates the singleton guest account when missing. The
+// guest starts disabled with an unusable random password hash: it
+// can never sign in with a password, and anonymous access stays
+// closed until an admin enables it. Idempotent.
+func (r *UserRepository) EnsureGuest(ctx context.Context) error {
+	existing, err := r.GetGuest(ctx)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		return nil
+	}
+	randomPw := make([]byte, 32)
+	if _, err := rand.Read(randomPw); err != nil {
+		return err
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(hex.EncodeToString(randomPw)), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	return r.Create(ctx, &model.User{
+		Username: "guest",
+		Password: string(hash),
+		Role:     model.RoleGuest,
+		Disabled: true,
+	})
+}
+
+// SetDisabled flips a user's disabled flag.
+func (r *UserRepository) SetDisabled(ctx context.Context, id string, disabled bool) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE users SET disabled = ?, updated_at = ? WHERE id = ?`, boolToInt(disabled), nowString(), id)
 	return err
 }

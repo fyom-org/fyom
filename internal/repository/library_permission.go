@@ -167,7 +167,7 @@ func (r *LibraryPermissionRepository) GrantAllLibraries(ctx context.Context, use
 // GrantNewLibrary grants all users access to a new library.
 func (r *LibraryPermissionRepository) GrantNewLibrary(ctx context.Context, libraryID string) error {
 	_, err := r.db.ExecContext(ctx,
-		"INSERT OR IGNORE INTO library_permissions (user_id, library_id, can_view) SELECT id, ?, 1 FROM users",
+		"INSERT OR IGNORE INTO library_permissions (user_id, library_id, can_view) SELECT id, ?, 1 FROM users WHERE role <> 'guest'",
 		libraryID)
 	return err
 }

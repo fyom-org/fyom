@@ -109,7 +109,7 @@ func (r *AdminRepository) GetStats(ctx context.Context) (*AdminStats, error) {
 
 	// User stats — total and admin count.
 	err = r.db.QueryRowContext(ctx,
-		"SELECT COUNT(*), COUNT(CASE WHEN role = 'admin' THEN 1 END) FROM users",
+		"SELECT COUNT(*), COUNT(CASE WHEN role = 'admin' THEN 1 END) FROM users WHERE role <> 'guest'",
 	).Scan(&stats.Users.Total, &stats.Users.Admins)
 	if err != nil {
 		return nil, err

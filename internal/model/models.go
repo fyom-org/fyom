@@ -7,11 +7,31 @@ type User struct {
 	Username          string `json:"username" db:"username"`
 	Password          string `json:"-" db:"password"`
 	Role              string `json:"role" db:"role"`
+	Disabled          bool   `json:"disabled" db:"disabled"`
 	PreferredLanguage string `json:"preferred_language" db:"preferred_language"`
 	OIDCIssuer        string `json:"-" db:"oidc_issuer"`
 	OIDCSubject       string `json:"-" db:"oidc_subject"`
 	CreatedAt         string `json:"created_at" db:"created_at"`
 	UpdatedAt         string `json:"updated_at" db:"updated_at"`
+}
+
+// Canonical user roles. RoleGuest is the singleton anonymous-browsing
+// account (see repository.EnsureGuest); it is excluded from user
+// counts that drive first-run setup semantics.
+const (
+	RoleAdmin = "admin"
+	RoleUser  = "user"
+	RoleGuest = "guest"
+)
+
+// IsGuest reports whether the user is the singleton guest account.
+func (u *User) IsGuest() bool {
+	return u != nil && u.Role == RoleGuest
+}
+
+// IsAdmin reports whether the user has the admin role.
+func (u *User) IsAdmin() bool {
+	return u != nil && u.Role == RoleAdmin
 }
 
 // MediaItem represents a single media entry (movie, episode, or show).
