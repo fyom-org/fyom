@@ -218,7 +218,7 @@ Tagged releases on GitHub include desktop binaries for:
 | macOS arm64 / Intel (x64) | `fyom-VERSION-macos-ARCH.zip` / `.dmg` (`fyom.app` bundle) |
 | Windows x64 | `fyom-VERSION-windows-x64.zip` (`fyom.exe`) |
 
-Linux packages install `/usr/bin/fyom` plus a desktop entry (`fyom --mode desktop`); tarballs contain the binary, desktop entry, and icon. macOS bundles are **unsigned**: Gatekeeper warns on first launch (right-click, Open, bypasses). Windows SmartScreen warnings are likewise expected.
+Every package ships both binaries: `fyom` (server; bare run starts serve mode) and `fyom-desktop` (desktop UI; bare run opens the desktop window) — pick the one you want. On macOS the desktop binary lives inside `fyom.app` and the server binary sits next to it in the zip/dmg; Linux packages also install a desktop entry launching `fyom-desktop`. macOS bundles are **unsigned**: Gatekeeper warns on first launch (right-click, Open, bypasses). Windows SmartScreen warnings are likewise expected.
 
 ### Docker
 

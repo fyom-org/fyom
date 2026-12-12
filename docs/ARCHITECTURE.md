@@ -370,6 +370,11 @@ task build:backend                 # → dist/fyom (frontend embedded)
 ./dist/fyom --mode desktop         # MyGo desktop window, same binary
 ```
 
+Release packages ship both variants side by side: `fyom` (server
+build, default mode serve) and `fyom-desktop` (desktop-tagged build
+with `-X main.defaultMode=desktop`, so launching it bare opens the
+desktop window; `-mode` still overrides either way).
+
 The Go binary embeds the built Vue frontend via `//go:embed` in
 `frontend/embed.go`. One binary, one SQLite file — no separate
 frontend deployment needed. There is no API-only/`--no-ui` mode:
@@ -393,10 +398,10 @@ staged into tagged GitHub Releases:
 
 | Artifact | Task | Produced by |
 |---|---|---|
-| Linux tarball (`fyom-VERSION-linux-ARCH.tar.gz`, binary + desktop entry + icon; release ARCH is amd64/arm64, staging dir uses x86_64/arm64) | `task build:tarball` | nix CI job (cross-compiled, CGO off) |
-| Linux `.deb` (`fyom_VERSION_ARCH.deb`, `/usr/bin/fyom` + desktop entry + icon; ARCH is amd64/arm64) | `task package:linux:deb` (needs `dpkg-deb`, in the Nix shell) | nix CI job (cross-compiled, CGO off) |
-| macOS app zip + dmg (`fyom-VERSION-macos-ARCH.zip/.dmg`, `fyom.app` bundle; `.icns` generated when `iconutil` is present; ARCH is arm64/x64) | `task package:macos:app` | macOS CI job (cross-compiled, CGO off) |
-| Windows zip (`fyom-VERSION-windows-ARCH.zip` containing `fyom.exe`) | `task package:windows:zip` | Windows CI job |
+| Linux tarball (`fyom-VERSION-linux-ARCH.tar.gz`, `fyom` + `fyom-desktop` binaries + desktop entry + icon; release ARCH is amd64/arm64, staging dir uses x86_64/arm64) | `task build:tarball` | nix CI job (cross-compiled, CGO off) |
+| Linux `.deb` (`fyom_VERSION_ARCH.deb`, `/usr/bin/fyom` + `/usr/bin/fyom-desktop` + desktop entry + icon; ARCH is amd64/arm64) | `task package:linux:deb` (needs `dpkg-deb`, in the Nix shell) | nix CI job (cross-compiled, CGO off) |
+| macOS app zip + dmg (`fyom-VERSION-macos-ARCH.zip/.dmg`, `fyom.app` bundle plus bare `fyom` server binary; `.icns` generated when `iconutil` is present; ARCH is arm64/x64) | `task package:macos:app` | macOS CI job (cross-compiled, CGO off) |
+| Windows zip (`fyom-VERSION-windows-ARCH.zip` containing `fyom.exe` + `fyom-desktop.exe`) | `task package:windows:zip` | Windows CI job |
 
 Artifact file names embed `VERSION` (Taskfile var, from the git tag
 in CI; `.deb` versions are normalized to start with a digit).
