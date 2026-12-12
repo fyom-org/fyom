@@ -11,11 +11,16 @@ import (
 	"github.com/fyom/fyom/internal/app"
 )
 
+// defaultMode is the run mode used when -mode is not given. Release
+// builds set it to desktop for the fyom-desktop variant via
+// -X main.defaultMode=desktop; the server binary keeps serve.
+var defaultMode = "serve"
+
 func main() {
 	logLevel := flag.String("log-level", "", "log level: debug, info, warn, error")
 	logFormat := flag.String("log-format", "", "log format: text, json")
 	dbPath := flag.String("db-path", "", "path to sqlite database file")
-	mode := flag.String("mode", "serve", "run mode: serve, desktop, repair (one-shot, dry-run unless --apply), or backup (one-shot, requires --backup-path)")
+	mode := flag.String("mode", defaultMode, "run mode: serve, desktop, repair (one-shot, dry-run unless --apply), or backup (one-shot, requires --backup-path)")
 	apply := flag.Bool("apply", false, "repair mode only: actually write fixes (default is dry-run)")
 	libraryID := flag.String("library-id", "", "repair mode only: limit repair to one library")
 	backupPath := flag.String("backup-path", "", "backup mode only: destination file for the SQLite backup (must not exist)")
