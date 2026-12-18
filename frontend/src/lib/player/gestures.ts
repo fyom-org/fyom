@@ -73,20 +73,21 @@ export function brightnessForDrag(
 }
 
 /**
- * Arrow key pressed on the stage. The first arrow held seeks once; the
- * key's auto-repeat and further arrows held seek nothing, so a hold
- * seeks once and then only boosts. 'ignored' while a boost is active,
- * or for a key already held.
+ * Arrow key pressed on the stage. The first arrow held is a tap, which
+ * seeks when it is released before the boost begins ('tap'); the key's
+ * auto-repeat and further arrows held are no tap ('hold'), so a hold
+ * seeks nothing, before or under the boost. 'ignored' while a boost
+ * is active, or for a key already held.
  */
 export function arrowKeyDown(
   held: Set<string>,
   key: string,
   repeat: boolean,
   boosting: boolean
-): 'ignored' | 'seek' | 'hold' {
+): 'ignored' | 'tap' | 'hold' {
   if (boosting || held.has(key)) return 'ignored';
   held.add(key);
-  return held.size === 1 && !repeat ? 'seek' : 'hold';
+  return held.size === 1 && !repeat ? 'tap' : 'hold';
 }
 
 /**

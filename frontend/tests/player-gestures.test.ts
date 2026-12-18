@@ -103,9 +103,9 @@ describe('brightnessForDrag', () => {
 });
 
 describe('arrowKeyDown / arrowKeyUp', () => {
-  it('seeks once on the first press, then only holds', () => {
+  it('takes the first press as a tap, then only holds', () => {
     const held = new Set<string>();
-    expect(arrowKeyDown(held, 'ArrowRight', false, false)).toBe('seek');
+    expect(arrowKeyDown(held, 'ArrowRight', false, false)).toBe('tap');
     // Auto-repeat of the key still held.
     expect(arrowKeyDown(held, 'ArrowRight', true, false)).toBe('ignored');
     expect(arrowKeyDown(held, 'ArrowRight', false, false)).toBe('ignored');
@@ -119,7 +119,7 @@ describe('arrowKeyDown / arrowKeyUp', () => {
 
   it('ignores presses while a boost is active', () => {
     const held = new Set<string>();
-    expect(arrowKeyDown(held, 'ArrowRight', false, false)).toBe('seek');
+    expect(arrowKeyDown(held, 'ArrowRight', false, false)).toBe('tap');
     expect(arrowKeyDown(held, 'ArrowLeft', false, true)).toBe('ignored');
     expect(held.has('ArrowLeft')).toBe(false);
   });

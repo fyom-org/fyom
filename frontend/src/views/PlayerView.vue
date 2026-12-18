@@ -599,6 +599,10 @@ let rateBeforeLongPress = 1;
 let keyHoldTimer: number | undefined;
 let keyHoldBoost = false;
 const heldArrowKeys = new Set<string>();
+// The tap a held arrow may still be: when it was pressed, and which
+// way it steps when released before the boost begins.
+let arrowPressedAt = 0;
+let arrowStep = 0;
 const externalBusy = ref(false);
 const isDesktop = isDesktopMode();
 const controlsVisible = ref(true);
@@ -1231,7 +1235,10 @@ function onPlayerKeydown(event: KeyboardEvent): void {
     event.preventDefault();
     const held = arrowKeyDown(heldArrowKeys, event.key, event.repeat, keyHoldBoost);
     if (held === 'ignored') return;
-    if (held === 'seek') void skipBy(event.key === 'ArrowRight' ? 10 : -10);
+    if (held === 'tap') {
+      arrowPressedAt = performance.now();
+      arrowStep = event.key === 'ArrowRight' ? 10 : -10;
+    }
     if (keyHoldTimer === undefined) {
       keyHoldTimer = window.setTimeout(() => {
         keyHoldTimer = undefined;
@@ -1273,7 +1280,12 @@ function onPlayerKeydown(event: KeyboardEvent): void {
 function onPlayerKeyUp(event: KeyboardEvent): void {
   if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
   event.preventDefault();
-  if (arrowKeyUp(heldArrowKeys, event.key)) endKeyHoldSpeed();
+  if (!arrowKeyUp(heldArrowKeys, event.key)) return;
+  // Released before the boost began and held for less than its delay:
+  // a tap, which steps now. A hold's release steps nothing.
+  const tap = !keyHoldBoost && performance.now() - arrowPressedAt < LONG_PRESS_MS;
+  endKeyHoldSpeed();
+  if (tap) void skipBy(arrowStep);
 }
 
 function keyTargetTakesArrows(): boolean {
@@ -1298,6 +1310,7 @@ function endKeyHoldSpeed(): void {
   clearTimeout(keyHoldTimer);
   keyHoldTimer = undefined;
   heldArrowKeys.clear();
+  arrowPressedAt = 0;
   if (!keyHoldBoost) return;
   keyHoldBoost = false;
   void applyPlaybackRate(rateBeforeLongPress);
