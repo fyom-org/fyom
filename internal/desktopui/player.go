@@ -503,11 +503,24 @@ func (a *App) playerPage(id string) {
 			endMouseBoost()
 		}
 	}
-	// The arrow keys: a tap steps 5s (the shortcuts below), a hold
-	// past the same delay boosts. The shortcuts act on the press
-	// alone, not on the key's auto-repeat, so a held key neither
-	// steps while the boost is pending nor under it.
+	seekBy := func(d time.Duration) {
+		p := playerSig.Peek()
+		if p == nil {
+			return
+		}
+		next := p.Snapshot().Position + d
+		if next >= 0 {
+			_ = p.Seek(next)
+		}
+		poke()
+	}
+	// The arrow keys: a tap steps 5s, a hold past the same delay
+	// boosts. The step waits for the release, so that a hold does not
+	// step first: it steps when released before the boost began, and
+	// a hold never does, nor does the key's auto-repeat under it.
 	var keyBoostCancel func()
+	arrowPressedAt := time.Time{}
+	arrowSeek := time.Duration(0)
 	heldArrows := func() int {
 		n := 0
 		if ctx.KeyDown(ui.KeyLeft) {
@@ -524,6 +537,11 @@ func (a *App) playerPage(id string) {
 			if p == nil || ctx.FocusTakesText() {
 				return
 			}
+			arrowPressedAt = ctx.Now()
+			arrowSeek = 5 * time.Second
+			if ctx.KeyDown(ui.KeyLeft) && !ctx.KeyDown(ui.KeyRight) {
+				arrowSeek = -5 * time.Second
+			}
 			poke()
 			keyBoostCancel = ctx.After(longPressSpeed, func() {
 				keyBoostCancel = nil
@@ -534,9 +552,15 @@ func (a *App) playerPage(id string) {
 		if held == 0 {
 			// Either arrow let go of ends it; the other still held
 			// starts anew on its next press.
+			cancelled := keyBoostCancel != nil
 			if keyBoostCancel != nil {
 				keyBoostCancel()
 				keyBoostCancel = nil
+			}
+			// Released before the boost began and held for less than
+			// its delay: a tap, which steps now.
+			if cancelled && ctx.Now().Sub(arrowPressedAt) < longPressSpeed {
+				seekBy(arrowSeek)
 			}
 			endBoost()
 		}
@@ -560,21 +584,6 @@ func (a *App) playerPage(id string) {
 		closePlayer()
 		a.exitFullscreen()
 	})
-
-	seekBy := func(d time.Duration) {
-		if ctx.ShortcutRepeated() {
-			return
-		}
-		p := playerSig.Peek()
-		if p == nil {
-			return
-		}
-		next := p.Snapshot().Position + d
-		if next >= 0 {
-			_ = p.Seek(next)
-		}
-		poke()
-	}
 	ui.Shortcut(0, ui.KeySpace, func() {
 		if !ctx.FocusTakesText() {
 			togglePlay()
@@ -583,16 +592,6 @@ func (a *App) playerPage(id string) {
 	ui.Shortcut(0, ui.KeyK, func() {
 		if !ctx.FocusTakesText() {
 			togglePlay()
-		}
-	})
-	ui.Shortcut(0, ui.KeyLeft, func() {
-		if !ctx.FocusTakesText() {
-			seekBy(-5 * time.Second)
-		}
-	})
-	ui.Shortcut(0, ui.KeyRight, func() {
-		if !ctx.FocusTakesText() {
-			seekBy(5 * time.Second)
 		}
 	})
 	ui.Shortcut(0, ui.KeyUp, func() {

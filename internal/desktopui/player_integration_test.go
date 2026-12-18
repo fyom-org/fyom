@@ -103,13 +103,13 @@ func TestEmbeddedArrowHoldBoostsNotSeeks(t *testing.T) {
 	}
 
 	// A desktop whose repeat delay is shorter than the long-press
-	// delay auto-repeats during it. The press steps once; its repeats
-	// must not step again, or a hold jumps ahead before it boosts.
+	// delay auto-repeats during it. Neither the press nor its repeats
+	// step, or a hold jumps ahead before it boosts.
 	tt.KeyPress(0, ui.KeyRight)
 	time.Sleep(200 * time.Millisecond)
 	afterPress := player.Snapshot().Position
-	if d := afterPress - afterTap - 5*time.Second; d > time.Second || d < -time.Second {
-		t.Fatalf("the press stepped to %v, not about 5s past %v", afterPress, afterTap)
+	if d := afterPress - afterTap; d > 1500*time.Millisecond || d < -500*time.Millisecond {
+		t.Fatalf("the press stepped the position: %v -> %v", afterTap, afterPress)
 	}
 	for range 6 {
 		tt.KeyRepeat(0, ui.KeyRight)
@@ -121,7 +121,9 @@ func TestEmbeddedArrowHoldBoostsNotSeeks(t *testing.T) {
 		t.Fatalf("auto-repeat within the long-press delay stepped the position: %v -> %v", afterPress, got)
 	}
 	waitSnap("repeats in the delay leave the speed alone", func(s mpvplayer.Snapshot) bool { return s.Speed == 1 })
+	// Let go of it within the delay: that is a tap, which steps once.
 	tt.KeyRelease(0, ui.KeyRight)
+	waitSnap("a press with repeats, released within the delay, steps 5s", at(afterPress.Seconds()+4))
 
 	// A hold past the delay boosts; its auto-repeat steps nothing
 	// under the boost either.
@@ -141,7 +143,12 @@ func TestEmbeddedArrowHoldBoostsNotSeeks(t *testing.T) {
 	tt.KeyRelease(0, ui.KeyLeft)
 	waitSnap("release restores 1x", func(s mpvplayer.Snapshot) bool { return s.Speed == 1 })
 
-	// Each press steps once: the shortcut still works after a hold.
+	// The hold's release is not a tap: it steps nothing.
+	if got := player.Snapshot().Position; got > under+3*time.Second || got < under-3*time.Second {
+		t.Fatalf("the release of a hold stepped the position: %v -> %v", under, got)
+	}
+
+	// A tap still steps once after a hold.
 	presses := player.Snapshot().Position
 	tt.KeyPress(0, ui.KeyLeft)
 	tt.KeyRelease(0, ui.KeyLeft)
