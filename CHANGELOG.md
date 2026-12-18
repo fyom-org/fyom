@@ -8,15 +8,44 @@ do not promise stability.
 
 ## [Unreleased]
 
+## [v26.12.18-alpha-11] - 2026-12-18
+
 ### Added
 - Player: horizontal touch swipe on the canvas seeks (preview while
   dragging, committed on release).
+- Desktop: playback speeds up to 4x (0.50, 1.00, 1.25, 1.50, 2.00, 3.00,
+  4.00x).
+- Desktop: hold the mouse button or an arrow key on the stage to play at a
+  boosted speed until release.
+- Browser playback: hold the mouse button or an arrow key on the stage to
+  play at a boosted speed until release; an arrow key still seeks when
+  tapped.
+- Browser playback: the player keys work as soon as the page opens, with
+  no need to click the video first.
+- Browser playback: the Up/Down keys and M show the volume when they
+  change it.
+- Desktop: the app icon on the windows.
+- Docs: a documentation site (Rspress, GitHub Pages) at
+  https://fyom.yon.im/, in English, Simplified Chinese and Japanese.
 
 ### Changed
 - Go module path renamed from `github.com/fyom/fyom` to
   `github.com/fyom-org/fyom`, matching the repository host.
 - Removed the unused `auth.refresh_expiry_hours` config key and the
   unreachable sidecar run mode (`RunModeSidecar`, port `:27403`).
+- Desktop packaging: bundled libmpv updated from v0.41.0-r1-fyom to
+  v0.42.0-fyom.
+- Dependencies: Go modules updated, among them mygo v1.0.0-beta.14 and
+  mygo-player v0.9.2.
+
+### Fixed
+- Desktop: a held arrow key no longer steps before the speed boost, and
+  holding one no longer steps repeatedly.
+- Desktop packaging: on a bundled libmpv upgrade, the previous version's
+  libraries no longer stay beside the new ones.
+- Dev shell (Nix): the desktop app can open the file chooser again; the
+  GTK 4 settings schemas were missing from `XDG_DATA_DIRS`.
+- Frontend: `show_id` and `language` are declared on `MediaItem`.
 
 ## [v26.12.16-alpha-10] - 2026-12-16
 
