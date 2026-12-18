@@ -104,6 +104,19 @@ if [ ! -f "${CACHE_DIR}/${ASSET}" ] || ! verify_sha256 2>/dev/null; then
   echo "sha256 verified: ${ASSET}"
 fi
 
+# A dir stamped with another tag holds that tag's libraries, which the
+# glob below leaves beside the new ones (libmpv.so.2.5.0 next to
+# libmpv.so.2.6.0). Drop every library of the kind before the new ones
+# land; the dir is the runtime's own, so nothing else of that kind
+# belongs in it.
+if [ -f "$OUT/.fyom-mpv-tag" ] && [ "$(cat "$OUT/.fyom-mpv-tag")" != "$MPV_RELEASE_TAG" ]; then
+  case "$KIND" in
+    linux) rm -f "$OUT"/*.so* ;;
+    macos) rm -f "$OUT"/*.dylib ;;
+    windows) rm -f "$OUT"/*.dll ;;
+  esac
+fi
+
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 tar -xzf "${CACHE_DIR}/${ASSET}" -C "$TMP_DIR"
