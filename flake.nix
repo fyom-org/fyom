@@ -214,7 +214,7 @@
           -lfreetype \
           ''${NIX_LDFLAGS:-}"
 
-          export XDG_DATA_DIRS="${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}:${pkgs.adwaita-icon-theme}/share:${pkgs.hicolor-icon-theme}/share:''${XDG_DATA_DIRS:-}"
+          export XDG_DATA_DIRS="${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}:${pkgs.gtk4}/share/gsettings-schemas/${pkgs.gtk4.name}:${pkgs.adwaita-icon-theme}/share:${pkgs.hicolor-icon-theme}/share:''${XDG_DATA_DIRS:-}"
           export GIO_EXTRA_MODULES="${pkgs.dconf.lib}/lib/gio/modules"
 
           export PLAYWRIGHT_BROWSERS_PATH="${pkgs.playwright-driver.browsers}"
