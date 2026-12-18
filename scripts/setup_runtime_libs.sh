@@ -6,7 +6,7 @@
 #   scripts/setup_runtime_libs.sh --out DIR [--platform TOKEN]
 #
 # Platform tokens accept asset names (linux-x86_64, macos-arm64,
-# windows-mingw64-x86_64, windows-clangarm64-arm64) or GOOS/GOARCH
+# windows-ucrt64-x86_64, windows-clangarm64-arm64) or GOOS/GOARCH
 # pairs (linux-amd64, darwin-arm64, windows-amd64). Default is the
 # host platform. Downloads cache under
 # ${FYOM_MPV_CACHE:-~/.cache/fyom-mpv/TAG/PLATFORM} and are verified
@@ -65,7 +65,7 @@ case "$PLATFORM" in
   linux-arm64|linux-aarch64) ASSET_PLATFORM=linux-arm64; KIND=linux ;;
   macos-x86_64|darwin-amd64|darwin-x86_64) ASSET_PLATFORM=macos-x86_64; KIND=macos ;;
   macos-arm64|darwin-arm64|macos-aarch64) ASSET_PLATFORM=macos-arm64; KIND=macos ;;
-  windows-mingw64-x86_64|windows-x64|windows-amd64) ASSET_PLATFORM=windows-mingw64-x86_64; KIND=windows ;;
+  windows-ucrt64-x86_64|windows-x64|windows-amd64) ASSET_PLATFORM=windows-ucrt64-x86_64; KIND=windows ;;
   windows-clangarm64-arm64|windows-arm64) ASSET_PLATFORM=windows-clangarm64-arm64; KIND=windows ;;
   *)
     echo "error: unsupported platform: $PLATFORM" >&2
