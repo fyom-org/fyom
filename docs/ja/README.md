@@ -9,7 +9,7 @@
 [![Status](https://img.shields.io/badge/Status-Alpha-orange.svg)]()
 [![Go](https://img.shields.io/badge/Go-v1.27+-00add8.svg?logo=go)](https://go.dev)
 [![Vue](https://img.shields.io/badge/Vue-v3-42b883.svg?logo=vuedotjs)](https://vuejs.org)
-[![MyGo](https://img.shields.io/badge/MyGo-v1.0.0--beta.13-blue)](https://github.com/egoist/mygo)
+[![MyGo](https://img.shields.io/badge/MyGo-blue)](https://github.com/egoist/mygo)
 
 </div>
 
