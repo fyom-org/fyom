@@ -44,6 +44,17 @@ gap for first-run users, and make the catalog cheap to extend.
 - [ ] Code signing / notarization (still unsigned; releases ship SHA256SUMS,
       signing shelved pending certificate procurement)
 
+## Mobile
+
+The bundled libmpv fork already publishes runtimes for both platforms
+(Android arm64-v8a/x86_64 and an iOS device/simulator XCFramework,
+`v0.42.0-r1-fyom`); the clients themselves have not started.
+
+- [ ] Android app — native shell against the fyom HTTP API, with libmpv
+      playback, resume and the existing track selection
+- [ ] iOS app — same client scope as Android, using the published
+      XCFramework
+
 ## Ecosystem: Federation & Remote Nodes
 
 Validate demand with a minimal implementation before investing further.

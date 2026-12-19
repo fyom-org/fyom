@@ -44,6 +44,15 @@ fyom 自己的 SQLite 数据库中（管理员在此处的编辑仅存在于数�
 - [ ] 代码签名 / 公证（目前仍未签名；发布版本附带 SHA256SUMS，
       签名工作暂缓，等待证书采购）
 
+## 移动端
+
+内置 libmpv 的 fork 已为两个平台发布运行时（Android arm64-v8a/x86_64 和
+iOS 真机/模拟器 XCFramework，`v0.42.0-r1-fyom`）；客户端本身尚未开始。
+
+- [ ] Android 应用 —— 原生外壳，对接 fyom HTTP API，使用 libmpv 播放，
+      支持续播和现有的轨道选择
+- [ ] iOS 应用 —— 与 Android 相同的客户端范围，使用已发布的 XCFramework
+
 ## 生态系统：联邦与远程节点
 
 在进一步投入之前，先用一个最小实现来验证需求。

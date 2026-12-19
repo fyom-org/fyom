@@ -151,6 +151,8 @@
 
 - 計画中の作業は [ROADMAP](docs/ROADMAP.md)、リリース済みの変更は
   [CHANGELOG](CHANGELOG.md) を参照してください
+- 計画中のクライアント：同じサーバー API を使う Android / iOS アプリ。
+  両プラットフォーム向けの libmpv ランタイムは公開済みです
 
 ---
 

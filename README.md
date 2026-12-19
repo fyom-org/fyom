@@ -151,6 +151,8 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 
 - See [ROADMAP](docs/ROADMAP.md) for planned work and
   [CHANGELOG](docs/CHANGELOG.md) for shipped changes
+- Planned clients: Android and iOS apps backed by the same server API; the
+  libmpv runtime for both platforms is already published
 
 ---
 

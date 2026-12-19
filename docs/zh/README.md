@@ -151,6 +151,8 @@
 
 - 计划中的工作请参见 [ROADMAP](docs/ROADMAP.md)，已发布的变更请参见
   [CHANGELOG](CHANGELOG.md)
+- 计划中的客户端：对接同一套服务器 API 的 Android 与 iOS 应用；
+  两个平台的 libmpv 运行时均已发布
 
 ---
 
