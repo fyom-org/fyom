@@ -17,6 +17,8 @@
 ### 変更
 - ドキュメント：`CHANGELOG.md` を `docs/CHANGELOG.md` に移動し、
   ドキュメントサイト、README、ROADMAP のリンクを更新しました。
+- デスクトップのパッケージング：同梱する libmpv を v0.42.0-fyom から
+  v0.42.0-r1-fyom に更新しました。
 
 ## [v26.12.18-alpha-11] - 2026-12-18
 

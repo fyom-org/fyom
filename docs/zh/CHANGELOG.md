@@ -16,6 +16,7 @@
 ### 变更
 - 文档：`CHANGELOG.md` 移至 `docs/CHANGELOG.md`，并同步更新了
   文档站、README 与 ROADMAP 中的链接。
+- 桌面打包：内置的 libmpv 从 v0.42.0-fyom 更新到 v0.42.0-r1-fyom。
 
 ## [v26.12.18-alpha-11] - 2026-12-18
 

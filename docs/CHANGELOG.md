@@ -17,6 +17,8 @@ do not promise stability.
 ### Changed
 - Docs: `CHANGELOG.md` moved to `docs/CHANGELOG.md`; the documentation
   site, README and ROADMAP links were updated.
+- Desktop packaging: bundled libmpv updated from v0.42.0-fyom to
+  v0.42.0-r1-fyom.
 
 ## [v26.12.18-alpha-11] - 2026-12-18
 
