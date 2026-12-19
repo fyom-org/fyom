@@ -109,6 +109,14 @@ func runBackup(dbPath, backupPath string) error {
 func runDesktop(dbPath, logLevel, logFormat string) error {
 	ctx := context.Background()
 
+	if dbPath == "" {
+		defaultPath, err := defaultDesktopDBPath()
+		if err != nil {
+			return fmt.Errorf("resolve desktop database path: %w", err)
+		}
+		dbPath = defaultPath
+	}
+
 	rt, err := app.NewDesktopRuntime(ctx, dbPath, logLevel, logFormat)
 	if err != nil {
 		return fmt.Errorf("new desktop runtime: %w", err)

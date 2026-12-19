@@ -1,0 +1,17 @@
+{
+  "name": "fyom",
+  "slug": "fyom",
+  "identifier": "org.fyom.fyom",
+  "version": "0.1.0",
+  "main": "./cmd/fyom",
+  "icon": "build/appicon.png",
+  "ios": {
+    "minimumSystemVersion": "17.0",
+    "distribution": "unsigned"
+  },
+  "android": {
+    "minSdk": 26,
+    "abis": ["arm64", "amd64"],
+    "cleartextLocalhost": true
+  }
+}

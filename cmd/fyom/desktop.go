@@ -1,4 +1,4 @@
-//go:build desktop && !server
+//go:build (desktop || android || ios) && !server
 
 package main
 
