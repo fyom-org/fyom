@@ -8,6 +8,11 @@
 
 ## [未发布]
 
+### 新增
+- 移动端构建基础：内置 libmpv 的 fork（`fyom-org/fork-mpv`）现已发布
+  Android（arm64-v8a、x86_64）和 iOS（真机与模拟器）运行时产物，版本为
+  `v0.42.0-r1-fyom`；Android 与 iOS 客户端仍在计划中（参见 ROADMAP）。
+
 ### 变更
 - 文档：`CHANGELOG.md` 移至 `docs/CHANGELOG.md`，并同步更新了
   文档站、README 与 ROADMAP 中的链接。

@@ -8,6 +8,12 @@ do not promise stability.
 
 ## [Unreleased]
 
+### Added
+- Mobile build groundwork: the bundled libmpv fork (`fyom-org/fork-mpv`)
+  now publishes Android (arm64-v8a, x86_64) and iOS (device and simulator)
+  runtime artifacts as `v0.42.0-r1-fyom`; the Android and iOS clients are
+  planned (see ROADMAP).
+
 ### Changed
 - Docs: `CHANGELOG.md` moved to `docs/CHANGELOG.md`; the documentation
   site, README and ROADMAP links were updated.

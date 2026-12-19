@@ -8,6 +8,12 @@
 
 ## [未リリース]
 
+### 追加
+- モバイルのビルド基盤：同梱する libmpv のフォーク（`fyom-org/fork-mpv`）が
+  Android（arm64-v8a、x86_64）と iOS（実機およびシミュレーター）向けの
+  ランタイム成果物を `v0.42.0-r1-fyom` として公開しました。Android / iOS
+  クライアントは計画中です（ROADMAP を参照）。
+
 ### 変更
 - ドキュメント：`CHANGELOG.md` を `docs/CHANGELOG.md` に移動し、
   ドキュメントサイト、README、ROADMAP のリンクを更新しました。
