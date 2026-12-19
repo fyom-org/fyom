@@ -105,6 +105,28 @@ tasks:
     cmds:
       - scripts/setup_runtime_libs.sh --platform "$(go env GOOS)-$(go env GOARCH)" --out ".mygo/native/$(go env GOOS)-$(go env GOARCH)"
 
+  mobile:mpv-libs:
+    desc: "Download the pinned Android and iOS libmpv runtimes into .mygo/mobile"
+    cmds:
+      - scripts/setup_mobile_runtime_libs.sh --platform android --out ".mygo/mobile/android"
+      - scripts/setup_mobile_runtime_libs.sh --platform ios --out ".mygo/mobile/ios"
+
+  mobile:android:
+    desc: "Build the Android .apk and .aab (needs Android SDK/NDK and JDK 17)"
+    deps:
+      - build:frontend:dist
+    cmds:
+      - scripts/setup_mobile_runtime_libs.sh --platform android --out ".mygo/mobile/android"
+      - MYGO_NATIVE_MPV_ANDROID_DIR="{{.ROOT_DIR}}/.mygo/mobile/android" go tool mygo build -platform android
+
+  mobile:ios:
+    desc: "Build the unsigned iOS .ipa (needs macOS with Xcode)"
+    deps:
+      - build:frontend:dist
+    cmds:
+      - scripts/setup_mobile_runtime_libs.sh --platform ios --out ".mygo/mobile/ios"
+      - MYGO_NATIVE_MPV_IOS_XCFRAMEWORK="{{.ROOT_DIR}}/.mygo/mobile/ios/Libmpv.xcframework" go tool mygo build -platform ios
+
   linux:build:
     desc: "Build Linux desktop binary"
     cmds:
