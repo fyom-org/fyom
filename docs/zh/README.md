@@ -226,6 +226,17 @@ GitHub 上的带标签发布版本包含以下平台的桌面二进制文件：
 
 服务器和桌面是分开的软件包 —— 只需下载你需要的那个。服务器软件包中的 `fyom` 二进制文件默认以 serve 模式运行；桌面软件包中的 `fyom-desktop` 二进制文件默认打开桌面窗口（macOS：位于 `fyom.app` 内）。Linux 桌面软件包还会安装一个启动 `fyom-desktop` 的桌面项。macOS 捆绑包**未签名**：Gatekeeper 会在首次启动时发出警告（右键点击、打开即可绕过）。Windows 的 SmartScreen 警告同样属于预期行为。
 
+### 移动端
+
+带标签的发布版本还包含由同一套 Go 应用构建的移动端软件包：
+
+| 平台 | 资源 |
+|---|---|
+| Android arm64 / x86_64 | `fyom-android-VERSION.apk` · `fyom-android-VERSION.aab` |
+| iOS arm64 | `fyom-ios-VERSION.ipa` |
+
+Android 软件包使用调试密钥签名，iOS 软件包未签名：它们用于侧载和测试，不能直接上传应用商店。可在本地使用 `task mobile:android`（需要 Android SDK/NDK 与 JDK 17）或 `task mobile:ios`（需要 macOS 与 Xcode）构建；两者都会捆绑固定版本的 libmpv 运行时。
+
 ### Docker
 
 多架构服务器镜像（linux/amd64 + linux/arm64）：

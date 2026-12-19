@@ -46,12 +46,12 @@ fyom 自己的 SQLite 数据库中（管理员在此处的编辑仅存在于数�
 
 ## 移动端
 
-内置 libmpv 的 fork 已为两个平台发布运行时（Android arm64-v8a/x86_64 和
-iOS 真机/模拟器 XCFramework，`v0.42.0-r1-fyom`）；客户端本身尚未开始。
+同一套 Go 应用现在可以为手机构建，并捆绑 fork 的 libmpv 运行时：
+`task mobile:android`（`.apk`/`.aab`）和 `task mobile:ios`（未签名
+`.ipa`），带标签的发布版本会附带两者。应用商店签名与真机测试仍待完成。
 
-- [ ] Android 应用 —— 原生外壳，对接 fyom HTTP API，使用 libmpv 播放，
-      支持续播和现有的轨道选择
-- [ ] iOS 应用 —— 与 Android 相同的客户端范围，使用已发布的 XCFramework
+- [ ] Android —— 真机/平板测试与签名后的 Google Play 上传
+- [ ] iOS —— 真机/平板测试与应用商店签名 / TestFlight
 
 ## 生态系统：联邦与远程节点
 

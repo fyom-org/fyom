@@ -226,6 +226,17 @@ Tagged releases on GitHub include desktop binaries for:
 
 Server and desktop are separate packages — download only the one you need. The server package's `fyom` binary defaults to serve mode; the desktop package's `fyom-desktop` binary defaults to the desktop window (macOS: inside `fyom.app`). Linux desktop packages also install a desktop entry launching `fyom-desktop`. macOS bundles are **unsigned**: Gatekeeper warns on first launch (right-click, Open, bypasses). Windows SmartScreen warnings are likewise expected.
 
+### Mobile
+
+Tagged releases also include mobile packages built from the same Go app:
+
+| Platform | Assets |
+|---|---|
+| Android arm64 / x86_64 | `fyom-android-VERSION.apk` · `fyom-android-VERSION.aab` |
+| iOS arm64 | `fyom-ios-VERSION.ipa` |
+
+The Android packages are signed with the debug key and the iOS package is unsigned: they are for sideloading and testing, not store uploads. Build them locally with `task mobile:android` (Android SDK/NDK + JDK 17) or `task mobile:ios` (macOS + Xcode); both bundle the pinned libmpv runtime.
+
 ### Docker
 
 Multi-arch server image (linux/amd64 + linux/arm64):

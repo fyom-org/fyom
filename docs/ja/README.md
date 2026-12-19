@@ -226,6 +226,17 @@ GitHub のタグ付きリリースには、次のプラットフォーム向け�
 
 サーバーとデスクトップは別々のパッケージです。必要なものだけをダウンロードしてください。サーバーパッケージの `fyom` バイナリはデフォルトで serve モードになり、デスクトップパッケージの `fyom-desktop` バイナリはデフォルトでデスクトップウィンドウを開きます（macOS：`fyom.app` 内）。Linux のデスクトップパッケージは、`fyom-desktop` を起動するデスクトップエントリもインストールします。macOS のバンドルは**未署名**です。初回起動時に Gatekeeper が警告します（右クリックで「開く」により回避できます）。Windows の SmartScreen の警告も同様に想定される動作です。
 
+### モバイル
+
+タグ付きリリースには、同じ Go アプリからビルドしたモバイルパッケージも含まれます。
+
+| プラットフォーム | アセット |
+|---|---|
+| Android arm64 / x86_64 | `fyom-android-VERSION.apk` · `fyom-android-VERSION.aab` |
+| iOS arm64 | `fyom-ios-VERSION.ipa` |
+
+Android パッケージはデバッグキーで署名され、iOS パッケージは未署名です。サイドロードとテスト用であり、ストアへのアップロードには使えません。ローカルでは `task mobile:android`（Android SDK/NDK と JDK 17 が必要）または `task mobile:ios`（macOS と Xcode が必要）でビルドできます。どちらも固定バージョンの libmpv ランタイムを同梱します。
+
 ### Docker
 
 マルチアーキテクチャのサーバーイメージ（linux/amd64 + linux/arm64）：

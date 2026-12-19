@@ -48,14 +48,13 @@ DB のみに反映され、次回のインポートで上書きされます）�
 
 ## モバイル
 
-同梱する libmpv のフォークは両プラットフォーム向けのランタイムを公開済みです
-（Android arm64-v8a/x86_64 と iOS 実機/シミュレーターの XCFramework、
-`v0.42.0-r1-fyom`）。クライアント自体は未着手です。
+同じ Go アプリが、フォークの libmpv ランタイムを同梱してスマートフォン向けに
+ビルドできるようになりました：`task mobile:android`（`.apk`/`.aab`）と
+`task mobile:ios`（未署名 `.ipa`）。タグ付きリリースには両方が添付されます。
+ストア署名と実機検証は残っています。
 
-- [ ] Android アプリ —— fyom の HTTP API に接続するネイティブシェル。
-      libmpv 再生、レジューム、既存のトラック選択に対応
-- [ ] iOS アプリ —— Android と同じクライアント範囲。公開済みの
-      XCFramework を使用
+- [ ] Android —— 実機/タブレットの検証と署名済み Google Play アップロード
+- [ ] iOS —— 実機/タブレットの検証と App Store 署名 / TestFlight
 
 ## エコシステム：連携とリモートノード
 

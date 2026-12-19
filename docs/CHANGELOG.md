@@ -13,6 +13,9 @@ do not promise stability.
   now publishes Android (arm64-v8a, x86_64) and iOS (device and simulator)
   runtime artifacts as `v0.42.0-r1-fyom`; the Android and iOS clients are
   planned (see ROADMAP).
+- Mobile packages: tagged releases build Android `.apk`/`.aab` and an
+  unsigned iOS `.ipa` from the same Go app, bundling the pinned libmpv
+  runtimes; they are debug-signed/unsigned for sideloading, not stores.
 
 ### Changed
 - Docs: `CHANGELOG.md` moved to `docs/CHANGELOG.md`; the documentation

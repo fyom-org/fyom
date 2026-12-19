@@ -46,14 +46,13 @@ gap for first-run users, and make the catalog cheap to extend.
 
 ## Mobile
 
-The bundled libmpv fork already publishes runtimes for both platforms
-(Android arm64-v8a/x86_64 and an iOS device/simulator XCFramework,
-`v0.42.0-r1-fyom`); the clients themselves have not started.
+The same Go app now builds for phones with the fork's libmpv runtimes
+bundled: `task mobile:android` (`.apk`/`.aab`) and `task mobile:ios`
+(unsigned `.ipa`), and tagged releases attach both. Store signing and
+device QA remain.
 
-- [ ] Android app — native shell against the fyom HTTP API, with libmpv
-      playback, resume and the existing track selection
-- [ ] iOS app — same client scope as Android, using the published
-      XCFramework
+- [ ] Android — device/tablet QA and a signed Google Play upload
+- [ ] iOS — device/tablet QA and App Store signing / TestFlight
 
 ## Ecosystem: Federation & Remote Nodes
 
