@@ -480,21 +480,27 @@ jobs:
       - name: Setup Task
         uses: go-task/setup-task@v1
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install \
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "$sdk_root" ] || [ ! -d "$sdk_root" ]; then
+            echo "Android SDK not found: set ANDROID_SDK_ROOT" >&2
+            exit 1
+          fi
+          sdkmanager="$(find "$sdk_root/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ -z "$sdkmanager" ]; then
+            echo "sdkmanager not found under $sdk_root/cmdline-tools" >&2
+            exit 1
+          fi
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" --install \
             "platform-tools" \
             "platforms;android-36" \
             "build-tools;36.0.0" \
             "ndk;27.2.12479018" >/dev/null
 
-          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$sdk_root/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
@@ -641,12 +647,11 @@ jobs:
 
       - name: Build iOS app
         shell: bash
-        env:
-          MYGO_NATIVE_MPV_IOS_XCFRAMEWORK: ${{ runner.temp }}/mobile-mpv/ios/Libmpv.xcframework
         run: |
           set -euo pipefail
-          scripts/setup_mobile_runtime_libs.sh --platform ios --out "$(dirname "$MYGO_NATIVE_MPV_IOS_XCFRAMEWORK")"
-          go tool mygo build -platform ios
+          out="$RUNNER_TEMP/mobile-mpv/ios"
+          scripts/setup_mobile_runtime_libs.sh --platform ios --out "$out"
+          scripts/build_mobile_ios.sh --xcframework "$out/Libmpv.xcframework"
 
       - name: Collect iOS assets
         shell: bash

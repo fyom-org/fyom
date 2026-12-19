@@ -125,7 +125,7 @@ tasks:
       - build:frontend:dist
     cmds:
       - scripts/setup_mobile_runtime_libs.sh --platform ios --out ".mygo/mobile/ios"
-      - MYGO_NATIVE_MPV_IOS_XCFRAMEWORK="{{.ROOT_DIR}}/.mygo/mobile/ios/Libmpv.xcframework" go tool mygo build -platform ios
+      - scripts/build_mobile_ios.sh --xcframework "{{.ROOT_DIR}}/.mygo/mobile/ios/Libmpv.xcframework"
 
   linux:build:
     desc: "Build Linux desktop binary"
