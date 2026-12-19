@@ -30,9 +30,10 @@ if [ -z "$XCFRAMEWORK" ] || [ ! -d "$XCFRAMEWORK" ]; then
   exit 2
 fi
 
+(cd "$ROOT" && go mod download github.com/arixbit/mygo-player)
 MODULE="$(cd "$ROOT" && go list -m -f '{{.Dir}}' github.com/arixbit/mygo-player)"
 if [ -z "$MODULE" ] || [ ! -d "$MODULE" ]; then
-  echo "error: cannot locate the mygo-player module (run go mod download)" >&2
+  echo "error: cannot locate the mygo-player module after go mod download" >&2
   exit 1
 fi
 
