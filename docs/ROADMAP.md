@@ -13,7 +13,7 @@ in fyom's own SQLite database (admin edits there are DB-only and are
 overwritten by the next import); there is no NFO write-back and no layered
 per-item override system, deliberately.
 
-Shipped work is recorded in [CHANGELOG.md](../CHANGELOG.md); design notes and
+Shipped work is recorded in [CHANGELOG.md](CHANGELOG.md); design notes and
 migration records that are no longer current live in [docs/history/](history/).
 
 ---

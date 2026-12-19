@@ -2,7 +2,7 @@
  * Makes the relative links in the repository's Markdown work on the site.
  *
  * The site pulls a handful of files from the repository through symlinks
- * (README, CHANGELOG and docs/*). Those files link to each other, and to
+ * (README and docs/*). Those files link to each other, and to
  * source files, with paths relative to their real location. Rspress
  * resolves them correctly, but its route table is built from the symlink
  * paths, so it reports the site links as dead and leaves every unresolved
@@ -34,7 +34,7 @@ const REPO_ROOT = path.resolve(process.cwd(), '..');
 // Real path of a published document (relative to the repo) -> route on the site.
 const PAGES = new Map([
   ['README.md', '/intro'],
-  ['CHANGELOG.md', '/changelog'],
+  ['docs/CHANGELOG.md', '/changelog'],
   ['docs/ARCHITECTURE.md', '/docs/ARCHITECTURE'],
   ['docs/ROADMAP.md', '/docs/ROADMAP'],
   ['docs/desktop-config.md', '/docs/desktop-config'],

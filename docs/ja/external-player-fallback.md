@@ -205,7 +205,7 @@ Authorization: Bearer token
 
 ### 実装とともに更新するドキュメント
 
-- `CHANGELOG.md`（フォールバックの出荷と制限）。
+- `docs/CHANGELOG.md`（フォールバックの出荷と制限）。
 - `docs/ARCHITECTURE.md` のデスクトップ再生の行。
 - 実装されたスキーマが異なる場合は `docs/desktop-config.md`。
 - `playback_*` エラーファミリーについて `docs/i18n.md`。

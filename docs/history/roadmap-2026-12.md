@@ -4,7 +4,7 @@
 > `v26.12.16-alpha-10`, retained for traceability. It describes past states;
 > where it conflicts with the code or with [docs/ARCHITECTURE.md](../ARCHITECTURE.md),
 > those win. Current plans live in [docs/ROADMAP.md](../ROADMAP.md) and
-> shipped changes in [CHANGELOG.md](../../CHANGELOG.md).
+> shipped changes in [CHANGELOG.md](../CHANGELOG.md).
 > Section numbers (9.x, Production Phase N) are kept verbatim because other
 > documents reference them.
 

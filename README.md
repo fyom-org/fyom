@@ -149,8 +149,8 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 
 ### 🚧 What's Coming
 
-- See [ROADMAP](docs/ROADMAP.md) for planned work and [CHANGELOG](CHANGELOG.md)
-  for shipped changes
+- See [ROADMAP](docs/ROADMAP.md) for planned work and
+  [CHANGELOG](docs/CHANGELOG.md) for shipped changes
 
 ---
 
@@ -424,6 +424,7 @@ fyom/
 ├── build/                 # App icon source asset
 ├── packaging/           # Linux .desktop entry, macOS Info.plist, zip helper
 ├── docker/              # Multi-arch server image (Dockerfile + entrypoint)
+├── docs/                # Architecture, roadmap, changelog and translations
 ├── frontend/              # Vue 3 frontend
 │   ├── src/
 │   │   ├── views/         # PlayerView, LibraryView, DashboardView, admin views

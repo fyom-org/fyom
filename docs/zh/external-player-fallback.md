@@ -205,7 +205,7 @@ Authorization: Bearer token
 
 ### 随实现更新的文档
 
-- `CHANGELOG.md`（回退方案已交付，及其限制）。
+- `docs/CHANGELOG.md`（回退方案已交付，及其限制）。
 - `docs/ARCHITECTURE.md` 的桌面播放一行。
 - `docs/desktop-config.md`（若实现的 schema 有所不同）。
 - `docs/i18n.md`，针对 `playback_*` 错误族。

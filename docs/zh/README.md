@@ -421,6 +421,7 @@ fyom/
 ├── build/                 # App icon source asset
 ├── packaging/           # Linux .desktop entry, macOS Info.plist, zip helper
 ├── docker/              # Multi-arch server image (Dockerfile + entrypoint)
+├── docs/                # 架构、路线图、更新日志与翻译
 ├── frontend/              # Vue 3 frontend
 │   ├── src/
 │   │   ├── views/         # PlayerView, LibraryView, DashboardView, admin views

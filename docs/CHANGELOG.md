@@ -8,6 +8,10 @@ do not promise stability.
 
 ## [Unreleased]
 
+### Changed
+- Docs: `CHANGELOG.md` moved to `docs/CHANGELOG.md`; the documentation
+  site, README and ROADMAP links were updated.
+
 ## [v26.12.18-alpha-11] - 2026-12-18
 
 ### Added

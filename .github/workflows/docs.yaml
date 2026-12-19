@@ -9,14 +9,14 @@ on:
       - "docs-site/**"
       - "docs/**"
       - "README.md"
-      - "CHANGELOG.md"
+      - "docs/CHANGELOG.md"
       - ".github/workflows/docs.yaml"
   pull_request:
     paths:
       - "docs-site/**"
       - "docs/**"
       - "README.md"
-      - "CHANGELOG.md"
+      - "docs/CHANGELOG.md"
       - ".github/workflows/docs.yaml"
 
 permissions:
