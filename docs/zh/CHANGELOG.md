@@ -9,12 +9,20 @@
 ## [未发布]
 
 ### 新增
+- 原生桌面界面适配手机宽度：紧凑标题栏（含返回按钮）、底部标签
+  （首页、媒体库、个人资料、管理）、管理页改为列表行、44 DIP 触控目标，
+  播放器设置改为底部面板。
 - 移动端构建基础：内置 libmpv 的 fork（`fyom-org/fork-mpv`）现已发布
   Android（arm64-v8a、x86_64）和 iOS（真机与模拟器）运行时产物，版本为
   `v0.42.0-r1-fyom`；Android 与 iOS 客户端仍在计划中（参见 ROADMAP）。
 - 移动端软件包：带标签的发布版本会用同一套 Go 应用构建 Android
   `.apk`/`.aab` 和未签名的 iOS `.ipa`，并捆绑固定版本的 libmpv 运行时；
   它们使用调试密钥/未签名，用于侧载而非应用商店。
+
+### 修复
+- Android：修复 x86_64 模拟器上启动即崩溃的问题（SQLite 的原始
+  `unlink` 系统调用被应用 seccomp 策略拦截；Android 改用截断式回滚日志
+  与内存临时表，不再使用 WAL）。
 
 ### 变更
 - 文档：`CHANGELOG.md` 移至 `docs/CHANGELOG.md`，并同步更新了

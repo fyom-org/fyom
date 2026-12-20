@@ -235,6 +235,10 @@ GitHub のタグ付きリリースには、次のプラットフォーム向け�
 | Android arm64 / x86_64 | `fyom-android-VERSION.apk` · `fyom-android-VERSION.aab` |
 | iOS arm64 | `fyom-ios-VERSION.ipa` |
 
+スマートフォン幅のウィンドウでは、同じ UI がコンパクトなレイアウトに
+切り替わります：戻るボタン付きの上部バー、下部のホーム/ライブラリ/
+プロフィール/管理タブ、ボトムシートの再生設定。
+
 Android パッケージはデバッグキーで署名され、iOS パッケージは未署名です。サイドロードとテスト用であり、ストアへのアップロードには使えません。ローカルでは `task mobile:android`（Android SDK/NDK と JDK 17 が必要）または `task mobile:ios`（macOS と Xcode が必要）でビルドできます。どちらも固定バージョンの libmpv ランタイムを同梱します。
 
 ### Docker

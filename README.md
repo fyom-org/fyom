@@ -235,6 +235,10 @@ Tagged releases also include mobile packages built from the same Go app:
 | Android arm64 / x86_64 | `fyom-android-VERSION.apk` · `fyom-android-VERSION.aab` |
 | iOS arm64 | `fyom-ios-VERSION.ipa` |
 
+On a phone-width window the same UI switches to a compact layout: a top
+bar with a back button, Home/Library/Profile/Admin tabs at the bottom, and
+player settings in a bottom sheet.
+
 The Android packages are signed with the debug key and the iOS package is unsigned: they are for sideloading and testing, not store uploads. Build them locally with `task mobile:android` (Android SDK/NDK + JDK 17) or `task mobile:ios` (macOS + Xcode); both bundle the pinned libmpv runtime.
 
 ### Docker

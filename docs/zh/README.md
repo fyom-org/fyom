@@ -235,6 +235,9 @@ GitHub 上的带标签发布版本包含以下平台的桌面二进制文件：
 | Android arm64 / x86_64 | `fyom-android-VERSION.apk` · `fyom-android-VERSION.aab` |
 | iOS arm64 | `fyom-ios-VERSION.ipa` |
 
+在手机宽度的窗口中，界面会切换为紧凑布局：带返回按钮的顶部栏、
+底部的首页/媒体库/个人资料/管理标签，以及底部面板中的播放器设置。
+
 Android 软件包使用调试密钥签名，iOS 软件包未签名：它们用于侧载和测试，不能直接上传应用商店。可在本地使用 `task mobile:android`（需要 Android SDK/NDK 与 JDK 17）或 `task mobile:ios`（需要 macOS 与 Xcode）构建；两者都会捆绑固定版本的 libmpv 运行时。
 
 ### Docker
