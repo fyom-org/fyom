@@ -47,18 +47,22 @@ fyom 自己的 SQLite 数据库中（管理员在此处的编辑仅存在于数�
 ## 移动端
 
 同一套 Go 应用可以为手机构建，并捆绑 fork 的 libmpv 运行时：
-`task mobile:android`（`.apk`/`.aab`）和 `task mobile:ios`（未签名
-`.ipa`），带标签的发布版本会附带两者。
+`task mobile:android`（按 ABI 拆分的 `.apk` 与 `.aab`）和
+`task mobile:ios`（未签名 `.ipa`）。自 `v26.12.20-alpha-12` 起，
+带标签的发布版本会附带这些产物。
 
 手机是**同一网络中 fyom 服务器的客户端**，而不是自带媒体库的独立
 服务器：应用保存服务器列表，每个服务器使用各自的会话登录，媒体库在
 服务器上创建与扫描。该决策、理由与备选方案见
 [mobile-client.md](mobile-client.md)。应用商店签名与真机测试仍待完成。
 
-- [x] Android —— 服务器设置、多服务器与独立会话、远程 API 与播放
-- [ ] Android —— 真机/平板测试与签名后的 Google Play 上传
-- [x] iOS —— 同样的客户端模型（共用 Go 界面）
-- [ ] iOS —— 真机/平板测试与应用商店签名 / TestFlight
+- [x] Android —— 软件包、服务器设置、多服务器与独立会话、远程 API 与播放
+- [ ] Android —— 真机与平板测试，以及签名后的 Google Play 上传
+- [x] iOS —— 同样的客户端模型（共用 Go 界面），由 CI 构建
+- [ ] iOS —— 真机与平板测试，以及应用商店签名 / TestFlight
+- [ ] 移动端 —— 服务器发现（mDNS）与二维码配对
+- [ ] 移动端 —— 在真机上验证 S3 预签名播放
+- [ ] 移动端 —— 提供不含内嵌服务器与 Web 前端的纯客户端构建，以减小体积
 
 ## 生态系统：联邦与远程节点
 

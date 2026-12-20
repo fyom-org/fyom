@@ -47,8 +47,9 @@ gap for first-run users, and make the catalog cheap to extend.
 ## Mobile
 
 The same Go app builds for phones with the fork's libmpv runtimes
-bundled: `task mobile:android` (`.apk`/`.aab`) and `task mobile:ios`
-(unsigned `.ipa`), and tagged releases attach both.
+bundled: `task mobile:android` (per-ABI `.apk` files and a `.aab`) and
+`task mobile:ios` (unsigned `.ipa`). Tagged releases have attached them
+since `v26.12.20-alpha-12`.
 
 Phones are **clients of fyom servers on the same network**, not
 standalone servers with their own libraries: the app keeps a list of
@@ -57,11 +58,15 @@ created and scanned on the server. The decision, its rationale and the
 alternatives are in [mobile-client.md](mobile-client.md). Store signing
 and device QA remain.
 
-- [x] Android — server setup, several servers with per-server sessions,
-      remote API and playback
-- [ ] Android — device/tablet QA and a signed Google Play upload
-- [x] iOS — the same client model (shared Go UI)
-- [ ] iOS — device/tablet QA and App Store signing / TestFlight
+- [x] Android — packages, server setup, several servers with per-server
+      sessions, remote API and playback
+- [ ] Android — real-device and tablet QA, and a signed Google Play upload
+- [x] iOS — the same client model (shared Go UI), built in CI
+- [ ] iOS — real-device and tablet QA, and App Store signing / TestFlight
+- [ ] Mobile — server discovery (mDNS) and QR pairing
+- [ ] Mobile — verify S3 pre-signed playback on a device
+- [ ] Mobile — ship a client-only build without the embedded server and
+      web frontend to shrink the package
 
 ## Ecosystem: Federation & Remote Nodes
 
