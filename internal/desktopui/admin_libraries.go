@@ -49,6 +49,7 @@ func (a *App) adminLibrariesPage() {
 
 	confirmOpen := ui.NewSignal(false)
 	confirmName := ui.NewSignal("")
+	pickBusy := ui.NewSignal(false)
 	var pendingLib *client.AdminLibrary
 
 	bundle := ui.NewAsync(func() int { return refreshIx.Get() }, func(ctx context.Context, _ int) (*adminLibBundle, error) {
@@ -96,13 +97,17 @@ func (a *App) adminLibrariesPage() {
 	submitForm := func() {
 		name := fName.Peek()
 		source := fSource.Peek()
-		if name == "" || source == "" {
-			formErr.Set(a.T("api_error.validation_error"))
+		if name == "" {
+			formErr.Set(a.T("admin.libraries.nameRequired"))
+			return
+		}
+		if source == "" {
+			formErr.Set(a.T("admin.libraries.sourceRequired"))
 			return
 		}
 		providerID := fProvider.Peek()
 		if providerID == "" {
-			formErr.Set(a.T("api_error.validation_error"))
+			formErr.Set(a.T("admin.libraries.providerRequired"))
 			return
 		}
 		formErr.Set("")
@@ -157,7 +162,7 @@ func (a *App) adminLibrariesPage() {
 					if fProvider.Peek() == "" && len(b.providers) != 0 {
 						fProvider.Set(b.providers[0].ID)
 					}
-					a.libraryForm(b, fName, fType, fProvider, fSource, fMeta, editingID, formErr, submitForm)
+					a.libraryForm(b, fName, fType, fProvider, fSource, fMeta, editingID, formErr, pickBusy, submitForm)
 					ui.Text(jobText).Style(smallMuted)
 					if len(b.libs) == 0 {
 						ui.Text(func() string { return a.T("admin.libraries.empty") }).Style(muted)
@@ -219,7 +224,7 @@ func (a *App) adminLibrariesPage() {
 	})
 }
 
-func (a *App) libraryForm(b *adminLibBundle, fName, fType, fProvider, fSource, fMeta, editingID, formErr *ui.Signal[string], submit func()) {
+func (a *App) libraryForm(b *adminLibBundle, fName, fType, fProvider, fSource, fMeta, editingID, formErr *ui.Signal[string], pickBusy *ui.Signal[bool], submit func()) {
 	providerIDs := make([]string, 0, len(b.providers))
 	for _, p := range b.providers {
 		providerIDs = append(providerIDs, p.ID)
@@ -255,13 +260,44 @@ func (a *App) libraryForm(b *adminLibBundle, fName, fType, fProvider, fSource, f
 			ui.TextInput(fSource).Placeholder(func() string { return a.T("admin.libraries.sourcePath") }).
 				Label("Source path").Style(s.Grow(1))
 			ui.Button(func() string { return a.T("admin.libraries.browse") }).Label("Browse folder").
+				Style(tapTarget()).Disabled(pickBusy.Get).
 				OnClick(func() {
-					paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Directory: true})
-					if err == nil && len(paths) != 0 {
-						fSource.Set(paths[0])
+					if pickBusy.Peek() {
+						return
 					}
+					pickBusy.Set(true)
+					formErr.Set("")
+					// The picker copies the chosen folder tree; on a phone
+					// that can take a while, so it runs off the UI thread
+					// and the form reports its progress.
+					var paths []string
+					a.mutate(func() error {
+						var err error
+						paths, err = mygo.Dialog.Open(mygo.OpenDialogOptions{Directory: true})
+						return err
+					}, func(err error) {
+						pickBusy.Set(false)
+						if err != nil {
+							formErr.Set(err.Error())
+							return
+						}
+						if len(paths) == 0 {
+							return
+						}
+						p := paths[0]
+						if mobilePlatform() {
+							p = keepPickedPath(p)
+						}
+						fSource.Set(p)
+					})
 				})
 		})
+		if pickBusy.Get() {
+			ui.Text(func() string { return a.T("admin.libraries.copying") }).Style(smallMuted)
+		}
+		if mobilePlatform() {
+			ui.Text(func() string { return a.T("admin.libraries.pickHint") }).Style(smallMuted)
+		}
 		ui.Text(formErr).Style(errorStyle)
 		ui.Row().Style(s.Gap(10)).Children(func() {
 			ui.PrimaryButton(func() string {
@@ -269,7 +305,7 @@ func (a *App) libraryForm(b *adminLibBundle, fName, fType, fProvider, fSource, f
 					return a.T("admin.save")
 				}
 				return a.T("admin.create")
-			}).Label("Submit library").OnClick(submit)
+			}).Label("Submit library").Style(tapTarget()).Disabled(pickBusy.Get).OnClick(submit)
 			if editingID.Get() != "" {
 				ui.Button(func() string { return a.T("common.cancel") }).Label("Cancel edit").OnClick(func() {
 					editingID.Set("")
