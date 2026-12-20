@@ -32,6 +32,8 @@ type fakeAPI struct {
 	oidcRedirect  string
 	// fetchBytes, when set, serves image bytes per URL (hero tests).
 	fetchBytes func(url string) ([]byte, error)
+	// items, when set, replace fakeItems in list responses.
+	items []client.MediaItem
 }
 
 func (f *fakeAPI) SetToken(t string) { f.token = t }
@@ -106,7 +108,11 @@ func (f *fakeAPI) Register(ctx context.Context, username, password string) (*cli
 }
 
 func (f *fakeAPI) ListMedia(_ context.Context, p client.ListParams) (*client.MediaList, error) {
-	return &client.MediaList{Items: fakeItems(), Total: 2, Page: p.Page, PageSize: libraryPageSize}, nil
+	items := f.items
+	if items == nil {
+		items = fakeItems()
+	}
+	return &client.MediaList{Items: items, Total: len(items), Page: p.Page, PageSize: libraryPageSize}, nil
 }
 
 func (f *fakeAPI) Genres(context.Context, client.ListParams) ([]string, error) {
