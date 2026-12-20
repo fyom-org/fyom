@@ -232,7 +232,9 @@ GitHub 上的带标签发布版本包含以下平台的桌面二进制文件：
 
 | 平台 | 资源 |
 |---|---|
-| Android arm64 / x86_64 | `fyom-android-VERSION.apk` · `fyom-android-VERSION.aab` |
+| Android 手机（arm64-v8a） | `fyom-android-VERSION-arm64-v8a.apk` |
+| Android 模拟器（x86_64） | `fyom-android-VERSION-x86_64.apk` |
+| Google Play | `fyom-android-VERSION.aab`（含两种 ABI，Play 按设备下发） |
 | iOS arm64 | `fyom-ios-VERSION.ipa` |
 
 在手机宽度的窗口中，界面会切换为紧凑布局：带返回按钮的顶部栏、
@@ -242,7 +244,7 @@ GitHub 上的带标签发布版本包含以下平台的桌面二进制文件：
 会话，媒体库在服务器上创建与扫描，而不是在手机上创建（见
 [docs/mobile-client.md](docs/mobile-client.md)）。
 
-Android 软件包使用调试密钥签名，iOS 软件包未签名：它们用于侧载和测试，不能直接上传应用商店。可在本地使用 `task mobile:android`（需要 Android SDK/NDK 与 JDK 17）或 `task mobile:ios`（需要 macOS 与 Xcode）构建；两者都会捆绑固定版本的 libmpv 运行时。
+Android APK 使用调试密钥签名，iOS 软件包未签名：它们用于侧载和测试，不能直接上传应用商店。手机请安装 `arm64-v8a` APK（体积约为通用包的一半），`x86_64` APK 用于模拟器。可在本地使用 `task mobile:android`（需要 Android SDK/NDK、JDK 17 与 jq），或用 `task mobile:android:arm64` / `task mobile:android:x86_64` 只构建单一 ABI；`task mobile:ios` 需要 macOS 与 Xcode。所有包都会捆绑固定版本的 libmpv 运行时。
 
 ### Docker
 

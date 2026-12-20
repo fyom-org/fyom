@@ -232,7 +232,9 @@ GitHub のタグ付きリリースには、次のプラットフォーム向け�
 
 | プラットフォーム | アセット |
 |---|---|
-| Android arm64 / x86_64 | `fyom-android-VERSION.apk` · `fyom-android-VERSION.aab` |
+| Android スマートフォン（arm64-v8a） | `fyom-android-VERSION-arm64-v8a.apk` |
+| Android エミュレーター（x86_64） | `fyom-android-VERSION-x86_64.apk` |
+| Google Play | `fyom-android-VERSION.aab`（両 ABI を収録し、Play が端末ごとに配信） |
 | iOS arm64 | `fyom-ios-VERSION.ipa` |
 
 スマートフォン幅のウィンドウでは、同じ UI がコンパクトなレイアウトに
@@ -244,7 +246,7 @@ GitHub のタグ付きリリースには、次のプラットフォーム向け�
 サーバー側で作成・スキャンします（[docs/mobile-client.md](docs/mobile-client.md)
 を参照）。
 
-Android パッケージはデバッグキーで署名され、iOS パッケージは未署名です。サイドロードとテスト用であり、ストアへのアップロードには使えません。ローカルでは `task mobile:android`（Android SDK/NDK と JDK 17 が必要）または `task mobile:ios`（macOS と Xcode が必要）でビルドできます。どちらも固定バージョンの libmpv ランタイムを同梱します。
+Android APK はデバッグキーで署名され、iOS パッケージは未署名です。サイドロードとテスト用であり、ストアへのアップロードには使えません。スマートフォンには `arm64-v8a` APK をインストールしてください（ユニバーサル版の約半分のサイズ）。`x86_64` APK はエミュレーター用です。ローカルでは `task mobile:android`（Android SDK/NDK、JDK 17、jq が必要）、または `task mobile:android:arm64` / `task mobile:android:x86_64` で単一 ABI をビルドできます。`task mobile:ios` には macOS と Xcode が必要です。いずれも固定バージョンの libmpv ランタイムを同梱します。
 
 ### Docker
 

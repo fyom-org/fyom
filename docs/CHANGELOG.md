@@ -16,9 +16,11 @@ do not promise stability.
   now publishes Android (arm64-v8a, x86_64) and iOS (device and simulator)
   runtime artifacts as `v0.42.0-r1-fyom`; the Android and iOS clients are
   planned (see ROADMAP).
-- Mobile packages: tagged releases build Android `.apk`/`.aab` and an
-  unsigned iOS `.ipa` from the same Go app, bundling the pinned libmpv
-  runtimes; they are debug-signed/unsigned for sideloading, not stores.
+- Mobile packages: tagged releases build per-ABI Android `.apk` files
+  (arm64-v8a for phones, x86_64 for emulators) plus a universal `.aab`,
+  and an unsigned iOS `.ipa`, from the same Go app, bundling the pinned
+  libmpv runtimes; they are debug-signed/unsigned for sideloading, not
+  stores.
 - Mobile: phones are LAN clients. The app keeps a list of fyom servers
   (add, edit, remove, switch), stores a session per server, reconnects
   to the active one on launch, and streams from the server with the

@@ -232,7 +232,9 @@ Tagged releases also include mobile packages built from the same Go app:
 
 | Platform | Assets |
 |---|---|
-| Android arm64 / x86_64 | `fyom-android-VERSION.apk` · `fyom-android-VERSION.aab` |
+| Android phones (arm64-v8a) | `fyom-android-VERSION-arm64-v8a.apk` |
+| Android emulators (x86_64) | `fyom-android-VERSION-x86_64.apk` |
+| Google Play | `fyom-android-VERSION.aab` (both ABIs; Play serves per device) |
 | iOS arm64 | `fyom-ios-VERSION.ipa` |
 
 On a phone-width window the same UI switches to a compact layout: a top
@@ -244,7 +246,7 @@ with its own session, and libraries are created and scanned on the
 server rather than on the device (see
 [docs/mobile-client.md](docs/mobile-client.md)).
 
-The Android packages are signed with the debug key and the iOS package is unsigned: they are for sideloading and testing, not store uploads. Build them locally with `task mobile:android` (Android SDK/NDK + JDK 17) or `task mobile:ios` (macOS + Xcode); both bundle the pinned libmpv runtime.
+The Android APKs are signed with the debug key and the iOS package is unsigned: they are for sideloading and testing, not store uploads. Install the `arm64-v8a` APK on phones (about half the universal size); the `x86_64` APK is for emulators. Build them locally with `task mobile:android` (Android SDK/NDK + JDK 17 + jq) or a single ABI with `task mobile:android:arm64` / `task mobile:android:x86_64`; `task mobile:ios` needs macOS + Xcode. All bundle the pinned libmpv runtime.
 
 ### Docker
 
