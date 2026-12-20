@@ -99,7 +99,7 @@ func newLANFixture(t *testing.T) *lanFixture {
 		NewApp: func(server Server) *App {
 			return newLANApp(apiFor(server), f.tokens, server, nil)
 		},
-		Check: func(server Server) error { return nil },
+		Check: func(Server) error { return nil },
 	})
 	f.apiFor = apiFor
 	return f
