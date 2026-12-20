@@ -151,8 +151,8 @@
 
 - 计划中的工作请参见 [ROADMAP](docs/ROADMAP.md)，已发布的变更请参见
   [CHANGELOG](CHANGELOG.md)
-- 计划中的客户端：对接同一套服务器 API 的 Android 与 iOS 应用；
-  两个平台的 libmpv 运行时均已发布
+- 移动端客户端已发布：Android 与 iOS 应用连接同一网络中的 fyom
+  服务器；应用商店签名与真机测试仍待完成
 
 ---
 
@@ -228,7 +228,8 @@ GitHub 上的带标签发布版本包含以下平台的桌面二进制文件：
 
 ### 移动端
 
-带标签的发布版本还包含由同一套 Go 应用构建的移动端软件包：
+带标签的发布版本包含由同一套 Go 应用构建的移动端软件包（自
+`v26.12.20-alpha-12` 起）：
 
 | 平台 | 资源 |
 |---|---|
@@ -243,6 +244,9 @@ GitHub 上的带标签发布版本包含以下平台的桌面二进制文件：
 移动端是局域网客户端：保存多个 fyom 服务器，每个服务器使用各自的
 会话，媒体库在服务器上创建与扫描，而不是在手机上创建（见
 [docs/mobile-client.md](docs/mobile-client.md)）。
+
+它们面向 Android 8.0（API 26）与 iOS 17.0；会话令牌保存在系统凭据
+存储中（Android Keystore、iOS Keychain）。
 
 Android APK 使用调试密钥签名，iOS 软件包未签名：它们用于侧载和测试，不能直接上传应用商店。手机请安装 `arm64-v8a` APK（体积约为通用包的一半），`x86_64` APK 用于模拟器。可在本地使用 `task mobile:android`（需要 Android SDK/NDK、JDK 17 与 jq），或用 `task mobile:android:arm64` / `task mobile:android:x86_64` 只构建单一 ABI；`task mobile:ios` 需要 macOS 与 Xcode。所有包都会捆绑固定版本的 libmpv 运行时。
 

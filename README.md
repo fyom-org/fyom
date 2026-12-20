@@ -151,8 +151,8 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 
 - See [ROADMAP](docs/ROADMAP.md) for planned work and
   [CHANGELOG](docs/CHANGELOG.md) for shipped changes
-- Planned clients: Android and iOS apps backed by the same server API; the
-  libmpv runtime for both platforms is already published
+- Mobile clients are out: the Android and iOS apps connect to a fyom
+  server on the same network; store signing and device QA remain
 
 ---
 
@@ -228,7 +228,8 @@ Server and desktop are separate packages — download only the one you need. The
 
 ### Mobile
 
-Tagged releases also include mobile packages built from the same Go app:
+Tagged releases include mobile packages built from the same Go app (first
+shipped in `v26.12.20-alpha-12`):
 
 | Platform | Assets |
 |---|---|
@@ -245,6 +246,9 @@ The mobile apps are LAN clients: they keep a list of fyom servers, each
 with its own session, and libraries are created and scanned on the
 server rather than on the device (see
 [docs/mobile-client.md](docs/mobile-client.md)).
+
+They target Android 8.0 (API 26) and iOS 17.0; session tokens are kept in
+the platform credential store (Android Keystore, iOS Keychain).
 
 The Android APKs are signed with the debug key and the iOS package is unsigned: they are for sideloading and testing, not store uploads. Install the `arm64-v8a` APK on phones (about half the universal size); the `x86_64` APK is for emulators. Build them locally with `task mobile:android` (Android SDK/NDK + JDK 17 + jq) or a single ABI with `task mobile:android:arm64` / `task mobile:android:x86_64`; `task mobile:ios` needs macOS + Xcode. All bundle the pinned libmpv runtime.
 
