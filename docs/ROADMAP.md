@@ -50,16 +50,18 @@ The same Go app builds for phones with the fork's libmpv runtimes
 bundled: `task mobile:android` (`.apk`/`.aab`) and `task mobile:ios`
 (unsigned `.ipa`), and tagged releases attach both.
 
-Phones are **clients of a fyom server on the same network**, not
-standalone servers with their own libraries: the app asks for a server
-address, and libraries are created and scanned on the server. The
-decision, its rationale and the alternatives are in
-[mobile-client.md](mobile-client.md). Store signing and device QA remain.
+Phones are **clients of fyom servers on the same network**, not
+standalone servers with their own libraries: the app keeps a list of
+servers, signs in to each with its own session, and libraries are
+created and scanned on the server. The decision, its rationale and the
+alternatives are in [mobile-client.md](mobile-client.md). Store signing
+and device QA remain.
 
-- [ ] Android — server setup and remote API, then device/tablet QA and a
-      signed Google Play upload
-- [ ] iOS — the same client model, then device/tablet QA and App Store
-      signing / TestFlight
+- [x] Android — server setup, several servers with per-server sessions,
+      remote API and playback
+- [ ] Android — device/tablet QA and a signed Google Play upload
+- [x] iOS — the same client model (shared Go UI)
+- [ ] iOS — device/tablet QA and App Store signing / TestFlight
 
 ## Ecosystem: Federation & Remote Nodes
 

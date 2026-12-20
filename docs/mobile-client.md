@@ -1,8 +1,8 @@
 # Mobile Clients: Phones Are LAN Clients
 
-Status: accepted 2026-12-20. This decision governs how the Android and
-iOS packages relate to a fyom server. It changes no desktop or server
-code path by itself.
+Status: accepted and implemented 2026-12-20. The Android and iOS
+packages run as clients of saved fyom servers; desktop and server code
+paths are unchanged.
 
 ## Background (What)
 
@@ -30,12 +30,15 @@ That last part does not work well on a phone:
 
 **A phone is a client of a fyom server on the same network — LAN,
 VPN, or a host exposed through a reverse proxy — not a standalone
-server with its own catalog.**
+server with its own catalog. A device keeps several servers and
+switches between them, each with its own session.**
 
 Concretely:
 
-- On first run the app asks for the server address and persists it
-  (plus the bearer token) in app data.
+- On first run the app asks for the server address and persists it;
+  the bearer token is stored per server. The server list supports
+  adding, editing, removing, and switching, and the active server is
+  remembered across launches.
 - The app talks to the server through `internal/client`'s remote
   transport (`client.New`), not `NewInProcess`.
 - Libraries are created, scanned, and repaired on the server, through
@@ -46,9 +49,11 @@ Concretely:
   or S3 presigned URLs) in the embedded libmpv player, the same URLs
   the web UI and external-player fallback use.
 - The phone never copies media into its sandbox.
+- The desktop binary runs the same client when `FYOM_REMOTE=1` is set,
+  which is how the client is exercised without a phone.
 
-The embedded runtime remains the desktop mode. Mobile builds will stop
-starting it and will not offer library creation.
+The embedded runtime remains the desktop mode. Mobile builds do not
+start it and do not offer library creation.
 
 ## Rationale
 
@@ -94,34 +99,46 @@ starting it and will not offer library creation.
 
 ## Plan
 
-1. **First-run server setup** — a screen asking for the server URL, with
-   validation and a "test connection" step; persisted in app data.
-2. **Remote transport on mobile** — start the UI against
-   `client.New(baseURL)`; skip starting the embedded runtime on
-   Android/iOS.
-3. **Admin scope** — hide library creation and folder picking on mobile,
-   link to the server's admin UI instead; keep users, permissions,
-   settings, and repair.
-4. **Profile** — show the server address, allow changing it (re-validated,
-   existing token cleared), and keep the URL across sign-out.
-5. **Failure states** — unreachable host, wrong URL, 401 after a token
-   expires, and version mismatch; each with a retry path.
-6. **Docs and release notes** — document the client model in README and
-   the release notes; remove the copy-import wording from the mobile
+1. **First-run server setup** — done: a screen asks for the server URL,
+   validates it, tests the connection, and persists it in app data.
+2. **Remote transport on mobile** — done: the UI runs against
+   `client.New(baseURL)` and phones skip the embedded runtime.
+3. **Multiple servers** — done: the server list adds, edits, removes,
+   and switches servers; sessions are stored per server, and switching
+   back restores the session without signing in again.
+4. **Admin scope** — done: library creation, editing, and deletion are
+   hidden on mobile with a pointer to the server's web admin; users,
+   permissions, settings, repair, refresh, and missing-file checks stay.
+5. **Playback** — done: the embedded player opens server stream URLs
+   over HTTP Range and fetches external subtitles with the session
+   token; the token is only sent to the configured server.
+6. **Failure states** — done: an unreachable server shows the address,
+   the error, Retry, and Change server; an unreachable boot does not
+   discard the saved session.
+7. **Docs and release notes** — this document and the README describe
+   the client model; the copy-import wording is removed from the mobile
    docs.
 
-## Verification (when implemented)
+## Verification
 
-- Android emulator against a server on the same machine: first run,
-  sign in, browse, play a local-provider file over Range, play an S3
-  presigned item, restart the app (URL and session persist), stop the
-  server (error plus retry), restart it (recovery).
-- No writes under the app's data directory besides the config and
-  session; nothing under `files/*/picked`.
-- Desktop and server modes unchanged: existing tests plus a manual
-  desktop session.
-- iOS builds compile and reach the same screens; device testing remains
-  gated on signing, as before.
+- Android 16 emulator against two servers on the host: first run, add
+  and test a server, sign in, browse, play a local-provider file over
+  Range, fetch an external subtitle, add a second server, switch to it
+  and sign in there, switch back and resume the first session, restart
+  the app (server, active server, and sessions persist), and start with
+  an unreachable server (error plus Retry; the session is kept).
+- `TestLANClientPlaysAndLoadsSubtitlesOverHTTP` covers the same path in
+  CI: a real HTTP server, Range stream, token-authorized subtitle, and
+  an external subtitle track in libmpv.
+- Unit tests cover URL normalization, the server stores, per-server
+  tokens, the remote resolver, connection retry, and the hidden admin
+  actions.
+- No database is created on the phone; state is `servers.json` plus
+  per-server credentials under app data.
+- Desktop and server modes are unchanged (existing suites).
+- S3 presigned playback and iOS device testing remain untested here;
+  iOS builds compile in the release workflow and device QA stays gated
+  on signing.
 
 ## Open questions
 
@@ -129,4 +146,5 @@ starting it and will not offer library creation.
   enough to type; QR can come later).
 - Self-signed TLS: whether to accept a pinned certificate or require a
   proper one.
-- Multiple servers per device (profiles) — out of scope until requested.
+- Multiple servers are supported; richer profiles (icons, reordering)
+  can wait for a request.

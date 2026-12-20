@@ -19,6 +19,15 @@ do not promise stability.
 - Mobile packages: tagged releases build Android `.apk`/`.aab` and an
   unsigned iOS `.ipa` from the same Go app, bundling the pinned libmpv
   runtimes; they are debug-signed/unsigned for sideloading, not stores.
+- Mobile: phones are LAN clients. The app keeps a list of fyom servers
+  (add, edit, remove, switch), stores a session per server, reconnects
+  to the active one on launch, and streams from the server with the
+  embedded player; an unreachable server shows Retry and Change server
+  without discarding the session. Library creation is hidden on phones
+  with a pointer to the server's web admin.
+- Mobile: a touch opens a poster on the first tap (desktop keeps its
+  double click), and server, profile, and worker settings follow the
+  phone layout.
 
 ### Fixed
 - Android: creating a library works end to end. The form names the missing

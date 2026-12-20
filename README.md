@@ -239,9 +239,10 @@ On a phone-width window the same UI switches to a compact layout: a top
 bar with a back button, Home/Library/Profile/Admin tabs at the bottom, and
 player settings in a bottom sheet.
 
-The mobile apps target a client model: they connect to a fyom server on
-the same network, and libraries are created and scanned on the server
-rather than on the device (see [docs/mobile-client.md](docs/mobile-client.md)).
+The mobile apps are LAN clients: they keep a list of fyom servers, each
+with its own session, and libraries are created and scanned on the
+server rather than on the device (see
+[docs/mobile-client.md](docs/mobile-client.md)).
 
 The Android packages are signed with the debug key and the iOS package is unsigned: they are for sideloading and testing, not store uploads. Build them locally with `task mobile:android` (Android SDK/NDK + JDK 17) or `task mobile:ios` (macOS + Xcode); both bundle the pinned libmpv runtime.
 
