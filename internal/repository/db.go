@@ -123,9 +123,14 @@ func sqliteDSN(dbPath string) string {
 	q := u.Query()
 	q.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", defaultSQLiteBusyTimeoutMS))
 	q.Add("_pragma", "foreign_keys(ON)")
-	q.Add("_pragma", "journal_mode(WAL)")
+	q.Add("_pragma", "journal_mode("+sqliteJournalMode+")")
 	q.Add("_pragma", "synchronous(NORMAL)")
-	q.Add("_pragma", fmt.Sprintf("wal_autocheckpoint(%d)", defaultSQLiteWALAutocheckpoint))
+	if sqliteJournalMode == "WAL" {
+		q.Add("_pragma", fmt.Sprintf("wal_autocheckpoint(%d)", defaultSQLiteWALAutocheckpoint))
+	}
+	if sqliteTempStore != "" {
+		q.Add("_pragma", "temp_store("+sqliteTempStore+")")
+	}
 	u.RawQuery = q.Encode()
 
 	return u.String()
@@ -203,11 +208,16 @@ func configureSQLitePool(db *sql.DB, maxOpen, maxIdle, maxLifetimeSec int) {
 // PRAGMAs that protect media streaming from transient write-lock failures.
 func configureSQLite(ctx context.Context, db *sql.DB) error {
 	pragmas := []string{
-		"PRAGMA journal_mode = WAL;",
+		"PRAGMA journal_mode = " + sqliteJournalMode + ";",
 		"PRAGMA synchronous = NORMAL;",
 		fmt.Sprintf("PRAGMA busy_timeout = %d;", defaultSQLiteBusyTimeoutMS),
 		"PRAGMA foreign_keys = ON;",
-		fmt.Sprintf("PRAGMA wal_autocheckpoint = %d;", defaultSQLiteWALAutocheckpoint),
+	}
+	if sqliteJournalMode == "WAL" {
+		pragmas = append(pragmas, fmt.Sprintf("PRAGMA wal_autocheckpoint = %d;", defaultSQLiteWALAutocheckpoint))
+	}
+	if sqliteTempStore != "" {
+		pragmas = append(pragmas, "PRAGMA temp_store = "+sqliteTempStore+";")
 	}
 
 	for _, stmt := range pragmas {
@@ -235,8 +245,8 @@ func verifySQLitePragmas(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("verify journal_mode: %w", err)
 	}
 
-	if strings.ToLower(journalMode) != "wal" {
-		return fmt.Errorf("verify journal_mode: got %q, want %q", journalMode, "wal")
+	if want := strings.ToLower(sqliteJournalMode); strings.ToLower(journalMode) != want {
+		return fmt.Errorf("verify journal_mode: got %q, want %q", journalMode, want)
 	}
 
 	var busyTimeout int

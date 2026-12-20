@@ -24,7 +24,7 @@ func TestSQLiteDSNUsesPragmaParametersAndDoesNotHTMLEscapeAmpersands(t *testing.
 	for _, want := range []string{
 		"_pragma=busy_timeout%285000%29",
 		"_pragma=foreign_keys%28ON%29",
-		"_pragma=journal_mode%28WAL%29",
+		"_pragma=journal_mode%28" + sqliteJournalMode + "%29",
 		"_pragma=synchronous%28NORMAL%29",
 	} {
 		if !strings.Contains(dsn, want) {
@@ -51,8 +51,8 @@ func TestOpenAppliesSQLitePragmas(t *testing.T) {
 		t.Fatalf("query journal_mode: %v", err)
 	}
 
-	if strings.ToLower(journalMode) != "wal" {
-		t.Fatalf("journal_mode = %q, want wal", journalMode)
+	if want := strings.ToLower(sqliteJournalMode); strings.ToLower(journalMode) != want {
+		t.Fatalf("journal_mode = %q, want %q", journalMode, want)
 	}
 
 	var busyTimeout int
