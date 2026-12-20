@@ -8,14 +8,15 @@ do not promise stability.
 
 ## [Unreleased]
 
+## [v26.12.20-alpha-12] - 2026-12-20
+
 ### Added
 - The native desktop UI adapts to phone widths: a compact header with a
   back button, bottom tabs (Home, Library, Profile, Admin), an admin hub
   of list rows, 44-DIP touch targets and bottom-sheet player settings.
 - Mobile build groundwork: the bundled libmpv fork (`fyom-org/fork-mpv`)
-  now publishes Android (arm64-v8a, x86_64) and iOS (device and simulator)
-  runtime artifacts as `v0.42.0-r1-fyom`; the Android and iOS clients are
-  planned (see ROADMAP).
+  publishes Android (arm64-v8a, x86_64) and iOS (device and simulator)
+  runtime artifacts as `v0.42.0-r1-fyom`; the mobile builds bundle them.
 - Mobile packages: tagged releases build per-ABI Android `.apk` files
   (arm64-v8a for phones, x86_64 for emulators) plus a universal `.aab`,
   and an unsigned iOS `.ipa`, from the same Go app, bundling the pinned
