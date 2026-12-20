@@ -30,6 +30,10 @@ do not promise stability.
   phone layout.
 
 ### Fixed
+- Mobile: session tokens are kept in the platform credential store
+  (Android Keystore, iOS Keychain); older builds' plaintext token files
+  are migrated on launch and removed. Desktops keep their file fallback
+  only where no credential store exists.
 - Desktop and mobile: poster cards in the Home and Library grids fill
   their cell again instead of shrinking to the title text's width (a
   regression from the phone layout).

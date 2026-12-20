@@ -77,10 +77,12 @@ start it and do not offer library creation.
 - **A server is required.** The app shows a connection error with retry
   when the server is unreachable; it does not fall back to a local
   library. Offline playback is out of scope.
-- **Credentials live on the device.** The token is stored in app data
-  and cleared on sign-out; the server address is kept so the next
-  sign-in needs no retyping. Transport security is whatever the server
-  uses — plain HTTP is acceptable only on a trusted LAN.
+- **Credentials live on the device.** The token is kept in the system
+  credential store (Android Keystore, iOS Keychain) and cleared on
+  sign-out; plaintext token files written by older builds are migrated
+  and removed. The server address is kept so the next sign-in needs no
+  retyping. Transport security is whatever the server uses — plain HTTP
+  is acceptable only on a trusted LAN.
 - **No migration of phone-local catalogs.** Databases created by earlier
   test builds are not imported; resetting app data is acceptable.
 - **Asset naming and release flow are unchanged.** The packages are
