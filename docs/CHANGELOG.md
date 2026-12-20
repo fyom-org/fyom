@@ -30,6 +30,9 @@ do not promise stability.
   phone layout.
 
 ### Fixed
+- Desktop and mobile: poster cards in the Home and Library grids fill
+  their cell again instead of shrinking to the title text's width (a
+  regression from the phone layout).
 - Android: creating a library works end to end. The form names the missing
   field instead of a generic message, the folder picker runs off the UI
   thread with a "copying" status and reports its errors, and folders the
