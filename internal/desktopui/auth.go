@@ -20,6 +20,9 @@ var (
 		s.Shadow(s.BoxShadow{Y: 4, Blur: 24, Color: s.RGBA(0, 0, 0, 0.12)}))
 	authTitle = s.Of(s.FontSize(24), s.FontWeight(s.Bold))
 	fieldLbl  = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+	// successStyle marks a completed action without alarming, as the web
+	// UI's success banner does.
+	successStyle = s.Of(s.FontSize(13), s.TextColor(s.Palette.Success))
 )
 
 func (a *App) authView() {
@@ -31,7 +34,7 @@ func (a *App) authView() {
 }
 
 func (a *App) loginView() {
-	username := ui.NewSignal("")
+	username := ui.NewSignal(a.authUser.Peek())
 	password := ui.NewSignal("")
 	errText := ui.NewSignal("")
 	busy := ui.NewSignal(false)
@@ -70,6 +73,9 @@ func (a *App) loginView() {
 			ui.Text("fyom").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 			ui.Text(func() string { return a.T("auth.loginTitle") }).Style(authTitle)
 			ui.Text(func() string { return a.T("auth.loginSubtitle") }).Style(muted)
+			if notice := a.authNotice.Get(); notice != "" {
+				ui.Text(notice).Style(successStyle)
+			}
 			ui.TextInput(username).Placeholder(func() string { return a.T("auth.username") }).
 				OnSubmit(submit).Label("Username").Style(tapTarget())
 			ui.TextInput(password).Password(true).Placeholder(func() string { return a.T("auth.password") }).
@@ -126,7 +132,10 @@ func (a *App) loginView() {
 				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Text(func() string { return a.T("auth.noAccount") }).Style(muted)
 					ui.Button(func() string { return a.T("auth.createAccount") }).Label("Register").
-						Style(tapTarget()).OnClick(func() { a.authMode.Set("register") })
+						Style(tapTarget()).OnClick(func() {
+						a.authNotice.Set("")
+						a.authMode.Set("register")
+					})
 				})
 			}
 		})
@@ -167,10 +176,8 @@ func (a *App) registerView() {
 		}
 		errText.Set("")
 		busy.Set(true)
-		var data *client.LoginData
 		a.mutate(func() error {
-			var err error
-			data, err = a.api.Register(context.Background(), u, p)
+			_, err := a.api.Register(context.Background(), u, p)
 			return err
 		}, func(err error) {
 			busy.Set(false)
@@ -178,7 +185,13 @@ func (a *App) registerView() {
 				errText.Set(a.errText(err))
 				return
 			}
-			a.onLogin(data)
+			// Match the web UI: the account is created, but the user
+			// signs in explicitly. Drop the token Register stored so
+			// the login form starts anonymous.
+			a.api.Logout()
+			a.authUser.Set(u)
+			a.authNotice.Set(a.T("auth.accountCreated"))
+			a.authMode.Set("login")
 		})
 	}
 	a.centered(func() {

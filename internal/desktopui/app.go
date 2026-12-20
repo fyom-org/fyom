@@ -106,6 +106,8 @@ type App struct {
 	booted          *ui.Signal[bool]
 	system          *ui.Signal[*client.SystemStatus]
 	authMode        *ui.Signal[string] // "login" or "register"
+	authNotice      *ui.Signal[string] // shown on the login form after registration
+	authUser        *ui.Signal[string] // username to prefill on the login form
 	oidc            *ui.Signal[*client.OIDCConfig]
 }
 
@@ -125,6 +127,8 @@ func NewApp(api API, store TokenStore) *App {
 		booted:        ui.NewSignal(false),
 		system:        ui.NewSignal[*client.SystemStatus](nil),
 		authMode:      ui.NewSignal("login"),
+		authNotice:    ui.NewSignal(""),
+		authUser:      ui.NewSignal(""),
 		oidc:          ui.NewSignal[*client.OIDCConfig](nil),
 		oidcWaiting:   ui.NewSignal(false),
 		fullscreenSig: ui.NewSignal(false),
@@ -284,6 +288,7 @@ func (a *App) onLogin(data *client.LoginData) {
 	if tok := data.EffectiveToken(); tok != "" {
 		a.store.Set(tok)
 	}
+	a.authNotice.Set("")
 	if data.User != nil {
 		a.user.Set(data.User)
 		if data.User.PreferredLanguage != "" {
@@ -297,6 +302,9 @@ func (a *App) onLogin(data *client.LoginData) {
 func (a *App) logout() {
 	a.api.Logout()
 	a.store.Clear()
+	if u := a.user.Peek(); u != nil {
+		a.authUser.Set(u.Username)
+	}
 	a.user.Set(nil)
 	a.authMode.Set("login")
 }

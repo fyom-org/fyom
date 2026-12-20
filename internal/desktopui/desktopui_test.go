@@ -95,6 +95,13 @@ func (f *fakeAPI) Login(_ context.Context, username, password string) (*client.L
 }
 
 func (f *fakeAPI) Register(ctx context.Context, username, password string) (*client.LoginData, error) {
+	if username == "newbie" && password == "secret2" {
+		f.token = "tok-reg"
+		return &client.LoginData{
+			AccessToken: "tok-reg", TokenType: "Bearer",
+			User: &client.User{ID: "u9", Username: "newbie", Role: "user"},
+		}, nil
+	}
 	return f.Login(ctx, username, password)
 }
 
@@ -301,6 +308,42 @@ func waitForText(t *testing.T, tt *ui.Tester, want string) {
 
 func newTestApp() *App {
 	return NewApp(&fakeAPI{}, &MemoryTokenStore{})
+}
+
+func TestRegisterReturnsToLoginWithNotice(t *testing.T) {
+	app := newTestApp()
+	tt := ui.NewTester(app.View, 1000, 760)
+	waitForText(t, tt, "Sign in")
+	if err := tt.Click("Register"); err != nil {
+		t.Fatalf("open register: %v", err)
+	}
+	waitForText(t, tt, "Create your account")
+	for label, value := range map[string]string{
+		"Username":         "newbie",
+		"Password":         "secret2",
+		"Confirm password": "secret2",
+	} {
+		if err := tt.Focus(label); err != nil {
+			t.Fatalf("focus %s: %v", label, err)
+		}
+		tt.Type(value)
+	}
+	if err := tt.Click("Create account"); err != nil {
+		t.Fatalf("submit register: %v (texts=%q)", err, tt.Texts())
+	}
+	waitForText(t, tt, "Account created successfully. Please sign in.")
+	if app.User() != nil {
+		t.Fatalf("registration must not sign in, got %+v", app.User())
+	}
+	// The username is prefilled: submitting the empty password reports a
+	// missing password, not a missing username.
+	if err := tt.Click("Sign in"); err != nil {
+		t.Fatalf("submit login: %v (texts=%q)", err, tt.Texts())
+	}
+	waitForText(t, tt, "Password is required.")
+	if tt.HasText("Username is required.") {
+		t.Errorf("username was not prefilled after registration; texts=%q", tt.Texts())
+	}
 }
 
 func TestLoginRejectsBadCredentials(t *testing.T) {
