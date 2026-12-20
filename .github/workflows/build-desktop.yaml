@@ -547,7 +547,7 @@ jobs:
         run: |
           set -euo pipefail
           scripts/setup_mobile_runtime_libs.sh --platform android --out "$MYGO_NATIVE_MPV_ANDROID_DIR"
-          go tool mygo build -platform android
+          scripts/build_mobile_android.sh --abi all
 
       - name: Collect Android assets
         shell: bash
@@ -557,14 +557,20 @@ jobs:
           set -euo pipefail
           rm -rf release-assets
           mkdir -p release-assets
-          for ext in apk aab; do
-            src="$(find dist/android -maxdepth 1 -type f -name "*.${ext}" | head -n 1)"
+          for abi in arm64-v8a x86_64; do
+            src="$(find dist/android -maxdepth 1 -type f -name "*-${abi}.apk" | head -n 1)"
             if [ -z "$src" ]; then
-              echo "No .${ext} produced in dist/android" >&2
+              echo "No ${abi} APK produced in dist/android" >&2
               exit 1
             fi
-            cp "$src" "release-assets/fyom-android-${VERSION}.${ext}"
+            cp "$src" "release-assets/fyom-android-${VERSION}-${abi}.apk"
           done
+          src="$(find dist/android -maxdepth 1 -type f -name "*.aab" | head -n 1)"
+          if [ -z "$src" ]; then
+            echo "No .aab produced in dist/android" >&2
+            exit 1
+          fi
+          cp "$src" "release-assets/fyom-android-${VERSION}.aab"
           ls -lah release-assets
 
       - name: Upload Android artifacts
@@ -731,7 +737,7 @@ jobs:
           while IFS= read -r -d '' file; do
             base_name="$(basename "$file")"
 
-            if [[ "$base_name" != "fyom-server-${version}-"* && "$base_name" != "fyom-desktop-${version}-"* && "$base_name" != "fyom-android-${version}."* && "$base_name" != "fyom-ios-${version}."* ]]; then
+            if [[ "$base_name" != "fyom-server-${version}-"* && "$base_name" != "fyom-desktop-${version}-"* && "$base_name" != "fyom-android-${version}"* && "$base_name" != "fyom-ios-${version}."* ]]; then
               echo "Unexpected release asset name: $base_name"
               exit 1
             fi
@@ -748,10 +754,11 @@ jobs:
 
           # Core assets: linux server tar (amd64, arm64), linux desktop
           # deb+tar (amd64, arm64), windows server+desktop zip, macos
-          # server+desktop zip (arm64, x64) = 12, Android apk+aab and the
-          # iOS ipa = 15; macOS desktop dmg is optional per arch (+0-2).
-          if [ "$asset_count" -lt 15 ] || [ "$asset_count" -gt 17 ]; then
-            echo "Expected 15 to 17 release assets, found $asset_count."
+          # server+desktop zip (arm64, x64) = 12, Android arm64+x86_64
+          # apk and the universal aab, and the iOS ipa = 16; macOS desktop
+          # dmg is optional per arch (+0-2).
+          if [ "$asset_count" -lt 16 ] || [ "$asset_count" -gt 18 ]; then
+            echo "Expected 16 to 18 release assets, found $asset_count."
             find staged -maxdepth 1 -type f -printf '%f\n'
             exit 1
           fi
@@ -769,7 +776,8 @@ jobs:
             "fyom-desktop-${version}-macos-arm64.zip"
             "fyom-server-${version}-macos-x64.zip"
             "fyom-desktop-${version}-macos-x64.zip"
-            "fyom-android-${version}.apk"
+            "fyom-android-${version}-arm64-v8a.apk"
+            "fyom-android-${version}-x86_64.apk"
             "fyom-android-${version}.aab"
             "fyom-ios-${version}.ipa"
           )
