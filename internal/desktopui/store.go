@@ -48,12 +48,32 @@ func (s *MemoryTokenStore) Set(serverID, token string) {
 // Clear empties the in-memory token for a server.
 func (s *MemoryTokenStore) Clear(serverID string) { s.Set(serverID, "") }
 
+// secretBackend is the OS credential store; mygo.Secrets in production.
+// Android keeps its secrets encrypted with an Android Keystore key, iOS
+// in the Keychain.
+type secretBackend interface {
+	Get(key string) ([]byte, error)
+	Set(key string, value []byte) error
+	Delete(key string) error
+}
+
+type mygoSecrets struct{}
+
+func (mygoSecrets) Get(key string) ([]byte, error)     { return mygo.Secrets.Get(key) }
+func (mygoSecrets) Set(key string, value []byte) error { return mygo.Secrets.Set(key, value) }
+func (mygoSecrets) Delete(key string) error            { return mygo.Secrets.Delete(key) }
+
 // SecretsTokenStore keeps tokens in the OS credential store via
-// mygo.Secrets, falling back to a 0600 file when no credential store
-// is available (e.g. Linux without a Secret Service).
+// mygo.Secrets. Desktops may fall back to a 0600 file where no
+// credential store is available (e.g. Linux without a Secret Service);
+// phones never do, and migrate the plaintext files older builds wrote.
 type SecretsTokenStore struct {
-	dir string
-	mu  sync.Mutex
+	dir       string
+	allowFile bool
+	backend   secretBackend
+
+	mu          sync.Mutex
+	migrateOnce sync.Once
 }
 
 // NewSecretsTokenStore returns the default desktop token store.
@@ -61,14 +81,61 @@ func NewSecretsTokenStore() *SecretsTokenStore {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		dir = ""
+	} else {
+		dir = filepath.Join(dir, "fyom")
 	}
-	return &SecretsTokenStore{dir: dir}
+	return newSecretsTokenStore(dir, true)
 }
 
-// NewSecretsTokenStoreIn keeps the file fallback under dir, which is
-// what phones use: they have no user config directory of their own.
+// NewSecretsTokenStoreIn keeps tokens in the credential store in dir,
+// the app's own data directory (servers.json lives there too). Phones
+// set allowFile false: they never write tokens in the clear, and move
+// legacy files into the Keystore or Keychain.
 func NewSecretsTokenStoreIn(dir string) *SecretsTokenStore {
-	return &SecretsTokenStore{dir: dir}
+	return newSecretsTokenStore(dir, plaintextTokenFiles)
+}
+
+func newSecretsTokenStore(dir string, allowFile bool) *SecretsTokenStore {
+	return &SecretsTokenStore{dir: dir, allowFile: allowFile, backend: mygoSecrets{}}
+}
+
+// ensureMigrated moves tokens written by older phone builds into the
+// credential store, then removes the files.
+func (s *SecretsTokenStore) ensureMigrated() {
+	if s.allowFile {
+		return
+	}
+	s.migrateOnce.Do(s.migrateLegacyFiles)
+}
+
+func (s *SecretsTokenStore) migrateLegacyFiles() {
+	if s.dir == "" {
+		return
+	}
+	entries, err := os.ReadDir(s.dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasPrefix(name, "native-token") {
+			continue
+		}
+		path := filepath.Join(s.dir, name)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		token := strings.TrimSpace(string(data))
+		serverID := strings.TrimPrefix(strings.TrimPrefix(name, "native-token"), "-")
+		if token == "" {
+			_ = os.Remove(path)
+			continue
+		}
+		if err := s.backend.Set(secretName(serverID), []byte(token)); err == nil {
+			_ = os.Remove(path)
+		}
+	}
 }
 
 // secretName is the credential-store key of a server's token. The
@@ -96,16 +163,20 @@ func (s *SecretsTokenStore) fallbackPath(serverID string) string {
 			return '-'
 		}, serverID)
 	}
-	return filepath.Join(s.dir, "fyom", name)
+	return filepath.Join(s.dir, name)
 }
 
-// Get returns the stored token from the OS credential store, falling
-// back to the on-disk file when no credential store is available.
+// Get returns the stored token from the OS credential store; desktops
+// may fall back to the on-disk file when no credential store exists.
 func (s *SecretsTokenStore) Get(serverID string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if data, err := mygo.Secrets.Get(secretName(serverID)); err == nil && len(data) > 0 {
+	s.ensureMigrated()
+	if data, err := s.backend.Get(secretName(serverID)); err == nil && len(data) > 0 {
 		return string(data)
+	}
+	if !s.allowFile {
+		return ""
 	}
 	if path := s.fallbackPath(serverID); path != "" {
 		if data, err := os.ReadFile(path); err == nil {
@@ -115,8 +186,8 @@ func (s *SecretsTokenStore) Get(serverID string) string {
 	return ""
 }
 
-// Set stores the token in the OS credential store, falling back to a
-// 0600 file when unavailable.
+// Set stores the token in the OS credential store; desktops may fall
+// back to a 0600 file, phones drop it rather than write it in the clear.
 func (s *SecretsTokenStore) Set(serverID, token string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -124,7 +195,14 @@ func (s *SecretsTokenStore) Set(serverID, token string) {
 		s.clearLocked(serverID)
 		return
 	}
-	if err := mygo.Secrets.Set(secretName(serverID), []byte(token)); err == nil {
+	s.ensureMigrated()
+	if err := s.backend.Set(secretName(serverID), []byte(token)); err == nil {
+		// A token stored before the switch to the credential store is
+		// no longer needed.
+		s.removeFallback(serverID)
+		return
+	}
+	if !s.allowFile {
 		return
 	}
 	path := s.fallbackPath(serverID)
@@ -144,7 +222,12 @@ func (s *SecretsTokenStore) Clear(serverID string) {
 }
 
 func (s *SecretsTokenStore) clearLocked(serverID string) {
-	_ = mygo.Secrets.Delete(secretName(serverID))
+	s.ensureMigrated()
+	_ = s.backend.Delete(secretName(serverID))
+	s.removeFallback(serverID)
+}
+
+func (s *SecretsTokenStore) removeFallback(serverID string) {
 	if path := s.fallbackPath(serverID); path != "" {
 		_ = os.Remove(path)
 	}
