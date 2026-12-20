@@ -112,12 +112,28 @@ tasks:
       - scripts/setup_mobile_runtime_libs.sh --platform ios --out ".mygo/mobile/ios"
 
   mobile:android:
-    desc: "Build the Android .apk and .aab (needs Android SDK/NDK and JDK 17)"
+    desc: "Build per-ABI Android .apk files (arm64-v8a, x86_64) and the universal .aab (needs Android SDK/NDK, JDK 17 and jq)"
     deps:
       - build:frontend:dist
     cmds:
       - scripts/setup_mobile_runtime_libs.sh --platform android --out ".mygo/mobile/android"
-      - MYGO_NATIVE_MPV_ANDROID_DIR="{{.ROOT_DIR}}/.mygo/mobile/android" go tool mygo build -platform android
+      - MYGO_NATIVE_MPV_ANDROID_DIR="{{.ROOT_DIR}}/.mygo/mobile/android" scripts/build_mobile_android.sh --abi all
+
+  mobile:android:arm64:
+    desc: "Build the arm64-v8a Android .apk (phones; needs Android SDK/NDK, JDK 17 and jq)"
+    deps:
+      - build:frontend:dist
+    cmds:
+      - scripts/setup_mobile_runtime_libs.sh --platform android --out ".mygo/mobile/android"
+      - MYGO_NATIVE_MPV_ANDROID_DIR="{{.ROOT_DIR}}/.mygo/mobile/android" scripts/build_mobile_android.sh --abi arm64
+
+  mobile:android:x86_64:
+    desc: "Build the x86_64 Android .apk (emulators; needs Android SDK/NDK, JDK 17 and jq)"
+    deps:
+      - build:frontend:dist
+    cmds:
+      - scripts/setup_mobile_runtime_libs.sh --platform android --out ".mygo/mobile/android"
+      - MYGO_NATIVE_MPV_ANDROID_DIR="{{.ROOT_DIR}}/.mygo/mobile/android" scripts/build_mobile_android.sh --abi amd64
 
   mobile:ios:
     desc: "Build the unsigned iOS .ipa (needs macOS with Xcode)"
