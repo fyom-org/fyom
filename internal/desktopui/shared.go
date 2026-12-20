@@ -238,9 +238,11 @@ func (a *App) logoView(url, fallback string) {
 }
 
 // mediaCell is a grid cell: poster, title, meta line, status badge.
+// The column fills the grid cell: its width would otherwise be its
+// widest child's, and posterFill would shrink the poster to the title.
 func (a *App) mediaCell(item client.MediaItem) {
 	m := item
-	ui.Column().Style(s.Gap(6), s.MinWidth(0)).Children(func() {
+	ui.Column().Style(s.Gap(6), s.MinWidth(0), s.Width(s.Fill)).Children(func() {
 		a.posterFill(m.Poster(), 480)
 		ui.Text(m.Title).Style(s.FontSize(13), s.FontWeight(s.Bold), s.MaxLines(1))
 		ui.Text(a.cardMetaLine(&m)).Style(smallMuted)
