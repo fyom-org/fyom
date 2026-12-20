@@ -43,6 +43,11 @@
     "label": "外部プレーヤーフォールバック"
   },
   {
+    "name": "mobile-client",
+    "type": "file",
+    "label": "モバイルクライアント"
+  },
+  {
     "label": "テスト",
     "type": "section-header"
   },

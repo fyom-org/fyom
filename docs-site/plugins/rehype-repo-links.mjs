@@ -42,6 +42,7 @@ const PAGES = new Map([
   ['docs/security-library-access.md', '/docs/security-library-access'],
   ['docs/static_asset_serving.md', '/docs/static_asset_serving'],
   ['docs/external-player-fallback.md', '/docs/external-player-fallback'],
+  ['docs/mobile-client.md', '/docs/mobile-client'],
   ['docs/playwright_test.md', '/docs/playwright_test'],
 ]);
 // Directory of a translation (relative to docs/) -> locale prefix on the site.

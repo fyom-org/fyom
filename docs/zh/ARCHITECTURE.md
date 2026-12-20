@@ -46,6 +46,7 @@ fyom 是一个**媒体目录与资源分发器**，而不是媒体服务器：�
 |------|---------|----------|
 | 服务器（默认） | `./dist/fyom [--mode serve]` | Chi 路由器 + 内嵌 SPA，监听 `server.host:server.port`（默认 `0.0.0.0:27402`）；库自动刷新调度器；收到 SIGINT/SIGTERM 时优雅关闭 |
 | 桌面 | `./dist/fyom --mode desktop` | 默认使用 MyGo 原生 UI 窗口（1280×800，关闭即最小化到托盘，托盘菜单含显示/退出；`internal/desktopui`，包含消费者与管理员页面，通过 `internal/client` 与同一个进程内 Chi 路由器通信；通过内嵌的 libmpv 播放器（`arixbit/mygo-player`）播放，并可回退到外部播放器）。`FYOM_DESKTOP_UI=web` 则选择基于 WebView 内嵌 Vue 的外壳：`internal/desktop.NewHandler` 将 `/api/v1/*` 路由到进程内 Chi 路由器，其余请求路由到内嵌资源；播放通过 Liberika 在页面内运行，并提供由用户操作的外部播放器回退（仅限桌面端） |
+| 移动端（Android/iOS） | `task mobile:android` · `task mobile:ios` | 目标形态：同一网络中 fyom 服务器的客户端——同一套 Go 程序加 fork 的 libmpv 运行时，将通过 `internal/client` 的远程传输访问服务器，不在本地创建媒体库（见 [mobile-client.md](mobile-client.md)）；安装包为调试签名/未签名的测试产物，不用于应用商店 |
 | 修复（一次性） | `./dist/fyom --mode repair [--apply] [--library-id ID] [--db-path …]` | 修复/回填历史遗留的损坏数据（`internal/service.RepairService`），**默认为空运行（dry-run）**；`--apply` 才会写入修复（路径规范化、经文件系统校验的双层嵌套路径纠正、NFO 边车文件回填、合并重复剧集并重新指向剧集及合并用户状态、重新分配孤儿剧集、根据磁盘上的 NFO 刷新标题/唯一 ID）。容器类行的损坏仅报告不修复。可通过 `POST /api/v1/admin/repair` 执行相同操作。幂等；应用之后再次运行会报告零个可修复项 |
 | 备份（一次性） | `./dist/fyom --mode backup --backup-path PATH [--db-path …]` | 一致的 SQLite 快照（`VACUUM INTO`，`internal/app/backup.go`），可在服务器运行时安全执行；目标文件不得已存在 |
 

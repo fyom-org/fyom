@@ -46,12 +46,19 @@ fyom 自己的 SQLite 数据库中（管理员在此处的编辑仅存在于数�
 
 ## 移动端
 
-同一套 Go 应用现在可以为手机构建，并捆绑 fork 的 libmpv 运行时：
+同一套 Go 应用可以为手机构建，并捆绑 fork 的 libmpv 运行时：
 `task mobile:android`（`.apk`/`.aab`）和 `task mobile:ios`（未签名
-`.ipa`），带标签的发布版本会附带两者。应用商店签名与真机测试仍待完成。
+`.ipa`），带标签的发布版本会附带两者。
 
-- [ ] Android —— 真机/平板测试与签名后的 Google Play 上传
-- [ ] iOS —— 真机/平板测试与应用商店签名 / TestFlight
+手机是**同一网络中 fyom 服务器的客户端**，而不是自带媒体库的独立
+服务器：应用要求填写服务器地址，媒体库在服务器上创建与扫描。该决策、
+理由与备选方案见 [mobile-client.md](mobile-client.md)。应用商店签名与
+真机测试仍待完成。
+
+- [ ] Android —— 服务器设置与远程 API，随后是真机/平板测试与签名后的
+      Google Play 上传
+- [ ] iOS —— 同样的客户端模型，随后是真机/平板测试与应用商店签名 /
+      TestFlight
 
 ## 生态系统：联邦与远程节点
 

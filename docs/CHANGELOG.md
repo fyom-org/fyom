@@ -21,12 +21,24 @@ do not promise stability.
   runtimes; they are debug-signed/unsigned for sideloading, not stores.
 
 ### Fixed
+- Android: creating a library works end to end. The form names the missing
+  field instead of a generic message, the folder picker runs off the UI
+  thread with a "copying" status and reports its errors, and folders the
+  picker copies are moved from the cache into app data so a library keeps
+  its files when the system clears the cache.
+- Native desktop: creating an account returns to the sign-in form with a
+  success notice and the username filled in, matching the web UI;
+  registration no longer signs in automatically.
 - Android: the app no longer crashes at startup on x86_64 emulators
   (SQLite's raw `unlink` syscall is blocked by the app seccomp policy;
   Android now keeps a truncated rollback journal and in-memory temp
   tables instead of WAL).
 
 ### Changed
+- Mobile: documented the client model — phones connect to a fyom server on
+  the same network, and libraries are created and scanned there instead of
+  on the device (`docs/mobile-client.md`); the app-side work is tracked in
+  ROADMAP.
 - Docs: `CHANGELOG.md` moved to `docs/CHANGELOG.md`; the documentation
   site, README and ROADMAP links were updated.
 - Desktop packaging: bundled libmpv updated from v0.42.0-fyom to
