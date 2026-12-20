@@ -10,7 +10,12 @@ import (
 )
 
 var (
-	authCard = s.Of(s.Width(360), s.Padding(28), s.Gap(12), s.Radius(14),
+	authCard = s.Of(s.Width(s.Fill), s.MaxWidth(360), s.Padding(func() s.Edges {
+		if compactNow() {
+			return s.Pad(20)
+		}
+		return s.Pad(28)
+	}), s.Gap(12), s.Radius(14),
 		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 		s.Shadow(s.BoxShadow{Y: 4, Blur: 24, Color: s.RGBA(0, 0, 0, 0.12)}))
 	authTitle = s.Of(s.FontSize(24), s.FontWeight(s.Bold))
@@ -66,19 +71,19 @@ func (a *App) loginView() {
 			ui.Text(func() string { return a.T("auth.loginTitle") }).Style(authTitle)
 			ui.Text(func() string { return a.T("auth.loginSubtitle") }).Style(muted)
 			ui.TextInput(username).Placeholder(func() string { return a.T("auth.username") }).
-				OnSubmit(submit).Label("Username")
+				OnSubmit(submit).Label("Username").Style(tapTarget())
 			ui.TextInput(password).Password(true).Placeholder(func() string { return a.T("auth.password") }).
-				OnSubmit(submit).Label("Password")
+				OnSubmit(submit).Label("Password").Style(tapTarget())
 			ui.Text(errText).Style(errorStyle)
 			ui.PrimaryButton(func() string {
 				if busy.Get() {
 					return a.T("auth.loggingIn")
 				}
 				return a.T("auth.login")
-			}).Disabled(busy.Get).OnClick(submit)
+			}).Disabled(busy.Get).OnClick(submit).Style(tapTarget())
 			if sys := a.system.Get(); sys != nil && sys.GuestEnabled {
 				ui.Button(func() string { return a.T("auth.continueAsGuest") }).Label("Continue as guest").
-					Disabled(busy.Get).OnClick(func() {
+					Style(tapTarget()).Disabled(busy.Get).OnClick(func() {
 					if busy.Peek() {
 						return
 					}
@@ -107,21 +112,21 @@ func (a *App) loginView() {
 				if a.oidcWaiting.Get() {
 					ui.Text(func() string { return a.T("auth.oidcWaiting") }).Style(muted)
 					ui.Button(func() string { return a.T("common.cancel") }).Label("Cancel SSO").
-						OnClick(func() { a.cancelOIDC() })
+						Style(tapTarget()).OnClick(func() { a.cancelOIDC() })
 				} else {
 					displayName := strings.TrimSpace(oidc.DisplayName)
 					if displayName == "" {
 						displayName = "SSO"
 					}
 					ui.Button(func() string { return a.T("auth.oidcSignInWith", "name", displayName) }).Label("SSO sign in").
-						Disabled(busy.Get).OnClick(func() { a.startOIDC(errText) })
+						Style(tapTarget()).Disabled(busy.Get).OnClick(func() { a.startOIDC(errText) })
 				}
 			}
 			if sys := a.system.Get(); sys != nil && sys.AllowRegistration {
 				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Text(func() string { return a.T("auth.noAccount") }).Style(muted)
 					ui.Button(func() string { return a.T("auth.createAccount") }).Label("Register").
-						OnClick(func() { a.authMode.Set("register") })
+						Style(tapTarget()).OnClick(func() { a.authMode.Set("register") })
 				})
 			}
 		})
@@ -181,22 +186,22 @@ func (a *App) registerView() {
 			ui.Text("fyom").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 			ui.Text(func() string { return a.T("auth.registerTitle") }).Style(authTitle)
 			ui.TextInput(username).Placeholder(func() string { return a.T("auth.username") }).
-				OnSubmit(submit).Label("Username")
+				OnSubmit(submit).Label("Username").Style(tapTarget())
 			ui.TextInput(password).Password(true).Placeholder(func() string { return a.T("auth.password") }).
-				OnSubmit(submit).Label("Password")
+				OnSubmit(submit).Label("Password").Style(tapTarget())
 			ui.TextInput(confirm).Password(true).Placeholder(func() string { return a.T("auth.confirmPassword") }).
-				OnSubmit(submit).Label("Confirm password")
+				OnSubmit(submit).Label("Confirm password").Style(tapTarget())
 			ui.Text(errText).Style(errorStyle)
 			ui.PrimaryButton(func() string {
 				if busy.Get() {
 					return a.T("auth.registering")
 				}
 				return a.T("auth.register")
-			}).Disabled(busy.Get).OnClick(submit)
-			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			}).Disabled(busy.Get).OnClick(submit).Style(tapTarget())
+			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
 				ui.Text(func() string { return a.T("auth.haveAccount") }).Style(muted)
 				ui.Button(func() string { return a.T("auth.signIn") }).Label("Sign in").
-					OnClick(func() { a.authMode.Set("login") })
+					Style(tapTarget()).OnClick(func() { a.authMode.Set("login") })
 			})
 		})
 	})

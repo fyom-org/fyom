@@ -86,12 +86,31 @@ var posterBox = s.Of(s.Radius(8), s.Background(s.Palette.Surface), s.BorderWidth
 // posterView shows a presigned poster/backdrop, with a muted
 // placeholder until the bitmap arrives. maxSide bounds the decode.
 func (a *App) posterView(url string, maxSide int, width, height s.Length) {
+	a.posterViewFn(url, maxSide, func() s.Length { return width }, func() s.Length { return height })
+}
+
+// posterViewFn is posterView with sizes that follow the window, for
+// heroes that shrink on phones.
+func (a *App) posterViewFn(url string, maxSide int, width, height func() s.Length) {
 	sig := a.posterSignal(url, maxSide)
 	ui.Box().Style(posterBox, s.Width(width), s.Height(height)).PassThrough(true).Children(func() {
 		ui.Dynamic(func() {
 			if bmp := sig.Get(); bmp != nil {
 				// PassThrough: the image must not swallow presses, or
 				// grid cells showing it can never be clicked/activated.
+				ui.Image(bmp).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill)).PassThrough(true)
+			}
+		})
+	})
+}
+
+// posterFill shows a 2:3 poster as wide as its cell, so grid columns on
+// a phone stay the same shape as on the desktop.
+func (a *App) posterFill(url string, maxSide int) {
+	sig := a.posterSignal(url, maxSide)
+	ui.Box().Style(posterBox, s.Width(s.Fill), s.AspectRatio(2.0/3.0)).PassThrough(true).Children(func() {
+		ui.Dynamic(func() {
+			if bmp := sig.Get(); bmp != nil {
 				ui.Image(bmp).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill)).PassThrough(true)
 			}
 		})
@@ -172,7 +191,14 @@ func (a *App) backdropLayersFade(url string, fade ui.Gradient) {
 		PassThrough(true)
 }
 
-var heroTitleStyle = s.Of(s.FontSize(36), s.FontWeight(s.Bold), s.MaxLines(2))
+func heroTitleStyle() s.Attr {
+	return s.Of(s.FontSize(func() float32 {
+		if compactNow() {
+			return 26
+		}
+		return 36
+	}), s.FontWeight(s.Bold), s.MaxLines(2))
+}
 
 // logoView shows the transparent title-logo image (contain, at most
 // 360x110, left-aligned — mirroring the web's .logo-image), falling
@@ -183,14 +209,14 @@ var heroTitleStyle = s.Of(s.FontSize(36), s.FontWeight(s.Bold), s.MaxLines(2))
 // before a loaded logo replaces it.
 func (a *App) logoView(url, fallback string) {
 	if url == "" {
-		ui.Text(fallback).Style(heroTitleStyle)
+		ui.Text(fallback).Style(heroTitleStyle())
 		return
 	}
 	sig := a.posterSignal(url, 720)
 	ui.Dynamic(func() {
 		bmp := sig.Get()
 		if bmp == nil {
-			ui.Text(fallback).Style(heroTitleStyle)
+			ui.Text(fallback).Style(heroTitleStyle())
 			return
 		}
 		// Size from the bitmap's intrinsic aspect, capped like the
@@ -198,10 +224,14 @@ func (a *App) logoView(url, fallback string) {
 		// inside a max-capped box collapses to zero height.
 		w, h := ui.ImageSize(bmp)
 		if w <= 0 || h <= 0 {
-			ui.Text(fallback).Style(heroTitleStyle)
+			ui.Text(fallback).Style(heroTitleStyle())
 			return
 		}
-		scale := min(360/w, 110/h, 1)
+		maxW, maxH := float32(360), float32(110)
+		if compactNow() {
+			maxW, maxH = 190, 84
+		}
+		scale := min(maxW/w, maxH/h, 1)
 		ui.Image(bmp).Fit(ui.Contain).ObjectPosition(0, 0.5).
 			Style(s.Width(w*scale), s.Height(h*scale)).PassThrough(true)
 	})
@@ -211,7 +241,7 @@ func (a *App) logoView(url, fallback string) {
 func (a *App) mediaCell(item client.MediaItem) {
 	m := item
 	ui.Column().Style(s.Gap(6), s.MinWidth(0)).Children(func() {
-		a.posterView(m.Poster(), 480, 150, 225)
+		a.posterFill(m.Poster(), 480)
 		ui.Text(m.Title).Style(s.FontSize(13), s.FontWeight(s.Bold), s.MaxLines(1))
 		ui.Text(a.cardMetaLine(&m)).Style(smallMuted)
 		if st := m.UserStatus; st != "" && st != "none" {

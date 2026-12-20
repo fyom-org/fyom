@@ -47,7 +47,7 @@ func localeName(code string) string {
 
 func (a *App) profilePage() {
 	user := a.user.Get()
-	ui.ScrollView().Style(pagePad).Children(func() {
+	ui.ScrollView().Style(a.pagePad()).Children(func() {
 		ui.Column().Style(s.Gap(14), s.MaxWidth(520)).Children(func() {
 			ui.Text(func() string { return a.T("profile.title") }).Style(titleStyle)
 			if user != nil {
@@ -71,10 +71,10 @@ func (a *App) profilePage() {
 				subtitleLangs.Set(user.PreferredSubtitleLangs)
 			}
 			langErr := ui.NewSignal("")
-			ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true)).Children(func() {
 				ui.Text(func() string { return a.T("profile.language") }).Style(fieldLbl)
-				ui.SelectNamed(lang, SupportedLocales, localeName).Label("Language").Style(s.Width(180))
-				ui.Button(func() string { return a.T("common.save") }).Label("Save language").
+				ui.SelectNamed(lang, SupportedLocales, localeName).Label("Language").Style(s.Width(180), tapTarget())
+				ui.Button(func() string { return a.T("common.save") }).Label("Save language").Style(tapTarget()).
 					OnClick(func() {
 						wantLang := lang.Peek()
 						wantAudio := audioLangs.Peek()
@@ -115,16 +115,16 @@ func (a *App) profilePage() {
 			})
 			ui.Text(langErr).Style(errorStyle)
 			if user != nil && !user.IsGuest() {
-				ui.TextInput(audioLangs).Placeholder("ja, en").Label("Preferred audio languages")
+				ui.TextInput(audioLangs).Placeholder("ja, en").Label("Preferred audio languages").Style(tapTarget())
 				ui.Text(func() string { return a.T("profile.audioLangsHint") }).Style(smallMuted)
-				ui.TextInput(subtitleLangs).Placeholder("zh, en").Label("Preferred subtitle languages")
+				ui.TextInput(subtitleLangs).Placeholder("zh, en").Label("Preferred subtitle languages").Style(tapTarget())
 				ui.Text(func() string { return a.T("profile.subtitleLangsHint") }).Style(smallMuted)
 			}
 			if user != nil && !user.IsGuest() {
 				a.passwordSection()
 			}
 			ui.Button(func() string { return a.T("nav.logout") }).Label("Log out").
-				OnClick(func() { a.logout() })
+				Style(tapTarget()).OnClick(func() { a.logout() })
 		})
 	})
 }
@@ -168,14 +168,14 @@ func (a *App) passwordSection() {
 		})
 	}
 	ui.Text(func() string { return a.T("profile.changePassword") }).Style(sectionStyle)
-	ui.TextInput(oldPw).Password(true).OnSubmit(submit).Label("Current password")
-	ui.TextInput(newPw).Password(true).OnSubmit(submit).Label("New password")
-	ui.TextInput(confirm).Password(true).OnSubmit(submit).Label("Confirm new password")
+	ui.TextInput(oldPw).Password(true).OnSubmit(submit).Label("Current password").Style(tapTarget())
+	ui.TextInput(newPw).Password(true).OnSubmit(submit).Label("New password").Style(tapTarget())
+	ui.TextInput(confirm).Password(true).OnSubmit(submit).Label("Confirm new password").Style(tapTarget())
 	ui.Text(errText).Style(errorStyle)
 	ui.PrimaryButton(func() string {
 		if busy.Get() {
 			return a.T("common.saving")
 		}
 		return a.T("profile.changePassword")
-	}).Disabled(busy.Get).OnClick(submit)
+	}).Disabled(busy.Get).OnClick(submit).Style(tapTarget())
 }

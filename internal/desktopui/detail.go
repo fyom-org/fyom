@@ -210,7 +210,12 @@ func (a *App) detailBody(b *detailBundle) {
 	}
 	a.detailHero(item, playBusy, playInternal, playExternal, markPlayed)
 
-	ui.Column().Style(s.Gap(16), s.MaxWidth(980), s.Padding(24, 28)).Children(func() {
+	ui.Column().Style(s.Gap(16), s.MaxWidth(980), s.Padding(func() s.Edges {
+		if a.compact() {
+			return s.Pad(18, 16)
+		}
+		return s.Pad(24, 28)
+	})).Children(func() {
 		var facts []string
 		if len(item.Genres) != 0 {
 			facts = append(facts, strings.Join(item.Genres, ", "))
@@ -243,7 +248,7 @@ func (a *App) detailBody(b *detailBundle) {
 						}
 					}
 					return v
-				}).Label("Version")
+				}).Label("Version").Style(tapTarget())
 			})
 		}
 		foundPlayers := []string{}
@@ -263,7 +268,24 @@ func (a *App) detailBody(b *detailBundle) {
 			for _, v := range statusValues {
 				labels = append(labels, a.T("status."+v))
 			}
-			seg := ui.Segmented(statusIx, labels...).Label("Status")
+			statusStr := ui.NewSignal(statusValues[statusIndex(item.UserStatus)])
+			ui.Watch(statusIx.Get, func(ix, _ int) {
+				if ix >= 0 && ix < len(statusValues) && statusStr.Peek() != statusValues[ix] {
+					statusStr.Set(statusValues[ix])
+				}
+			})
+			ui.Watch(statusStr.Get, func(v, _ string) {
+				if ix := statusIndex(v); ix != statusIx.Peek() {
+					statusIx.Set(ix)
+				}
+			})
+			ui.Show(func() bool { return a.compact() }, func() {
+				ui.SelectNamed(statusStr, statusValues, func(v string) string {
+					return a.T("status." + v)
+				}).Label("Status").Style(tapTarget())
+			}, func() {
+				ui.Segmented(statusIx, labels...).Label("Status")
+			})
 			ui.Watch(statusIx.Get, func(ix, _ int) {
 				if ix == statusIndex(item.UserStatus) {
 					return
@@ -287,7 +309,6 @@ func (a *App) detailBody(b *detailBundle) {
 					a.toast(a.T("common.saved"))
 				})
 			})
-			_ = seg
 		}
 		if item.Type == "show" {
 			a.episodeList(b.eps)
@@ -317,12 +338,37 @@ func (a *App) detailBody(b *detailBundle) {
 // native counterpart of the web's fixed .backdrop hero. onMarkPlayed
 // is nil when marking played does not apply (guests, shows).
 func (a *App) detailHero(item *client.MediaItem, playBusy *ui.Signal[bool], onPlay, onExternal, onMarkPlayed func()) {
-	ui.Box().Style(s.Width(s.Fill), s.Height(430), s.Background(s.Palette.Background), s.Overflow(s.Clip)).Children(func() {
+	ui.Box().Style(s.Width(s.Fill), s.Height(func() s.Length {
+		if a.compact() {
+			return 360
+		}
+		return 430
+	}), s.Background(s.Palette.Background), s.Overflow(s.Clip)).Children(func() {
 		a.backdropLayers(item.Backdrop())
-		ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Padding(24, 28)).Children(func() {
-			ui.Row().Style(s.Gap(28), s.Align(s.End)).Children(func() {
+		ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Padding(func() s.Edges {
+			if a.compact() {
+				return s.Pad(16)
+			}
+			return s.Pad(24, 28)
+		})).Children(func() {
+			ui.Row().Style(s.Gap(func() float32 {
+				if a.compact() {
+					return 14
+				}
+				return 28
+			}), s.Align(s.End)).Children(func() {
 				if item.Poster() != "" {
-					a.posterView(item.Poster(), 480, 150, 225)
+					a.posterViewFn(item.Poster(), 480, func() s.Length {
+						if a.compact() {
+							return 96
+						}
+						return 150
+					}, func() s.Length {
+						if a.compact() {
+							return 144
+						}
+						return 225
+					})
 				}
 				ui.Column().Style(s.Gap(10), s.Grow(1), s.MinWidth(0)).Children(func() {
 					a.logoView(item.Logo(), item.Title)
@@ -350,16 +396,16 @@ func (a *App) detailHero(item *client.MediaItem, playBusy *ui.Signal[bool], onPl
 					}
 					ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true)).Children(func() {
 						ui.PrimaryButton(func() string { return a.T("player.play") }).Label("Play").
-							OnClick(onPlay)
+							Style(tapTarget()).OnClick(onPlay)
 						ui.Button(func() string {
 							if playBusy.Get() {
 								return a.T("detail.playing")
 							}
 							return a.T("detail.playExternal")
-						}).Label("Play with external player").Disabled(playBusy.Get).OnClick(onExternal)
+						}).Label("Play with external player").Style(tapTarget()).Disabled(playBusy.Get).OnClick(onExternal)
 						if onMarkPlayed != nil {
 							ui.Button(func() string { return a.T("detail.markPlayed") }).Label("Mark played").
-								OnClick(onMarkPlayed)
+								Style(tapTarget()).OnClick(onMarkPlayed)
 						}
 					})
 				})
@@ -409,7 +455,7 @@ func (a *App) episodeList(eps []client.MediaItem) {
 				_ = dur
 			})
 			ui.Button(func() string { return a.T("player.play") }).Label(label).
-				OnClick(func() { a.openMedia(ep.ID) })
+				Style(tapTarget()).OnClick(func() { a.openMedia(ep.ID) })
 		})
 	}
 }

@@ -13,9 +13,9 @@ import (
 
 // adminGuardPage renders the forbidden notice for non-admin users.
 func (a *App) adminGuardPage() {
-	ui.Column().Style(pagePad).Children(func() {
+	ui.Column().Style(a.pagePad()).Children(func() {
 		ui.Text(func() string { return a.T("admin.forbidden") }).Style(errorStyle)
-		ui.Link(func() string { return a.T("nav.home") }, "/")
+		ui.Link(func() string { return a.T("nav.home") }, "/").Style(tapTarget())
 	})
 }
 
@@ -87,7 +87,7 @@ func (a *App) adminSettingsPage() {
 	data := ui.NewAsync(func() string { return "settings" }, func(ctx context.Context, _ string) (map[string]string, error) {
 		return a.api.AdminSettings(ctx)
 	})
-	ui.ScrollView().Style(pagePad).Children(func() {
+	ui.ScrollView().Style(a.pagePad()).Children(func() {
 		ui.Text(func() string { return a.T("admin.settings") }).Style(titleStyle)
 		ui.Errored(a.errorBox(), func() {
 			ui.Loading(a.loadingBox(), func() {
@@ -210,7 +210,7 @@ func (a *App) adminSystemPage() {
 	jobs := ui.NewAsync(func() int { return refreshIx.Get() }, func(ctx context.Context, _ int) (*client.ImportJobList, error) {
 		return a.api.AdminImportJobs(ctx, 1, 20)
 	})
-	ui.ScrollView().Style(pagePad).Children(func() {
+	ui.ScrollView().Style(a.pagePad()).Children(func() {
 		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return a.T("admin.system") }).Style(titleStyle)
 			ui.Spacer()
@@ -309,7 +309,7 @@ func (a *App) adminMissingPage() {
 		return &missingBundle{libs: libs, list: list}, nil
 	})
 
-	ui.ScrollView().Style(pagePad).Children(func() {
+	ui.ScrollView().Style(a.pagePad()).Children(func() {
 		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return a.T("admin.missing") }).Style(titleStyle)
 			ui.Spacer()

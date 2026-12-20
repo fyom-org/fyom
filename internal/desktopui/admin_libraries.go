@@ -145,7 +145,7 @@ func (a *App) adminLibrariesPage() {
 		})
 	}
 
-	ui.ScrollView().Style(pagePad).Children(func() {
+	ui.ScrollView().Style(a.pagePad()).Children(func() {
 		ui.Text(func() string { return a.T("admin.libraries") }).Style(titleStyle)
 		ui.Errored(a.errorBox(), func() {
 			ui.Loading(a.loadingBox(), func() {

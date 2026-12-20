@@ -21,7 +21,7 @@ func (a *App) adminPermissionsPage() {
 	entries := ui.NewAsync(func() int { return refreshIx.Get() }, func(ctx context.Context, _ int) ([]client.PermissionEntry, error) {
 		return a.api.AdminPermissions(ctx)
 	})
-	ui.ScrollView().Style(pagePad).Children(func() {
+	ui.ScrollView().Style(a.pagePad()).Children(func() {
 		ui.Text(func() string { return a.T("admin.permissions") }).Style(titleStyle)
 		ui.Errored(a.errorBox(), func() {
 			ui.Loading(a.loadingBox(), func() {

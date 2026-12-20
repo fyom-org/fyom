@@ -129,7 +129,7 @@ func (a *App) adminProvidersPage() {
 		return a.api.AdminProviders(ctx)
 	})
 
-	ui.ScrollView().Style(pagePad).Children(func() {
+	ui.ScrollView().Style(a.pagePad()).Children(func() {
 		ui.Text(func() string { return a.T("admin.providers") }).Style(titleStyle)
 		ui.Errored(a.errorBox(), func() {
 			ui.Loading(a.loadingBox(), func() {

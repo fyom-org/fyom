@@ -122,7 +122,7 @@ func (a *App) libraryPage() {
 		cancel = ctx.After(350*time.Millisecond, reload)
 	})
 
-	ui.Column().Style(s.Grow(1), s.Padding(20, 28), s.Gap(14), s.MinWidth(0)).Children(func() {
+	ui.Column().Style(s.Grow(1), a.pagePadStyle(), s.Gap(14), s.MinWidth(0)).Children(func() {
 		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return a.T("library.title") }).Style(titleStyle)
 			ui.Spacer()
@@ -131,7 +131,12 @@ func (a *App) libraryPage() {
 			}).Style(smallMuted)
 		})
 		ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
-			ui.SearchField(st.query).Placeholder(func() string { return a.T("library.search") }).Label("Search").Style(s.Width(280))
+			ui.SearchField(st.query).Placeholder(func() string { return a.T("library.search") }).Label("Search").Style(s.Width(func() s.Length {
+				if a.compact() {
+					return s.Fill
+				}
+				return 280
+			}))
 			ui.Segmented(st.typeIx,
 				a.T("library.typeAll"), a.T("library.typeMovie"), a.T("library.typeShow")).Label("Type")
 			ui.SelectNamed(st.genre, st.genres, func(v string) string {
@@ -139,7 +144,12 @@ func (a *App) libraryPage() {
 					return a.T("library.allGenres")
 				}
 				return v
-			}).Label("Genre").Style(s.Width(180))
+			}).Label("Genre").Style(s.Width(func() s.Length {
+				if a.compact() {
+					return s.Fill
+				}
+				return 180
+			}))
 			ui.SelectNamed(st.sort, []string{"title_asc", "year_desc", "year_asc", "rating_desc", "created_desc"}, func(v string) string {
 				switch v {
 				case "year_desc":
@@ -152,7 +162,12 @@ func (a *App) libraryPage() {
 					return a.T("library.sortRecent")
 				}
 				return a.T("library.sortTitleAsc")
-			}).Label("Sort").Style(s.Width(170))
+			}).Label("Sort").Style(s.Width(func() s.Length {
+				if a.compact() {
+					return s.Fill
+				}
+				return 170
+			}))
 		})
 		ui.Text(st.errTxt).Style(errorStyle)
 		ui.Dynamic(func() {
@@ -173,9 +188,9 @@ func (a *App) libraryPage() {
 		})
 		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
 			ui.Button(func() string { return a.T("library.loadMore") }).Label("Load more").
-				Disabled(func() bool {
-					return st.busy.Get() || st.total.Get()-len(st.items.Get()) == 0
-				}).OnClick(loadMore)
+				Style(tapTarget()).Disabled(func() bool {
+				return st.busy.Get() || st.total.Get()-len(st.items.Get()) == 0
+			}).OnClick(loadMore)
 			if st.busy.Get() {
 				ui.Text(func() string { return a.T("common.loading") }).Style(smallMuted)
 			}

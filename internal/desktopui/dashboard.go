@@ -16,7 +16,7 @@ func (a *App) dashboardPage() {
 		return a.api.ListMedia(ctx, client.ListParams{Sort: "created_desc", Page: 1, PageSize: 12})
 	})
 
-	ui.ScrollView().Style(pagePad).Children(func() {
+	ui.ScrollView().Style(a.pagePad()).Children(func() {
 		ui.Text(func() string { return a.T("dashboard.title") }).Style(titleStyle)
 		ui.Text(func() string { return a.T("dashboard.continueWatching") }).Style(sectionStyle)
 		ui.Errored(a.errorBox(), func() {

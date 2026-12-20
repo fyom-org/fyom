@@ -10,6 +10,7 @@ import (
 	mpvplayer "github.com/arixbit/mygo-player"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/mobile"
 	"github.com/fyom-org/fyom/internal/client"
 )
 
@@ -274,11 +275,22 @@ var (
 	iconFull     = svgIcon(`~path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/~`)
 	iconExternal = svgIcon(`~path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/~` + `~path d="M15 3h6v6"/~` + `~path d="M10 14 21 3"/~`)
 	iconChevronL = svgIcon(`~path d="m15 18-6-6 6-6"/~`)
+	iconMore     = svgIcon(`~circle fill="currentColor" stroke="none" cx="5" cy="12" r="1.6"/~` + `~circle fill="currentColor" stroke="none" cx="12" cy="12" r="1.6"/~` + `~circle fill="currentColor" stroke="none" cx="19" cy="12" r="1.6"/~`)
 )
 
 func pillButton(label string, onClick func()) ui.Element {
 	bg := ui.NewSignal(s.RGBA(255, 255, 255, 0.10))
-	return ui.ButtonBase().Key("pill:"+label).Style(s.Height(36), s.MinWidth(36), s.Radius(10),
+	return ui.ButtonBase().Key("pill:"+label).Style(s.Height(func() float32 {
+		if compactNow() {
+			return 44
+		}
+		return 36
+	}), s.MinWidth(func() float32 {
+		if compactNow() {
+			return 44
+		}
+		return 36
+	}), s.Radius(10),
 		s.Align(s.Center), s.Justify(s.Center), s.Background(bg.Get), s.TextColor(s.RGB(255, 255, 255))).
 		Label(label).
 		OnHover(func(h bool) {
@@ -661,7 +673,12 @@ func (a *App) playerPage(id string) {
 							// the page instead of flat black.
 							ui.Box().Style(s.Size(s.Fill)).Children(func() {
 								a.backdropLayersFade(pb.detail.item.Backdrop(), playerBackdropFade)
-								ui.Column().Style(s.Gap(14), s.Padding(28), s.MaxWidth(560)).Children(func() {
+								ui.Column().Style(s.Gap(14), s.Padding(func() s.Edges {
+									if compactNow() {
+										return s.Pad(16)
+									}
+									return s.Pad(28)
+								}), s.MaxWidth(560)).Children(func() {
 									ui.Text(pb.detail.item.Title).Style(s.Of(s.FontSize(24), s.FontWeight(s.Bold), s.TextColor(s.RGB(255, 255, 255))))
 									if errText != "" {
 										ui.Text(errText).Style(smallMuted)
@@ -1020,6 +1037,7 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 
 	// Bottom panel: seek row plus transport controls on a translucent card.
 	ui.Box().Style(s.Position(s.Absolute), s.Bottom(14), s.Left(14), s.Right(14), fade).
+		Hidden(compactNow).
 		IgnoreInput(func() bool { return !chromeSig.Get() }).Children(func() {
 		ui.Column().Style(s.Background(s.RGBA(10, 10, 12, 0.66)), s.Radius(16), s.Padding(10, 14), s.Gap(8)).Children(func() {
 			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
@@ -1093,96 +1111,7 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 					}
 					poke()
 				})
-				ui.Dynamic(func() {
-					tracksSig.Get()
-					snap := mpvplayer.Snapshot{}
-					if sp := snapSig.Peek(); sp != nil {
-						snap = *sp
-					}
-					subs := []mpvplayer.Track{}
-					auds := []mpvplayer.Track{}
-					for _, t := range snap.Tracks {
-						switch t.Type {
-						case mpvplayer.TrackSub:
-							subs = append(subs, t)
-						case mpvplayer.TrackAudio:
-							auds = append(auds, t)
-						}
-					}
-					if len(subs) != 0 {
-						options := make([]string, 0, 1+len(subs))
-						options = append(options, "-1")
-						for _, t := range subs {
-							options = append(options, strconv.FormatInt(t.ID, 10))
-						}
-						ui.SelectNamed(subSel, options, func(v string) string {
-							if v == "-1" {
-								return a.T("player.subOff")
-							}
-							for _, t := range subs {
-								if strconv.FormatInt(t.ID, 10) == v {
-									return trackLabel(t)
-								}
-							}
-							return v
-						}).Label("Subtitle track").OnChange(func() {
-							*subManual = true
-							if subSel.Peek() == "-1" {
-								_ = p.DisableSubtitleTrack()
-							} else if id, err := strconv.ParseInt(subSel.Peek(), 10, 64); err == nil {
-								_ = p.SelectSubtitleTrack(id)
-							}
-							poke()
-						})
-					}
-					if len(auds) != 0 {
-						options := make([]string, 0, len(auds))
-						for _, t := range auds {
-							options = append(options, strconv.FormatInt(t.ID, 10))
-						}
-						ui.SelectNamed(audSel, options, func(v string) string {
-							for _, t := range auds {
-								if strconv.FormatInt(t.ID, 10) == v {
-									return trackLabel(t)
-								}
-							}
-							return v
-						}).Label("Audio track").OnChange(func() {
-							*audManual = true
-							if id, err := strconv.ParseInt(audSel.Peek(), 10, 64); err == nil {
-								_ = p.SelectAudioTrack(id)
-							}
-							poke()
-						})
-					}
-					if len(snap.Chapters) != 0 {
-						options := make([]string, 0, len(snap.Chapters))
-						for i := range snap.Chapters {
-							options = append(options, strconv.Itoa(i))
-						}
-						ui.SelectNamed(chapterSel, options, func(v string) string {
-							idx, err := strconv.Atoi(v)
-							if err != nil {
-								return v
-							}
-							if float64(idx) != math.Abs(float64(idx)) || min(idx, len(snap.Chapters)-1) != idx {
-								return v
-							}
-							ch := snap.Chapters[idx]
-							if ch.Title != "" {
-								return ch.Title
-							}
-							return clock(int(ch.Start.Seconds()))
-						}).Label("Chapter").OnChange(func() {
-							*chapterManual = true
-							idx, err := strconv.Atoi(chapterSel.Peek())
-							if err == nil && float64(idx) == math.Abs(float64(idx)) && min(idx, len(snap.Chapters)-1) == idx {
-								_ = p.Seek(snap.Chapters[idx].Start)
-							}
-							poke()
-						})
-					}
-				})
+				a.playerTrackSelects(p, snapSig, tracksSig, subSel, audSel, chapterSel, subManual, audManual, chapterManual, poke)
 				a.iconBtn(iconExternal, "Open external player", external)
 				if a.Window() != nil {
 					a.iconBtn(iconFull, "Fullscreen", toggleFs)
@@ -1190,4 +1119,205 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 			})
 		})
 	})
+
+	// Phone controls: seek plus transport, with everything else in a
+	// sheet a thumb reaches, instead of the desktop's wide panel.
+	settingsOpen := ui.NewSignal(false)
+	ui.Show(compactNow, func() {
+		ui.Box().Style(s.Position(s.Absolute), s.Bottom(8), s.Left(8), s.Right(8), fade).
+			IgnoreInput(func() bool { return !chromeSig.Get() }).Children(func() {
+			ui.Column().Style(s.Background(s.RGBA(10, 10, 12, 0.66)), s.Radius(16), s.Padding(8, 10), s.Gap(6)).Children(func() {
+				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Text(func() string { return clock(int(snapOf().Position.Seconds())) }).
+						Style(s.Of(s.FontSize(12), s.TextColor(s.RGBA(255, 255, 255, 0.85))))
+					ui.Dynamic(func() {
+						ui.Slider(seekSig, 0, max(durationSig.Get(), 0.001)).Label("Position").Style(s.Grow(1)).
+							OnChange(func() {
+								v := seekSig.Peek()
+								if seekDiffers(v, p.Snapshot().Position.Seconds()) {
+									_ = p.Seek(time.Duration(v * float64(time.Second)))
+								}
+								poke()
+							})
+					})
+					ui.Text(func() string { return clock(int(snapOf().Duration.Seconds())) }).
+						Style(s.Of(s.FontSize(12), s.TextColor(s.RGBA(255, 255, 255, 0.85))))
+				})
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					a.seek5Btn(iconBack5, "Back 5 seconds", func() {
+						next := p.Snapshot().Position - 5*time.Second
+						if next >= 0 {
+							_ = p.Seek(next)
+						}
+						poke()
+					})
+					playBtn := pillButton("Play/Pause", togglePlay)
+					playBtn.Children(func() {
+						ui.Icon(func() *ui.SVG {
+							snap := snapOf()
+							if snap.State == mpvplayer.StateEnded {
+								return iconReplay
+							}
+							if snap.Paused {
+								return iconPlay
+							}
+							return iconPause
+						}).Style(s.FontSize(22))
+					})
+					a.seek5Btn(iconFwd5, "Forward 5 seconds", func() {
+						_ = p.Seek(p.Snapshot().Position + 5*time.Second)
+						poke()
+					})
+					ui.Spacer()
+					more := pillButton(a.T("player.settings"), func() { settingsOpen.Set(true) })
+					more.Children(func() { ui.Icon(iconMore).Style(s.FontSize(20)) })
+				})
+			})
+		})
+		mobile.Sheet(settingsOpen, mobile.SheetOptions{
+			Detents: []float32{0.6, 0.92},
+			Label:   a.T("player.settings"),
+		}, func() {
+			ui.ScrollView().Style(s.Grow(1), s.Padding(16, 16)).Children(func() {
+				ui.Column().Style(s.Gap(14)).Children(func() {
+					ui.Text(func() string { return a.T("player.settings") }).
+						Style(s.Of(s.FontSize(18), s.FontWeight(s.Bold)))
+					ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+						volBtn := pillButton("Mute", func() {
+							_ = p.SetMuted(!p.Snapshot().Muted)
+							poke()
+						})
+						volBtn.Children(func() {
+							ui.Icon(func() *ui.SVG {
+								snap := snapOf()
+								if snap.Muted {
+									return iconVolMuted
+								}
+								if volumeIsHigh(snap.Volume) {
+									return iconVolHigh
+								}
+								return iconVolLow
+							}).Style(s.FontSize(19))
+						})
+						ui.Slider(volSig, 0, 100).Label("Volume").Style(s.Grow(1)).
+							OnChange(func() {
+								_ = p.SetVolume(volSig.Peek())
+								poke()
+							})
+						ui.Text(func() string { return strconv.Itoa(int(snapOf().Volume)) + "%" }).
+							Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
+					})
+					ui.SelectNamed(speedSel, speedOptionLabels(), func(v string) string { return v + "x" }).
+						Label("Speed").OnChange(func() {
+						*speedManual = true
+						if f, err := strconv.ParseFloat(speedSel.Peek(), 64); err == nil {
+							_ = p.SetSpeed(f)
+						}
+						poke()
+					})
+					ui.Dynamic(func() {
+						a.playerTrackSelects(p, snapSig, tracksSig, subSel, audSel, chapterSel, subManual, audManual, chapterManual, poke)
+					})
+					ui.Button(func() string { return a.T("player.openExternal") }).Label("Open external player").
+						OnClick(func() {
+							settingsOpen.Set(false)
+							external()
+						})
+				})
+			})
+		})
+	})
+}
+
+// playerTrackSelects shows the subtitle, audio and chapter selectors,
+// rebuilt as the tracks arrive. It must run inside a Dynamic.
+func (a *App) playerTrackSelects(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplayer.Snapshot], tracksSig *ui.Signal[string], subSel, audSel, chapterSel *ui.Signal[string], subManual, audManual, chapterManual *bool, poke func()) {
+	tracksSig.Get()
+	snap := mpvplayer.Snapshot{}
+	if sp := snapSig.Peek(); sp != nil {
+		snap = *sp
+	}
+	subs := []mpvplayer.Track{}
+	auds := []mpvplayer.Track{}
+	for _, t := range snap.Tracks {
+		switch t.Type {
+		case mpvplayer.TrackSub:
+			subs = append(subs, t)
+		case mpvplayer.TrackAudio:
+			auds = append(auds, t)
+		}
+	}
+	if len(subs) != 0 {
+		options := make([]string, 0, 1+len(subs))
+		options = append(options, "-1")
+		for _, t := range subs {
+			options = append(options, strconv.FormatInt(t.ID, 10))
+		}
+		ui.SelectNamed(subSel, options, func(v string) string {
+			if v == "-1" {
+				return a.T("player.subOff")
+			}
+			for _, t := range subs {
+				if strconv.FormatInt(t.ID, 10) == v {
+					return trackLabel(t)
+				}
+			}
+			return v
+		}).Label("Subtitle track").OnChange(func() {
+			*subManual = true
+			if subSel.Peek() == "-1" {
+				_ = p.DisableSubtitleTrack()
+			} else if id, err := strconv.ParseInt(subSel.Peek(), 10, 64); err == nil {
+				_ = p.SelectSubtitleTrack(id)
+			}
+			poke()
+		})
+	}
+	if len(auds) != 0 {
+		options := make([]string, 0, len(auds))
+		for _, t := range auds {
+			options = append(options, strconv.FormatInt(t.ID, 10))
+		}
+		ui.SelectNamed(audSel, options, func(v string) string {
+			for _, t := range auds {
+				if strconv.FormatInt(t.ID, 10) == v {
+					return trackLabel(t)
+				}
+			}
+			return v
+		}).Label("Audio track").OnChange(func() {
+			*audManual = true
+			if id, err := strconv.ParseInt(audSel.Peek(), 10, 64); err == nil {
+				_ = p.SelectAudioTrack(id)
+			}
+			poke()
+		})
+	}
+	if len(snap.Chapters) != 0 {
+		options := make([]string, 0, len(snap.Chapters))
+		for i := range snap.Chapters {
+			options = append(options, strconv.Itoa(i))
+		}
+		ui.SelectNamed(chapterSel, options, func(v string) string {
+			idx, err := strconv.Atoi(v)
+			if err != nil {
+				return v
+			}
+			if float64(idx) != math.Abs(float64(idx)) || min(idx, len(snap.Chapters)-1) != idx {
+				return v
+			}
+			ch := snap.Chapters[idx]
+			if ch.Title != "" {
+				return ch.Title
+			}
+			return clock(int(ch.Start.Seconds()))
+		}).Label("Chapter").OnChange(func() {
+			*chapterManual = true
+			idx, err := strconv.Atoi(chapterSel.Peek())
+			if err == nil && float64(idx) == math.Abs(float64(idx)) && min(idx, len(snap.Chapters)-1) == idx {
+				_ = p.Seek(snap.Chapters[idx].Start)
+			}
+			poke()
+		})
+	}
 }

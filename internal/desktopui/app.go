@@ -323,7 +323,6 @@ func (a *App) toast(msg string) {
 
 var (
 	fill         = s.Of(s.Width(s.Fill), s.Height(s.Fill))
-	pagePad      = s.Of(s.Grow(1), s.Padding(20, 28), s.Gap(16))
 	titleStyle   = s.Of(s.FontSize(26), s.FontWeight(s.Bold))
 	sectionStyle = s.Of(s.FontSize(17), s.FontWeight(s.Bold), s.Padding(8, 0, 0))
 	muted        = s.TextColor(s.Palette.TextMuted)
@@ -335,28 +334,37 @@ var (
 )
 
 func (a *App) centered(body func()) {
-	ui.Column().Style(fill, s.Align(s.Center), s.Justify(s.Center), s.Gap(12)).Children(body)
+	ui.Column().Style(fill, s.Align(s.Center), s.Justify(s.Center), s.Gap(12), s.Padding(16)).Children(body)
 }
 
-// shellView is the signed-in layout: sidebar + routed page.
+// shellView is the signed-in layout. Wide windows keep the sidebar and
+// toolbar; narrow ones (phones) get a top bar with a back button and a
+// bottom tab bar instead.
 func (a *App) shellView() {
 	ui.Row().Style(s.Direction(s.Horizontal), s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
-		ui.Show(func() bool { return !a.playerChromeHidden() }, func() {
+		ui.Show(func() bool { return !a.compact() && !a.playerChromeHidden() }, func() {
 			a.sidebar()
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Show(func() bool { return !a.playerChromeHidden() }, func() {
-				ui.Toolbar(func() {
-					ui.BackButton(a.router)
-					ui.ForwardButton(a.router)
-					ui.Text(a.router.Title).Style(s.FontWeight(s.Bold))
-					ui.Spacer()
-					if u := a.user.Peek(); u != nil && u.IsAdmin() {
-						ui.Text(func() string { return a.T("nav.admin") }).Style(smallMuted)
-					}
-				}).Label("Navigation")
+				ui.Show(a.compact, func() {
+					a.mobileHeader()
+				}, func() {
+					ui.Toolbar(func() {
+						ui.BackButton(a.router)
+						ui.ForwardButton(a.router)
+						ui.Text(a.router.Title).Style(s.FontWeight(s.Bold))
+						ui.Spacer()
+						if u := a.user.Peek(); u != nil && u.IsAdmin() {
+							ui.Text(func() string { return a.T("nav.admin") }).Style(smallMuted)
+						}
+					}).Label("Navigation")
+				})
 			})
 			a.router.View(a.page)
+			ui.Show(func() bool { return a.compact() && !a.playerChromeHidden() && !a.bottomBarHidden() }, func() {
+				a.mobileTabBar()
+			})
 		})
 	})
 }
@@ -427,24 +435,17 @@ func (a *App) page(r *ui.Route) {
 		r.Title(a.T("nav.library"))
 		a.libraryPage()
 	case r.Match("/media/{id}"):
+		r.Title(a.T("detail.title"))
 		a.detailPage(r.Param("id"))
 	case r.Match("/play/{id}"):
+		r.Title(a.T("player.title"))
 		a.playerPage(r.Param("id"))
 	case r.Match("/profile"):
 		r.Title(a.T("nav.profile"))
 		a.profilePage()
 	case r.Match("/admin"):
 		r.Title(a.T("admin.title"))
-		ui.Column().Style(pagePad).Children(func() {
-			ui.Text(func() string { return a.T("admin.title") }).Style(titleStyle)
-			ui.Link(a.T("admin.libraries"), "/admin/libraries")
-			ui.Link(a.T("admin.media"), "/admin/media")
-			ui.Link(a.T("admin.missing"), "/admin/missing")
-			ui.Link(a.T("admin.permissions"), "/admin/permissions")
-			ui.Link(a.T("admin.providers"), "/admin/providers")
-			ui.Link(a.T("admin.system"), "/admin/system")
-			ui.Link(a.T("admin.settings"), "/admin/settings")
-		})
+		a.adminPage()
 	case r.Match("/admin/libraries"):
 		r.Title(a.T("admin.libraries"))
 		a.adminLibrariesPage()
@@ -467,9 +468,9 @@ func (a *App) page(r *ui.Route) {
 		r.Title(a.T("admin.settings"))
 		a.adminSettingsPage()
 	default:
-		ui.Column().Style(pagePad).Children(func() {
+		ui.Column().Style(a.pagePad()).Children(func() {
 			ui.Text("404").Style(titleStyle)
-			ui.Link(a.T("nav.home"), "/")
+			ui.Link(a.T("nav.home"), "/").Style(tapTarget())
 		})
 	}
 }
