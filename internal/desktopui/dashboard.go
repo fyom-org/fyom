@@ -32,7 +32,12 @@ func (a *App) dashboardPage() {
 				ui.Dynamic(func() {
 					list := recent.Get()
 					if list == nil || len(list.Items) == 0 {
-						ui.Text(func() string { return a.T("dashboard.empty") }).Style(muted)
+						ui.Text(func() string {
+							if a.lan {
+								return a.T("admin.libraries.serverSide")
+							}
+							return a.T("dashboard.empty")
+						}).Style(muted)
 						return
 					}
 					picked := ui.NewSignal("")
@@ -40,6 +45,7 @@ func (a *App) dashboardPage() {
 						a.mediaCell(m)
 					}).CellSize(150, 300).Select(picked).ItemLabel(func(m client.MediaItem) string { return m.Title }).
 						OnActivate(func(m client.MediaItem) { a.openMedia(m.ID) }).Label("recent")
+					a.openOnTap(picked, a.openMedia)
 				})
 			})
 		})

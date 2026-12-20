@@ -87,6 +87,11 @@ func (a *App) loginView() {
 				}
 				return a.T("auth.login")
 			}).Disabled(busy.Get).OnClick(submit).Style(tapTarget())
+			if a.lan {
+				ui.Text(a.server.DisplayName() + " · " + a.server.URL).Style(smallMuted)
+				ui.Button(func() string { return a.T("servers.change") }).Label("Change server").
+					Style(tapTarget()).OnClick(a.manageServers)
+			}
 			if sys := a.system.Get(); sys != nil && sys.GuestEnabled {
 				ui.Button(func() string { return a.T("auth.continueAsGuest") }).Label("Continue as guest").
 					Style(tapTarget()).Disabled(busy.Get).OnClick(func() {
@@ -98,7 +103,7 @@ func (a *App) loginView() {
 					var me *client.User
 					a.mutate(func() error {
 						a.api.Logout()
-						a.store.Clear()
+						a.store.Clear(a.tokenKey)
 						var err error
 						me, err = a.api.Me(context.Background())
 						return err

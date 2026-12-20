@@ -53,6 +53,18 @@ var catalogs = map[string]map[string]string{
 		"common.loading": "Loading…", "common.retry": "Retry", "common.all": "All",
 		"common.cancel": "Cancel", "common.save": "Save", "common.saving": "Saving…",
 		"common.saved": "Saved", "common.unknownError": "Something went wrong.",
+		"common.close": "Close", "common.edit": "Edit", "common.remove": "Remove",
+		"servers.title": "Servers", "servers.firstRunTitle": "Connect to a server",
+		"servers.subtitle": "Phones stream from a fyom server on your network; libraries live on the server.",
+		"servers.addTitle": "Add a server", "servers.editTitle": "Edit server",
+		"servers.name": "Name (optional)", "servers.current": "Server",
+		"servers.addressRequired": "Enter the server address.",
+		"servers.addressInvalid":  "Use an address like http://192.168.1.10:27402",
+		"servers.saveAndConnect":  "Save and connect", "servers.saveFailed": "Could not save the server.",
+		"servers.connecting": "Connecting…", "servers.connect": "Connect", "servers.connected": "Connected",
+		"servers.test": "Test connection", "servers.reachable": "Server reachable.",
+		"servers.unreachable":   "Cannot reach the server.",
+		"servers.confirmRemove": "Confirm remove", "servers.change": "Change server",
 		"dashboard.title": "Home", "dashboard.continueWatching": "Continue watching",
 		"dashboard.recentlyAdded": "Recently added", "dashboard.empty": "No libraries yet. Add one in Admin.",
 		"dashboard.nothingToContinue": "Nothing in progress.",
@@ -127,6 +139,7 @@ var catalogs = map[string]map[string]string{
 		"admin.libraries.schedule":        "Auto-refresh", "admin.scheduleManual": "Manual", "admin.scheduleHourly": "Hourly",
 		"admin.schedule6h": "Every 6 hours", "admin.scheduleDaily": "Daily", "admin.scheduleWeekly": "Weekly",
 		"admin.libraries.importing": "Importing…", "admin.libraries.missingFound": "{count} missing items found",
+		"admin.libraries.serverSide":   "Libraries are created on the server, in its web admin.",
 		"admin.libraries.allAvailable": "All items available", "admin.libraries.empty": "No libraries yet.",
 		"admin.libraries.itemsCount": "{count} items · {missing} missing",
 		"admin.media.search":         "Search title", "admin.media.empty": "No media items.",
@@ -188,6 +201,18 @@ var catalogs = map[string]map[string]string{
 		"common.loading": "加载中…", "common.retry": "重试", "common.all": "全部",
 		"common.cancel": "取消", "common.save": "保存", "common.saving": "保存中…",
 		"common.saved": "已保存", "common.unknownError": "出了点问题。",
+		"common.close": "关闭", "common.edit": "编辑", "common.remove": "移除",
+		"servers.title": "服务器", "servers.firstRunTitle": "连接服务器",
+		"servers.subtitle": "手机从网络中的 fyom 服务器串流，媒体库保存在服务器上。",
+		"servers.addTitle": "添加服务器", "servers.editTitle": "编辑服务器",
+		"servers.name": "名称（可选）", "servers.current": "服务器",
+		"servers.addressRequired": "请输入服务器地址。",
+		"servers.addressInvalid":  "请使用类似 http://192.168.1.10:27402 的地址",
+		"servers.saveAndConnect":  "保存并连接", "servers.saveFailed": "保存服务器失败。",
+		"servers.connecting": "连接中…", "servers.connect": "连接", "servers.connected": "已连接",
+		"servers.test": "测试连接", "servers.reachable": "服务器可访问。",
+		"servers.unreachable":   "无法连接服务器。",
+		"servers.confirmRemove": "确认移除", "servers.change": "切换服务器",
 		"dashboard.title": "首页", "dashboard.continueWatching": "继续观看",
 		"dashboard.recentlyAdded": "最近添加", "dashboard.empty": "还没有媒体库，请在管理页面中添加。",
 		"dashboard.nothingToContinue": "暂无观看进度。",
@@ -262,6 +287,7 @@ var catalogs = map[string]map[string]string{
 		"admin.libraries.schedule":        "自动刷新", "admin.scheduleManual": "手动", "admin.scheduleHourly": "每小时",
 		"admin.schedule6h": "每 6 小时", "admin.scheduleDaily": "每天", "admin.scheduleWeekly": "每周",
 		"admin.libraries.importing": "导入中…", "admin.libraries.missingFound": "发现 {count} 个缺失条目",
+		"admin.libraries.serverSide":   "媒体库在服务器的网页管理界面中创建。",
 		"admin.libraries.allAvailable": "所有条目可用", "admin.libraries.empty": "还没有媒体库。",
 		"admin.libraries.itemsCount": "{count} 项 · {missing} 缺失",
 		"admin.media.search":         "搜索标题", "admin.media.empty": "暂无媒体条目。",
@@ -323,6 +349,18 @@ var catalogs = map[string]map[string]string{
 		"common.loading": "読み込み中…", "common.retry": "再試行", "common.all": "すべて",
 		"common.cancel": "キャンセル", "common.save": "保存", "common.saving": "保存中…",
 		"common.saved": "保存しました", "common.unknownError": "エラーが発生しました。",
+		"common.close": "閉じる", "common.edit": "編集", "common.remove": "削除",
+		"servers.title": "サーバー", "servers.firstRunTitle": "サーバーに接続",
+		"servers.subtitle": "スマートフォンはネットワーク上の fyom サーバーからストリーミングし、ライブラリはサーバー側にあります。",
+		"servers.addTitle": "サーバーを追加", "servers.editTitle": "サーバーを編集",
+		"servers.name": "名前（任意）", "servers.current": "サーバー",
+		"servers.addressRequired": "サーバーアドレスを入力してください。",
+		"servers.addressInvalid":  "http://192.168.1.10:27402 のようなアドレスを入力してください",
+		"servers.saveAndConnect":  "保存して接続", "servers.saveFailed": "サーバーを保存できませんでした。",
+		"servers.connecting": "接続中…", "servers.connect": "接続", "servers.connected": "接続済み",
+		"servers.test": "接続をテスト", "servers.reachable": "サーバーに接続できました。",
+		"servers.unreachable":   "サーバーに接続できません。",
+		"servers.confirmRemove": "削除を確定", "servers.change": "サーバーを変更",
 		"dashboard.title": "ホーム", "dashboard.continueWatching": "続きから再生",
 		"dashboard.recentlyAdded": "最近追加", "dashboard.empty": "ライブラリがまだありません。管理画面で追加してください。",
 		"dashboard.nothingToContinue": "再生中のアイテムはありません。",
@@ -397,6 +435,7 @@ var catalogs = map[string]map[string]string{
 		"admin.libraries.schedule":        "自動更新", "admin.scheduleManual": "手動", "admin.scheduleHourly": "1時間ごと",
 		"admin.schedule6h": "6時間ごと", "admin.scheduleDaily": "毎日", "admin.scheduleWeekly": "毎週",
 		"admin.libraries.importing": "インポート中…", "admin.libraries.missingFound": "{count} 件の不足が見つかりました",
+		"admin.libraries.serverSide":   "ライブラリはサーバーの Web 管理画面で作成します。",
 		"admin.libraries.allAvailable": "すべて利用可能です", "admin.libraries.empty": "ライブラリがまだありません。",
 		"admin.libraries.itemsCount": "{count} 件 · 不足 {missing} 件",
 		"admin.media.search":         "タイトルを検索", "admin.media.empty": "メディアがありません。",
@@ -441,7 +480,12 @@ var catalogs = map[string]map[string]string{
 // binding). args are alternating placeholder names and values, e.g.
 // T("library.count", "count", 42).
 func (a *App) T(key string, args ...any) string {
-	lang := a.locale.Get()
+	return translate(a.locale.Get(), key, args...)
+}
+
+// translate resolves a key in lang, falling back to English and then
+// the key itself, and fills {name} placeholders from args.
+func translate(lang, key string, args ...any) string {
 	text := catalogs[lang][key]
 	if text == "" {
 		text = catalogs["en"][key]

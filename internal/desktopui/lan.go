@@ -1,0 +1,385 @@
+package desktopui
+
+import (
+	"context"
+	"strings"
+	"sync"
+
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/fyom-org/fyom/internal/client"
+)
+
+// LANOptions configures the multi-server LAN client shell.
+type LANOptions struct {
+	Servers ServerStore
+	Tokens  TokenStore
+	// NewApp builds the app for a server (tests substitute fakes);
+	// nil builds a remote client for server.URL.
+	NewApp func(Server) *App
+	// Check probes a server's address (tests substitute it); nil asks
+	// the server for its status.
+	Check func(Server) error
+}
+
+// LAN is the root of the LAN client: it picks a saved server, shows the
+// server list before a first connection, and lets the user add, edit,
+// remove and switch servers while the app runs.
+type LAN struct {
+	servers ServerStore
+	tokens  TokenStore
+	newApp  func(Server) *App
+	check   func(Server) error
+
+	active   *ui.Signal[*App]
+	managing *ui.Signal[bool]
+	activeID *ui.Signal[string]
+	locale   *ui.Signal[string]
+
+	// Server form state lives here, not in serversPage: the page sits
+	// inside View's Dynamic, so page-local signals would be recreated
+	// (and their values lost) on every re-render.
+	refresh       *ui.Signal[int]
+	formName      *ui.Signal[string]
+	formAddr      *ui.Signal[string]
+	editID        *ui.Signal[string]
+	formErr       *ui.Signal[string]
+	testMsg       *ui.Signal[string]
+	formBusy      *ui.Signal[bool]
+	pendingRemove *ui.Signal[string]
+
+	mu     sync.Mutex
+	booted bool
+	win    *mygo.Window
+}
+
+// NewLAN builds the LAN shell over persistent server and token stores.
+func NewLAN(opts LANOptions) *LAN {
+	l := &LAN{
+		servers:       opts.Servers,
+		tokens:        opts.Tokens,
+		newApp:        opts.NewApp,
+		check:         opts.Check,
+		active:        ui.NewSignal[*App](nil),
+		managing:      ui.NewSignal(false),
+		activeID:      ui.NewSignal(""),
+		locale:        ui.NewSignal("en"),
+		refresh:       ui.NewSignal(0),
+		formName:      ui.NewSignal(""),
+		formAddr:      ui.NewSignal(""),
+		editID:        ui.NewSignal(""),
+		formErr:       ui.NewSignal(""),
+		testMsg:       ui.NewSignal(""),
+		formBusy:      ui.NewSignal(false),
+		pendingRemove: ui.NewSignal(""),
+	}
+	if l.servers == nil {
+		l.servers = NewMemoryServerStore()
+	}
+	if l.tokens == nil {
+		l.tokens = &MemoryTokenStore{}
+	}
+	if l.newApp == nil {
+		l.newApp = l.defaultApp
+	}
+	if l.check == nil {
+		l.check = func(server Server) error {
+			_, err := client.New(server.URL).SystemStatus(context.Background())
+			return err
+		}
+	}
+	return l
+}
+
+// defaultApp connects a remote API client to the server.
+func (l *LAN) defaultApp(server Server) *App {
+	return NewRemoteApp(client.New(server.URL), l.tokens, server)
+}
+
+// BindWindow records the host window and hands it to every app it
+// builds, so fullscreen and the player work across server switches.
+func (l *LAN) BindWindow(win *mygo.Window) {
+	l.mu.Lock()
+	l.win = win
+	l.mu.Unlock()
+	if app := l.active.Peek(); app != nil {
+		app.BindWindow(win)
+	}
+}
+
+// ActiveApp returns the connected app, or nil before a connection.
+func (l *LAN) ActiveApp() *App { return l.active.Peek() }
+
+// T translates a key for the shell, using the system language until an
+// app settles a preference.
+func (l *LAN) T(key string, args ...any) string {
+	return translate(l.locale.Get(), key, args...)
+}
+
+// View is the window's root view.
+func (l *LAN) View() {
+	if c := ui.Current(); c != nil {
+		if loc := c.Locale(); loc != "" {
+			if normalized := NormalizeLocale(loc); normalized != l.locale.Peek() {
+				l.locale.Set(normalized)
+			}
+		}
+	}
+	l.boot()
+	ui.Dynamic(func() {
+		app := l.active.Get()
+		if app != nil && !l.managing.Get() {
+			app.View()
+			return
+		}
+		l.serversPage()
+	})
+}
+
+// boot connects the active server once.
+func (l *LAN) boot() {
+	l.mu.Lock()
+	if l.booted {
+		l.mu.Unlock()
+		return
+	}
+	l.booted = true
+	l.mu.Unlock()
+
+	id := l.servers.Active()
+	if id == "" {
+		return
+	}
+	for _, server := range l.servers.List() {
+		if server.ID == id {
+			l.connect(server)
+			return
+		}
+	}
+	_ = l.servers.SetActive("")
+}
+
+// connect builds the app for a server and makes it current.
+func (l *LAN) connect(server Server) {
+	app := l.newApp(server)
+	app.SetManageServersHook(func() { l.managing.Set(true) })
+	if win := l.window(); win != nil {
+		app.BindWindow(win)
+	}
+	_ = l.servers.SetActive(server.ID)
+	l.activeID.Set(server.ID)
+	l.active.Set(app)
+	l.managing.Set(false)
+}
+
+// disconnect drops the current app (server removed).
+func (l *LAN) disconnect() {
+	l.active.Set(nil)
+	l.activeID.Set("")
+	_ = l.servers.SetActive("")
+}
+
+func (l *LAN) window() *mygo.Window {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.win
+}
+
+// serversPage is the server list plus the add/edit form. It doubles as
+// the first-run screen when no server is saved.
+func (l *LAN) serversPage() {
+	refresh := l.refresh
+	fName := l.formName
+	fAddr := l.formAddr
+	editID := l.editID
+	fErr := l.formErr
+	testMsg := l.testMsg
+	busy := l.formBusy
+	pendingRemove := l.pendingRemove
+
+	servers := l.servers.List()
+	title := "servers.title"
+	if len(servers) == 0 {
+		title = "servers.firstRunTitle"
+	}
+
+	beginEdit := func(server Server) {
+		editID.Set(server.ID)
+		fName.Set(server.Name)
+		fAddr.Set(server.URL)
+		fErr.Set("")
+		testMsg.Set("")
+	}
+
+	submit := func() {
+		if busy.Peek() {
+			return
+		}
+		name := strings.TrimSpace(fName.Peek())
+		addr := strings.TrimSpace(fAddr.Peek())
+		if addr == "" {
+			fErr.Set(l.T("servers.addressRequired"))
+			return
+		}
+		if _, err := NormalizeServerAddress(addr); err != nil {
+			fErr.Set(l.T("servers.addressInvalid"))
+			return
+		}
+		fErr.Set("")
+		busy.Set(true)
+		editing := editID.Peek()
+		post := ui.Current().Post
+		go func() {
+			var server Server
+			var err error
+			if editing != "" {
+				server = Server{ID: editing, Name: name, URL: addr}
+				normalized, nerr := NormalizeServerAddress(addr)
+				if nerr != nil {
+					err = nerr
+				} else {
+					server.URL = normalized
+					err = l.servers.Update(server)
+				}
+			} else {
+				var created Server
+				created, err = NewServer(name, addr)
+				if err == nil {
+					server, err = l.servers.Add(created)
+				}
+			}
+			post(func() {
+				busy.Set(false)
+				if err != nil {
+					fErr.Set(l.T("servers.saveFailed"))
+					return
+				}
+				fName.Set("")
+				fAddr.Set("")
+				editID.Set("")
+				refresh.Set(refresh.Peek() + 1)
+				l.connect(server)
+			})
+		}()
+	}
+
+	check := func() {
+		if busy.Peek() {
+			return
+		}
+		addr := strings.TrimSpace(fAddr.Peek())
+		if addr == "" {
+			fErr.Set(l.T("servers.addressRequired"))
+			return
+		}
+		server, err := NewServer(strings.TrimSpace(fName.Peek()), addr)
+		if err != nil {
+			fErr.Set(l.T("servers.addressInvalid"))
+			return
+		}
+		fErr.Set("")
+		testMsg.Set("")
+		busy.Set(true)
+		post := ui.Current().Post
+		go func() {
+			err := l.check(server)
+			post(func() {
+				busy.Set(false)
+				if err != nil {
+					testMsg.Set(l.T("servers.unreachable"))
+					return
+				}
+				testMsg.Set(l.T("servers.reachable"))
+			})
+		}()
+	}
+
+	pad := s.Of(s.Grow(1), s.Padding(func() s.Edges {
+		if compactNow() {
+			return s.Pad(14, 16)
+		}
+		return s.Pad(20, 28)
+	}), s.Gap(14))
+
+	ui.ScrollView().Style(pad).Children(func() {
+		ui.Column().Style(s.Gap(14), s.MaxWidth(560)).Children(func() {
+			ui.Text(func() string { return l.T(title) }).Style(titleStyle)
+			ui.Text(func() string { return l.T("servers.subtitle") }).Style(muted)
+			if msg := testMsg.Get(); msg != "" {
+				ui.Text(msg).Style(s.TextColor(s.Palette.Success), s.FontSize(13))
+			}
+			ui.Text(fErr).Style(errorStyle)
+
+			refresh.Get()
+			for _, server := range l.servers.List() {
+				server := server
+				active := server.ID == l.activeID.Get() && l.active.Get() != nil
+				ui.Column().Style(s.Gap(6), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface)).Children(func() {
+					ui.Text(server.DisplayName()).Style(s.FontWeight(s.Bold))
+					ui.Text(server.URL).Style(smallMuted)
+					ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
+						if active {
+							ui.Text(func() string { return l.T("servers.connected") }).Style(s.TextColor(s.Palette.Success), s.FontSize(13))
+							ui.Button(func() string { return l.T("common.close") }).Label("Close server list").
+								Style(tapTarget()).OnClick(func() { l.managing.Set(false) })
+						} else {
+							ui.Button(func() string { return l.T("servers.connect") }).Label("Connect " + server.DisplayName()).
+								Style(tapTarget()).OnClick(func() { l.connect(server) })
+						}
+						ui.Button(func() string { return l.T("common.edit") }).Label("Edit " + server.DisplayName()).
+							Style(tapTarget()).OnClick(func() { beginEdit(server) })
+						if pendingRemove.Get() == server.ID {
+							ui.Button(func() string { return l.T("servers.confirmRemove") }).Label("Confirm remove "+server.DisplayName()).
+								Style(tapTarget(), s.TextColor(s.Palette.Danger)).OnClick(func() {
+								pendingRemove.Set("")
+								if server.ID == l.servers.Active() {
+									l.disconnect()
+								}
+								_ = l.servers.Remove(server.ID)
+								l.tokens.Clear(server.ID)
+								refresh.Set(refresh.Peek() + 1)
+							})
+						} else {
+							ui.Button(func() string { return l.T("common.remove") }).Label("Remove " + server.DisplayName()).
+								Style(tapTarget()).OnClick(func() { pendingRemove.Set(server.ID) })
+						}
+					})
+				})
+			}
+
+			ui.Text(func() string {
+				if editID.Peek() != "" {
+					return l.T("servers.editTitle")
+				}
+				return l.T("servers.addTitle")
+			}).Style(sectionStyle)
+			ui.TextInput(fName).Placeholder(func() string { return l.T("servers.name") }).
+				Label("Server name").Style(tapTarget())
+			ui.TextInput(fAddr).Placeholder("http://192.168.1.10:27402").
+				Label("Server address").Style(tapTarget())
+			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
+				ui.PrimaryButton(func() string {
+					if busy.Get() {
+						return l.T("servers.connecting")
+					}
+					if editID.Peek() != "" {
+						return l.T("common.save")
+					}
+					return l.T("servers.saveAndConnect")
+				}).Label("Save server").Disabled(busy.Get).Style(tapTarget()).OnClick(submit)
+				ui.Button(func() string { return l.T("servers.test") }).Label("Test connection").
+					Disabled(busy.Get).Style(tapTarget()).OnClick(check)
+				if editID.Peek() != "" {
+					ui.Button(func() string { return l.T("common.cancel") }).Label("Cancel edit").
+						Style(tapTarget()).OnClick(func() {
+						editID.Set("")
+						fName.Set("")
+						fAddr.Set("")
+						fErr.Set("")
+					})
+				}
+			})
+		})
+	})
+}

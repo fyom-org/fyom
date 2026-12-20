@@ -21,3 +21,12 @@ var desktopRuntime *app.DesktopRuntime
 func runDesktopWithRuntime(_ context.Context, _ *app.DesktopRuntime) error {
 	return fmt.Errorf("desktop mode is not available in this build (rebuild with -tags desktop)")
 }
+
+// lanClientRequested is false without the MyGo shell: a server build
+// never runs as a LAN client.
+func lanClientRequested() bool { return false }
+
+// runLANDesktop is unreachable in this build.
+func runLANDesktop() error {
+	return fmt.Errorf("desktop mode is not available in this build (rebuild with -tags desktop)")
+}

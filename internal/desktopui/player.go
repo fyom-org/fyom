@@ -21,8 +21,15 @@ type playerBundle struct {
 	detail     *detailBundle
 	source     string
 	subtitles  []client.SubtitleFile
+	headers    map[string]string
 	hasResolve bool
 	embedded   bool
+}
+
+// playbackAuth is implemented by resolvers that need HTTP headers for
+// the player (a LAN client forwarding its session token).
+type playbackAuth interface {
+	AuthHeaders(source string) map[string]string
 }
 
 func (a *App) fetchPlayerBundle(ctx context.Context, id string) (*playerBundle, error) {
@@ -39,6 +46,9 @@ func (a *App) fetchPlayerBundle(ctx context.Context, id string) (*playerBundle, 
 		if src, rerr := a.resolver.ResolvePlaybackSource(ctx, id); rerr == nil && src != "" {
 			pb.source = src
 			pb.embedded = true
+			if auth, ok := a.resolver.(playbackAuth); ok {
+				pb.headers = auth.AuthHeaders(src)
+			}
 		}
 		return pb, nil
 	}
@@ -761,7 +771,7 @@ func (a *App) openEmbedded(pb *playerBundle, playerSig *ui.Signal[*mpvplayer.Pla
 		for _, sub := range pb.subtitles {
 			subPaths = append(subPaths, sub.Path)
 		}
-		err = p.Open(pb.source, mpvplayer.OpenOptions{StartTime: startAt, Subtitles: subPaths})
+		err = p.Open(pb.source, mpvplayer.OpenOptions{StartTime: startAt, Subtitles: subPaths, Headers: pb.headers})
 	}
 	if err != nil {
 		if p != nil {

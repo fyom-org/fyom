@@ -185,6 +185,7 @@ func (a *App) libraryPage() {
 			}).CellSize(150, 300).Select(picked).ItemLabel(func(m client.MediaItem) string { return m.Title }).
 				OnActivate(func(m client.MediaItem) { a.openMedia(m.ID) }).Label("library").
 				Style(s.Grow(1), s.Height(0), s.Gap(10), s.Padding(4))
+			a.openOnTap(picked, a.openMedia)
 		})
 		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
 			ui.Button(func() string { return a.T("library.loadMore") }).Label("Load more").

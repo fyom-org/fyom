@@ -109,6 +109,12 @@ func runBackup(dbPath, backupPath string) error {
 func runDesktop(dbPath, logLevel, logFormat string) error {
 	ctx := context.Background()
 
+	// Phones are LAN clients of a fyom server: they neither start the
+	// embedded runtime nor keep a library of their own.
+	if lanClientRequested() {
+		return runLANDesktop()
+	}
+
 	if dbPath == "" {
 		defaultPath, err := defaultDesktopDBPath()
 		if err != nil {

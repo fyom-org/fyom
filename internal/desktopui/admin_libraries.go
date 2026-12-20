@@ -162,7 +162,12 @@ func (a *App) adminLibrariesPage() {
 					if fProvider.Peek() == "" && len(b.providers) != 0 {
 						fProvider.Set(b.providers[0].ID)
 					}
-					a.libraryForm(b, fName, fType, fProvider, fSource, fMeta, editingID, formErr, pickBusy, submitForm)
+					if a.lan {
+						ui.Text(func() string { return a.T("admin.libraries.serverSide") }).Style(muted)
+					}
+					ui.Show(func() bool { return !a.lan }, func() {
+						a.libraryForm(b, fName, fType, fProvider, fSource, fMeta, editingID, formErr, pickBusy, submitForm)
+					})
 					ui.Text(jobText).Style(smallMuted)
 					if len(b.libs) == 0 {
 						ui.Text(func() string { return a.T("admin.libraries.empty") }).Style(muted)
@@ -382,18 +387,20 @@ func (a *App) libraryRow(b *adminLibBundle, lib client.AdminLibrary, jobText *ui
 					refresh()
 				})
 			})
-			ui.Button(func() string { return a.T("admin.edit") }).Label("Edit " + lib.Name).OnClick(func() {
-				editingID.Set(lib.ID)
-				fName.Set(lib.Name)
-				fType.Set(lib.Type)
-				fProvider.Set(lib.ProviderID)
-				fSource.Set(lib.SourcePath)
-				fMeta.Set(lib.MetadataSource)
-			})
-			ui.Button(func() string { return a.T("admin.delete") }).Label("Delete " + lib.Name).OnClick(func() {
-				l := lib
-				askDelete(&l)
-			})
+			if !a.lan {
+				ui.Button(func() string { return a.T("admin.edit") }).Label("Edit " + lib.Name).OnClick(func() {
+					editingID.Set(lib.ID)
+					fName.Set(lib.Name)
+					fType.Set(lib.Type)
+					fProvider.Set(lib.ProviderID)
+					fSource.Set(lib.SourcePath)
+					fMeta.Set(lib.MetadataSource)
+				})
+				ui.Button(func() string { return a.T("admin.delete") }).Label("Delete " + lib.Name).OnClick(func() {
+					l := lib
+					askDelete(&l)
+				})
+			}
 		})
 	})
 }

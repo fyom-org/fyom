@@ -6,6 +6,7 @@ package desktopui
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -94,6 +95,15 @@ type App struct {
 	pendingMissing int
 	resolver       PlaybackResolver
 
+	// LAN client state. lan is set when the app talks to a saved
+	// remote server; server and tokenKey identify it; connErr reports
+	// an unreachable server and onManageServers opens the server list.
+	lan             bool
+	server          Server
+	tokenKey        string
+	connErr         *ui.Signal[string]
+	onManageServers func()
+
 	oidcWaiting     *ui.Signal[bool]
 	fullscreenSig   *ui.Signal[bool]
 	oidcStart       *client.NativeOIDCStart
@@ -120,6 +130,7 @@ func NewApp(api API, store TokenStore) *App {
 	return &App{
 		api:           api,
 		store:         store,
+		tokenKey:      LocalServerID,
 		router:        ui.NewRouter("/"),
 		images:        newImageCache(),
 		locale:        ui.NewSignal("en"),
@@ -132,6 +143,35 @@ func NewApp(api API, store TokenStore) *App {
 		oidc:          ui.NewSignal[*client.OIDCConfig](nil),
 		oidcWaiting:   ui.NewSignal(false),
 		fullscreenSig: ui.NewSignal(false),
+		connErr:       ui.NewSignal(""),
+	}
+}
+
+// NewRemoteApp builds the native app for a saved LAN server: the API
+// client talks to server.URL over HTTP, playback resolves server
+// streams, and session tokens are stored under the server's id.
+func NewRemoteApp(api *client.Client, store TokenStore, server Server) *App {
+	return newLANApp(api, store, server, &remoteResolver{api: api})
+}
+
+// newLANApp builds a LAN app over any API implementation (tests use a
+// fake; production goes through NewRemoteApp).
+func newLANApp(api API, store TokenStore, server Server, resolver PlaybackResolver) *App {
+	a := NewApp(api, store)
+	a.lan = true
+	a.server = server
+	a.tokenKey = server.ID
+	a.resolver = resolver
+	return a
+}
+
+// SetManageServersHook wires the action behind "change server" links.
+func (a *App) SetManageServersHook(fn func()) { a.onManageServers = fn }
+
+// manageServers opens the server list when the LAN shell provides one.
+func (a *App) manageServers() {
+	if a.onManageServers != nil {
+		a.onManageServers()
 	}
 }
 
@@ -205,6 +245,8 @@ func (a *App) View() {
 			a.centered(func() {
 				ui.Text(func() string { return a.T("common.loading") }).Style(muted)
 			})
+		case a.connErr.Get() != "":
+			a.connectionErrorView()
 		case a.user.Get() == nil:
 			a.authView()
 		default:
@@ -228,24 +270,38 @@ func (a *App) start() {
 		ctx := context.Background()
 		sys, sysErr := a.api.SystemStatus(ctx)
 		var me *client.User
-		if tok := a.store.Get(); tok != "" {
+		var bootErr error
+		if sysErr != nil && a.lan {
+			bootErr = sysErr
+		}
+		if tok := a.store.Get(a.tokenKey); tok != "" {
 			a.api.SetToken(tok)
 			if u, err := a.api.Me(ctx); err == nil {
 				me = u
+			} else if a.lan && !isUnauthorized(err) {
+				// An unreachable server must not throw the session
+				// away; only a rejected token does.
+				bootErr = err
 			} else {
 				a.api.Logout()
-				a.store.Clear()
+				a.store.Clear(a.tokenKey)
 			}
 		}
-		if me == nil && a.apiTokenEmpty() {
+		if me == nil && bootErr == nil && a.apiTokenEmpty() {
 			// Guest probe: no token; middleware injects the guest
 			// identity when guest browsing is enabled.
 			if u, err := a.api.Me(ctx); err == nil {
 				me = u
 			}
 		}
-		oidc, _ := a.api.OIDCConfig(ctx)
+		var oidc *client.OIDCConfig
+		if bootErr == nil {
+			oidc, _ = a.api.OIDCConfig(ctx)
+		}
 		post(func() {
+			if bootErr != nil {
+				a.connErr.Set(a.connErrorText(bootErr))
+			}
 			if sysErr == nil {
 				a.system.Set(sys)
 			}
@@ -261,6 +317,12 @@ func (a *App) start() {
 			a.booted.Set(true)
 		})
 	}()
+}
+
+// isUnauthorized reports whether err is an HTTP 401 from the API.
+func isUnauthorized(err error) bool {
+	var apiErr *client.APIError
+	return errors.As(err, &apiErr) && apiErr.Status == http.StatusUnauthorized
 }
 
 func (a *App) apiTokenEmpty() bool {
@@ -286,7 +348,7 @@ func (a *App) onLogin(data *client.LoginData) {
 		return
 	}
 	if tok := data.EffectiveToken(); tok != "" {
-		a.store.Set(tok)
+		a.store.Set(a.tokenKey, tok)
 	}
 	a.authNotice.Set("")
 	if data.User != nil {
@@ -301,7 +363,7 @@ func (a *App) onLogin(data *client.LoginData) {
 // logout clears the session and returns to the login screen.
 func (a *App) logout() {
 	a.api.Logout()
-	a.store.Clear()
+	a.store.Clear(a.tokenKey)
 	if u := a.user.Peek(); u != nil {
 		a.authUser.Set(u.Username)
 	}
@@ -343,6 +405,20 @@ var (
 
 func (a *App) centered(body func()) {
 	ui.Column().Style(fill, s.Align(s.Center), s.Justify(s.Center), s.Gap(12), s.Padding(16)).Children(body)
+}
+
+// openOnTap opens a grid item on the first touch: the grid's own
+// activation gesture is a double click, which a phone does not have.
+// picked is the grid's selection signal; it is cleared after opening so
+// the next tap on the same item fires again.
+func (a *App) openOnTap(picked *ui.Signal[string], open func(string)) {
+	ui.Watch(picked.Get, func(id, _ string) {
+		if id == "" || !compactNow() {
+			return
+		}
+		picked.Set("")
+		open(id)
+	})
 }
 
 // shellView is the signed-in layout. Wide windows keep the sidebar and

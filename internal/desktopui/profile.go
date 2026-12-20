@@ -50,6 +50,15 @@ func (a *App) profilePage() {
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
 		ui.Column().Style(s.Gap(14), s.MaxWidth(520)).Children(func() {
 			ui.Text(func() string { return a.T("profile.title") }).Style(titleStyle)
+			if a.lan {
+				ui.Column().Style(s.Gap(4), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface)).Children(func() {
+					ui.Text(func() string { return a.T("servers.current") }).Style(fieldLbl)
+					ui.Text(a.server.DisplayName()).Style(s.FontWeight(s.Bold))
+					ui.Text(a.server.URL).Style(smallMuted)
+					ui.Button(func() string { return a.T("servers.change") }).Label("Change server").
+						Style(tapTarget()).OnClick(a.manageServers)
+				})
+			}
 			if user != nil {
 				ui.Row().Style(s.Gap(10)).Children(func() {
 					ui.Text(func() string { return a.T("profile.username") }).Style(fieldLbl)
