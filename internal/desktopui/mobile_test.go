@@ -73,3 +73,16 @@ func TestCompactPlayerHidesShellChrome(t *testing.T) {
 		}
 	}
 }
+
+// A touch selects a grid cell; unlike the desktop's double click, the
+// phone layout must open it on that first tap.
+func TestCompactGridOpensOnSingleTap(t *testing.T) {
+	app := newTestApp()
+	tt := ui.NewTester(app.View, 390, 844)
+	loginAs(t, tt, "admin", "secret1")
+	waitForText(t, tt, "Series Two")
+	if err := tt.Click("Series Two"); err != nil {
+		t.Fatalf("tap cell: %v; texts=%q", err, tt.Texts())
+	}
+	waitForText(t, tt, "Details")
+}

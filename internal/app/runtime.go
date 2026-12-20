@@ -178,6 +178,15 @@ func (r *DesktopRuntime) Router() *server.Server {
 	return r.router
 }
 
+// DB returns the runtime's database handle (tests seed fixtures
+// through it; handlers use their own repositories).
+func (r *DesktopRuntime) DB() *repository.DB {
+	if r == nil {
+		return nil
+	}
+	return r.db
+}
+
 // HTTPHandler returns the Chi router as an http.Handler for in-process
 // request dispatching via the desktop protocol handler.
 func (r *DesktopRuntime) HTTPHandler() http.Handler {
