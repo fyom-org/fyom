@@ -19,6 +19,15 @@ func (a *App) adminGuardPage() {
 	})
 }
 
+// adminReadOnlyNotice tells a phone user that admin pages only read:
+// changes belong to the server's web admin.
+func (a *App) adminReadOnlyNotice() {
+	if !a.lan {
+		return
+	}
+	ui.Text(func() string { return a.T("admin.readOnly") }).Style(muted)
+}
+
 func boolStr(b bool) string {
 	if b {
 		return "true"
@@ -69,12 +78,15 @@ func (a *App) confirmDialogInto(open *ui.Signal[bool], text *ui.Signal[string], 
 			ui.Button(func() string { return a.T("common.cancel") }).Label("Cancel").
 				OnClick(func() { open.Set(false) })
 			ui.PrimaryButton(func() string { return a.T("admin.delete") }).Label("Confirm delete").
-				OnClick(func() {
-					open.Set(false)
-					if onConfirm != nil {
-						onConfirm()
-					}
-				})
+				Disabled(a.lan).OnClick(func() {
+				open.Set(false)
+				if a.lan {
+					return
+				}
+				if onConfirm != nil {
+					onConfirm()
+				}
+			})
 		})
 	})
 }
@@ -89,6 +101,7 @@ func (a *App) adminSettingsPage() {
 	})
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
 		ui.Text(func() string { return a.T("admin.settings") }).Style(titleStyle)
+		a.adminReadOnlyNotice()
 		ui.Errored(a.errorBox(), func() {
 			ui.Loading(a.loadingBox(), func() {
 				ui.Dynamic(func() {
@@ -135,7 +148,7 @@ func (a *App) settingsForm(m map[string]string) {
 		input.Placeholder(placeholder).Label(label)
 	}
 
-	ui.Column().Style(s.Gap(12), s.MaxWidth(560)).Children(func() {
+	ui.Column().Style(s.Gap(12), s.MaxWidth(560)).Disabled(a.lan).Children(func() {
 		ui.Checkbox(allowReg, a.T("admin.settings.allowRegistration"))
 		ui.Checkbox(guestEn, a.T("admin.settings.guestEnabled"))
 		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
@@ -165,7 +178,7 @@ func (a *App) settingsForm(m map[string]string) {
 			}
 			return a.T("admin.save")
 		}).Label("Save settings").Disabled(busy.Get).OnClick(func() {
-			if busy.Peek() {
+			if a.lan || busy.Peek() {
 				return
 			}
 			busy.Set(true)
@@ -314,24 +327,28 @@ func (a *App) adminMissingPage() {
 			ui.Text(func() string { return a.T("admin.missing") }).Style(titleStyle)
 			ui.Spacer()
 			ui.Button(func() string { return a.T("admin.missing.deleteAll") }).Label("Delete all missing").
-				OnClick(func() {
-					confirmText.Set(a.T("admin.missing.confirmDeleteAll"))
-					confirmAction = func() {
-						lid := libSel.Peek()
-						a.mutate(func() error {
-							return a.api.AdminDeleteMissing(context.Background(), lid)
-						}, func(err error) {
-							if err != nil {
-								a.toast(a.errText(err))
-								return
-							}
-							refreshIx.Set(refreshIx.Peek() + 1)
-							a.toast(a.T("common.saved"))
-						})
-					}
-					confirmOpen.Set(true)
-				})
+				Disabled(a.lan).OnClick(func() {
+				if a.lan {
+					return
+				}
+				confirmText.Set(a.T("admin.missing.confirmDeleteAll"))
+				confirmAction = func() {
+					lid := libSel.Peek()
+					a.mutate(func() error {
+						return a.api.AdminDeleteMissing(context.Background(), lid)
+					}, func(err error) {
+						if err != nil {
+							a.toast(a.errText(err))
+							return
+						}
+						refreshIx.Set(refreshIx.Peek() + 1)
+						a.toast(a.T("common.saved"))
+					})
+				}
+				confirmOpen.Set(true)
+			})
 		})
+		a.adminReadOnlyNotice()
 		ui.Errored(a.errorBox(), func() {
 			ui.Loading(a.loadingBox(), func() {
 				ui.Dynamic(func() {
@@ -370,21 +387,24 @@ func (a *App) adminMissingPage() {
 								ui.Text(libName[item.LibraryID]).Style(smallMuted)
 							})
 							ui.Button(func() string { return a.T("admin.delete") }).Label("Delete " + item.Title).
-								OnClick(func() {
-									confirmText.Set(a.T("admin.confirmDeleteNamed", "name", item.Title))
-									confirmAction = func() {
-										a.mutate(func() error {
-											return a.api.AdminDeleteMedia(context.Background(), item.ID)
-										}, func(err error) {
-											if err != nil {
-												a.toast(a.errText(err))
-												return
-											}
-											refreshIx.Set(refreshIx.Peek() + 1)
-										})
-									}
-									confirmOpen.Set(true)
-								})
+								Disabled(a.lan).OnClick(func() {
+								if a.lan {
+									return
+								}
+								confirmText.Set(a.T("admin.confirmDeleteNamed", "name", item.Title))
+								confirmAction = func() {
+									a.mutate(func() error {
+										return a.api.AdminDeleteMedia(context.Background(), item.ID)
+									}, func(err error) {
+										if err != nil {
+											a.toast(a.errText(err))
+											return
+										}
+										refreshIx.Set(refreshIx.Peek() + 1)
+									})
+								}
+								confirmOpen.Set(true)
+							})
 						})
 					}
 				})

@@ -23,6 +23,7 @@ func (a *App) adminPermissionsPage() {
 	})
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
 		ui.Text(func() string { return a.T("admin.permissions") }).Style(titleStyle)
+		a.adminReadOnlyNotice()
 		ui.Errored(a.errorBox(), func() {
 			ui.Loading(a.loadingBox(), func() {
 				ui.Dynamic(func() {
@@ -53,6 +54,9 @@ func (a *App) permissionsMatrix(rows []client.PermissionEntry) {
 	}
 
 	setAll := func(u permUser, want bool) {
+		if a.lan {
+			return
+		}
 		updates := make([]client.PermissionUpdate, 0, len(libs))
 		for _, l := range libs {
 			updates = append(updates, client.PermissionUpdate{UserID: u.id, LibraryID: l.ID, CanView: want})
@@ -82,7 +86,7 @@ func (a *App) permissionsMatrix(rows []client.PermissionEntry) {
 		user := u
 		isPriv := privileged(user.role)
 		ui.Column().Style(statCard, s.Gap(8), s.MinWidth(420)).Children(func() {
-			ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
+			ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Wrap(true)).Disabled(a.lan).Children(func() {
 				ui.Column().Style(s.Gap(2), s.MinWidth(160)).Children(func() {
 					ui.Text(user.username).Style(s.FontWeight(s.Bold), s.FontSize(15))
 					ui.Text(user.role).Style(smallMuted)
@@ -106,7 +110,7 @@ func (a *App) permissionsMatrix(rows []client.PermissionEntry) {
 						OnClick(func() { setAll(user, false) })
 				}
 			})
-			ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
+			ui.Row().Style(s.Gap(6), s.Wrap(true)).Disabled(a.lan).Children(func() {
 				for _, l := range libs {
 					lib := l
 					sig := cells[user.id+"\x1f"+lib.ID]
@@ -118,7 +122,7 @@ func (a *App) permissionsMatrix(rows []client.PermissionEntry) {
 						lastByKey[key] = sig.Peek()
 					}
 					ui.Watch(sig.Get, func(v, _ bool) {
-						if v == lastByKey[key] {
+						if a.lan || v == lastByKey[key] {
 							return
 						}
 						prev := lastByKey[key]

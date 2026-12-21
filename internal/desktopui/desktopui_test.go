@@ -34,6 +34,12 @@ type fakeAPI struct {
 	fetchBytes func(url string) ([]byte, error)
 	// items, when set, replace fakeItems in list responses.
 	items []client.MediaItem
+
+	// counters for the admin mutations the read-only tests forbid
+	libraryDeletes, libraryItemDeletes, checkMissing, imports int
+	providerUpdates, providerDeletes                          int
+	mediaDeletes, missingDeletes                              int
+	permBatch                                                 int
 }
 
 func (f *fakeAPI) SetToken(t string) { f.token = t }
@@ -230,10 +236,17 @@ func (f *fakeAPI) AdminCreateLibrary(_ context.Context, in client.LibraryInput) 
 func (f *fakeAPI) AdminUpdateLibrary(context.Context, string, map[string]string) (*client.AdminLibrary, error) {
 	return &client.AdminLibrary{}, nil
 }
-func (f *fakeAPI) AdminDeleteLibrary(context.Context, string) error       { return nil }
-func (f *fakeAPI) AdminDeleteLibraryItems(context.Context, string) error  { return nil }
-func (f *fakeAPI) AdminCheckMissing(context.Context, string) (int, error) { return 0, nil }
+func (f *fakeAPI) AdminDeleteLibrary(context.Context, string) error { f.libraryDeletes++; return nil }
+func (f *fakeAPI) AdminDeleteLibraryItems(context.Context, string) error {
+	f.libraryItemDeletes++
+	return nil
+}
+func (f *fakeAPI) AdminCheckMissing(context.Context, string) (int, error) {
+	f.checkMissing++
+	return 0, nil
+}
 func (f *fakeAPI) TriggerImport(context.Context, string, string, string) (*client.ImportResponse, error) {
+	f.imports++
 	return &client.ImportResponse{JobID: "j1", Status: "queued"}, nil
 }
 func (f *fakeAPI) GetJob(context.Context, string) (*client.ImportJob, error) {
@@ -246,9 +259,10 @@ func (f *fakeAPI) AdminCreateProvider(context.Context, string, string, string, m
 	return &client.Provider{}, nil
 }
 func (f *fakeAPI) AdminUpdateProvider(context.Context, string, *string, map[string]any, *bool) (*client.Provider, error) {
+	f.providerUpdates++
 	return &client.Provider{}, nil
 }
-func (f *fakeAPI) AdminDeleteProvider(context.Context, string) error { return nil }
+func (f *fakeAPI) AdminDeleteProvider(context.Context, string) error { f.providerDeletes++; return nil }
 func (f *fakeAPI) AdminMedia(_ context.Context, p client.AdminMediaParams) (*client.AdminMediaList, error) {
 	items := []client.AdminMediaItem{
 		{ID: "m1", Type: "movie", Title: "Film One", Year: 2024, LibraryID: "l1"},
@@ -257,11 +271,11 @@ func (f *fakeAPI) AdminMedia(_ context.Context, p client.AdminMediaParams) (*cli
 	}
 	return &client.AdminMediaList{Items: items, Total: 2, Page: p.Page, Limit: 30, TotalPages: 1}, nil
 }
-func (f *fakeAPI) AdminDeleteMedia(context.Context, string) error { return nil }
+func (f *fakeAPI) AdminDeleteMedia(context.Context, string) error { f.mediaDeletes++; return nil }
 func (f *fakeAPI) AdminMissing(context.Context, int, int, string) (*client.MissingList, error) {
 	return &client.MissingList{Items: nil, Total: 0, Page: 1, Limit: 100}, nil
 }
-func (f *fakeAPI) AdminDeleteMissing(context.Context, string) error { return nil }
+func (f *fakeAPI) AdminDeleteMissing(context.Context, string) error { f.missingDeletes++; return nil }
 func (f *fakeAPI) AdminPermissions(context.Context) ([]client.PermissionEntry, error) {
 	return []client.PermissionEntry{
 		{UserID: "u1", Username: "alice", Role: "user", LibraryID: "l1", LibraryName: "Movies", CanView: false},
@@ -273,6 +287,7 @@ func (f *fakeAPI) AdminSetPermission(_ context.Context, userID, libraryID string
 	return nil
 }
 func (f *fakeAPI) AdminSetPermissionsBatch(context.Context, []client.PermissionUpdate) error {
+	f.permBatch++
 	return nil
 }
 

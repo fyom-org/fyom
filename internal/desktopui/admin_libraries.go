@@ -163,6 +163,7 @@ func (a *App) adminLibrariesPage() {
 						fProvider.Set(b.providers[0].ID)
 					}
 					if a.lan {
+						a.adminReadOnlyNotice()
 						ui.Text(func() string { return a.T("admin.libraries.serverSide") }).Style(muted)
 					}
 					ui.Show(func() bool { return !a.lan }, func() {
@@ -329,7 +330,7 @@ func (a *App) libraryRow(b *adminLibBundle, lib client.AdminLibrary, jobText *ui
 	}
 	lastSchedule := schedule.Peek()
 	ui.Watch(schedule.Get, func(v, _ string) {
-		if v == lastSchedule {
+		if a.lan || v == lastSchedule {
 			return
 		}
 		lastSchedule = v
@@ -349,8 +350,11 @@ func (a *App) libraryRow(b *adminLibBundle, lib client.AdminLibrary, jobText *ui
 				ui.Text(fmt.Sprintf("%s · %s · %s", lib.Type, lib.ProviderID, lib.SourcePath)).Style(smallMuted)
 				ui.Text(a.T("admin.libraries.itemsCount", "count", lib.ItemCount, "missing", lib.MissingCount)).Style(smallMuted)
 			})
-			ui.SelectNamed(schedule, scheduleOptions, a.scheduleName).Label("Schedule " + lib.Name)
-			ui.Button(func() string { return a.T("admin.libraries.refresh") }).Label("Refresh " + lib.Name).OnClick(func() {
+			ui.SelectNamed(schedule, scheduleOptions, a.scheduleName).Label("Schedule " + lib.Name).Disabled(a.lan)
+			ui.Button(func() string { return a.T("admin.libraries.refresh") }).Label("Refresh " + lib.Name).Disabled(a.lan).OnClick(func() {
+				if a.lan {
+					return
+				}
 				a.mutate(func() error {
 					resp, err := a.api.TriggerImport(context.Background(), lib.SourcePath, lib.ProviderID, lib.ID)
 					if err != nil {
@@ -367,7 +371,10 @@ func (a *App) libraryRow(b *adminLibBundle, lib client.AdminLibrary, jobText *ui
 					pollJob(a.pendingJobID)
 				})
 			})
-			ui.Button(func() string { return a.T("admin.libraries.checkMissing") }).Label("Check missing " + lib.Name).OnClick(func() {
+			ui.Button(func() string { return a.T("admin.libraries.checkMissing") }).Label("Check missing " + lib.Name).Disabled(a.lan).OnClick(func() {
+				if a.lan {
+					return
+				}
 				a.mutate(func() error {
 					n, err := a.api.AdminCheckMissing(context.Background(), lib.ID)
 					if err == nil {

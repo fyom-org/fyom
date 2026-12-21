@@ -60,6 +60,9 @@ func (a *App) adminMediaPage() {
 	})
 
 	askDelete := func(item client.AdminMediaItem) {
+		if a.lan {
+			return
+		}
 		confirmText.Set(a.T("admin.confirmDeleteNamed", "name", item.Title))
 		confirmAction = func() {
 			a.mutate(func() error {
@@ -77,6 +80,7 @@ func (a *App) adminMediaPage() {
 
 	ui.Column().Style(s.Grow(1), s.Padding(20, 28), s.Gap(12), s.MinWidth(0)).Children(func() {
 		ui.Text(func() string { return a.T("admin.media") }).Style(titleStyle)
+		a.adminReadOnlyNotice()
 		ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
 			ui.SearchField(query).Placeholder(func() string { return a.T("admin.media.search") }).Label("Search media").Style(s.Width(260))
 			ui.SelectNamed(typ, []string{"", "movie", "show", "episode"}, func(v string) string {
@@ -175,7 +179,7 @@ func (a *App) adminMediaRow(item client.AdminMediaItem, libName string, expanded
 				})
 			}
 			ui.Button(func() string { return a.T("admin.delete") }).Label("Delete " + item.Title).
-				OnClick(func() { askDelete(item) })
+				Disabled(a.lan).OnClick(func() { askDelete(item) })
 		})
 		ui.Dynamic(func() {
 			if !expanded.Get()[item.ID] {
@@ -190,7 +194,7 @@ func (a *App) adminMediaRow(item client.AdminMediaItem, libName string, expanded
 				ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Padding(2, 0, 2, 28)).Children(func() {
 					ui.Text(epTitle).Style(s.Grow(1), s.MaxLines(1))
 					ui.Button(func() string { return a.T("admin.delete") }).Label("Delete " + epTitle).
-						OnClick(func() { askDelete(ep) })
+						Disabled(a.lan).OnClick(func() { askDelete(ep) })
 				})
 			}
 		})
