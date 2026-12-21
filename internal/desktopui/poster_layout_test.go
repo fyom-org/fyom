@@ -5,10 +5,28 @@ import (
 	"image/color"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/fyom-org/fyom/internal/client"
 )
+
+// waitForPosterBoxes pumps frames until the asynchronously fetched
+// poster shows up: frames alone do not wait for the fetch goroutine.
+func waitForPosterBoxes(t *testing.T, tt *ui.Tester, want int) []image.Rectangle {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	var boxes []image.Rectangle
+	for time.Now().Before(deadline) {
+		boxes = posterBoxes(tt.Image())
+		if len(boxes) >= want {
+			return boxes
+		}
+		tt.Frame()
+		time.Sleep(2 * time.Millisecond)
+	}
+	return boxes
+}
 
 // posterBoxes returns the bounding boxes of the blue components drawn
 // by a solid poster, one per poster card.
@@ -79,7 +97,7 @@ func TestGridPosterCardsFillTheirCell(t *testing.T) {
 			waitForText(t, tt, "Film One")
 			settle(tt, 60)
 
-			boxes := posterBoxes(tt.Image())
+			boxes := waitForPosterBoxes(t, tt, 2)
 			if len(boxes) < 2 {
 				t.Fatalf("poster boxes = %v, want at least 2", boxes)
 			}
