@@ -43,6 +43,7 @@ type LAN struct {
 	refresh       *ui.Signal[int]
 	formName      *ui.Signal[string]
 	formAddr      *ui.Signal[string]
+	formTLS       *ui.Signal[bool]
 	editID        *ui.Signal[string]
 	formErr       *ui.Signal[string]
 	testMsg       *ui.Signal[string]
@@ -68,6 +69,7 @@ func NewLAN(opts LANOptions) *LAN {
 		refresh:       ui.NewSignal(0),
 		formName:      ui.NewSignal(""),
 		formAddr:      ui.NewSignal(""),
+		formTLS:       ui.NewSignal(false),
 		editID:        ui.NewSignal(""),
 		formErr:       ui.NewSignal(""),
 		testMsg:       ui.NewSignal(""),
@@ -85,7 +87,8 @@ func NewLAN(opts LANOptions) *LAN {
 	}
 	if l.check == nil {
 		l.check = func(server Server) error {
-			_, err := client.New(server.URL).SystemStatus(context.Background())
+			api := client.NewWithOptions(server.URL, client.Options{InsecureTLS: server.SelfSignedTLS})
+			_, err := api.SystemStatus(context.Background())
 			return err
 		}
 	}
@@ -94,7 +97,8 @@ func NewLAN(opts LANOptions) *LAN {
 
 // defaultApp connects a remote API client to the server.
 func (l *LAN) defaultApp(server Server) *App {
-	return NewRemoteApp(client.New(server.URL), l.tokens, server)
+	api := client.NewWithOptions(server.URL, client.Options{InsecureTLS: server.SelfSignedTLS})
+	return NewRemoteApp(api, l.tokens, server)
 }
 
 // BindWindow records the host window and hands it to every app it
@@ -192,6 +196,7 @@ func (l *LAN) serversPage() {
 	refresh := l.refresh
 	fName := l.formName
 	fAddr := l.formAddr
+	fTLS := l.formTLS
 	editID := l.editID
 	fErr := l.formErr
 	testMsg := l.testMsg
@@ -208,6 +213,7 @@ func (l *LAN) serversPage() {
 		editID.Set(server.ID)
 		fName.Set(server.Name)
 		fAddr.Set(server.URL)
+		fTLS.Set(server.SelfSignedTLS)
 		fErr.Set("")
 		testMsg.Set("")
 	}
@@ -234,17 +240,21 @@ func (l *LAN) serversPage() {
 			var server Server
 			var err error
 			if editing != "" {
-				server = Server{ID: editing, Name: name, URL: addr}
 				normalized, nerr := NormalizeServerAddress(addr)
 				if nerr != nil {
 					err = nerr
 				} else {
-					server.URL = normalized
+					server = Server{
+						ID:            editing,
+						Name:          name,
+						URL:           normalized,
+						SelfSignedTLS: selfSignedForURL(normalized, fTLS.Peek()),
+					}
 					err = l.servers.Update(server)
 				}
 			} else {
 				var created Server
-				created, err = NewServer(name, addr)
+				created, err = NewServerWithOptions(name, addr, fTLS.Peek())
 				if err == nil {
 					server, err = l.servers.Add(created)
 				}
@@ -257,6 +267,7 @@ func (l *LAN) serversPage() {
 				}
 				fName.Set("")
 				fAddr.Set("")
+				fTLS.Set(false)
 				editID.Set("")
 				refresh.Set(refresh.Peek() + 1)
 				l.connect(server)
@@ -273,7 +284,7 @@ func (l *LAN) serversPage() {
 			fErr.Set(l.T("servers.addressRequired"))
 			return
 		}
-		server, err := NewServer(strings.TrimSpace(fName.Peek()), addr)
+		server, err := NewServerWithOptions(strings.TrimSpace(fName.Peek()), addr, fTLS.Peek())
 		if err != nil {
 			fErr.Set(l.T("servers.addressInvalid"))
 			return
@@ -317,7 +328,12 @@ func (l *LAN) serversPage() {
 				active := server.ID == l.activeID.Get() && l.active.Get() != nil
 				ui.Column().Style(s.Gap(6), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface)).Children(func() {
 					ui.Text(server.DisplayName()).Style(s.FontWeight(s.Bold))
-					ui.Text(server.URL).Style(smallMuted)
+					ui.Text(func() string {
+						if server.SelfSignedTLS {
+							return server.URL + " · " + l.T("servers.selfSignedBadge")
+						}
+						return server.URL
+					}).Style(smallMuted)
 					ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
 						if active {
 							ui.Text(func() string { return l.T("servers.connected") }).Style(s.TextColor(s.Palette.Success), s.FontSize(13))
@@ -358,6 +374,9 @@ func (l *LAN) serversPage() {
 				Label("Server name").Style(tapTarget())
 			ui.TextInput(fAddr).Placeholder("http://192.168.1.10:27402").
 				Label("Server address").Style(tapTarget())
+			ui.Checkbox(fTLS, l.T("servers.selfSigned")).
+				Disabled(func() bool { return !strings.HasPrefix(fAddr.Get(), "https://") })
+			ui.Text(func() string { return l.T("servers.selfSignedHint") }).Style(smallMuted)
 			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
 				ui.PrimaryButton(func() string {
 					if busy.Get() {
@@ -376,6 +395,7 @@ func (l *LAN) serversPage() {
 						editID.Set("")
 						fName.Set("")
 						fAddr.Set("")
+						fTLS.Set(false)
 						fErr.Set("")
 					})
 				}

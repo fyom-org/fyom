@@ -21,6 +21,9 @@ type Server struct {
 	ID   string `json:"id"`
 	Name string `json:"name,omitempty"`
 	URL  string `json:"url"`
+	// SelfSignedTLS skips certificate verification for this server, for
+	// a server behind a self-signed certificate. Ignored for http.
+	SelfSignedTLS bool `json:"self_signed_tls,omitempty"`
 }
 
 // DisplayName is the label to show for the server.
@@ -48,6 +51,11 @@ type ServerStore interface {
 // NewServer validates a user-entered address and builds a server with a
 // fresh id. An empty name defaults to the host.
 func NewServer(name, rawURL string) (Server, error) {
+	return NewServerWithOptions(name, rawURL, false)
+}
+
+// NewServerWithOptions is NewServer with the self-signed TLS choice.
+func NewServerWithOptions(name, rawURL string, selfSigned bool) (Server, error) {
 	normalized, host, err := normalizeServerURL(rawURL)
 	if err != nil {
 		return Server{}, err
@@ -59,7 +67,17 @@ func NewServer(name, rawURL string) (Server, error) {
 	if err != nil {
 		return Server{}, err
 	}
-	return Server{ID: id, Name: strings.TrimSpace(name), URL: normalized}, nil
+	return Server{
+		ID:            id,
+		Name:          strings.TrimSpace(name),
+		URL:           normalized,
+		SelfSignedTLS: selfSignedForURL(normalized, selfSigned),
+	}, nil
+}
+
+// selfSignedForURL keeps the choice only for an https address.
+func selfSignedForURL(normalized string, want bool) bool {
+	return want && strings.HasPrefix(normalized, "https://")
 }
 
 // NormalizeServerAddress returns the canonical address of a server URL,
@@ -148,6 +166,7 @@ func (s *MemoryServerStore) Add(server Server) (Server, error) {
 		return Server{}, err
 	}
 	server.URL = normalized
+	server.SelfSignedTLS = selfSignedForURL(normalized, server.SelfSignedTLS)
 	if strings.TrimSpace(server.Name) == "" {
 		server.Name = host
 	}
@@ -174,6 +193,7 @@ func (s *MemoryServerStore) Update(server Server) error {
 		return err
 	}
 	server.URL = normalized
+	server.SelfSignedTLS = selfSignedForURL(normalized, server.SelfSignedTLS)
 	if strings.TrimSpace(server.Name) == "" {
 		server.Name = host
 	}
@@ -303,6 +323,7 @@ func (s *FileServerStore) Add(server Server) (Server, error) {
 		return Server{}, err
 	}
 	server.URL = normalized
+	server.SelfSignedTLS = selfSignedForURL(normalized, server.SelfSignedTLS)
 	if strings.TrimSpace(server.Name) == "" {
 		server.Name = host
 	}
@@ -333,6 +354,7 @@ func (s *FileServerStore) Update(server Server) error {
 		return err
 	}
 	server.URL = normalized
+	server.SelfSignedTLS = selfSignedForURL(normalized, server.SelfSignedTLS)
 	if strings.TrimSpace(server.Name) == "" {
 		server.Name = host
 	}

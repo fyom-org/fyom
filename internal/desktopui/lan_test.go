@@ -275,3 +275,43 @@ func TestLANTestConnectionFeedback(t *testing.T) {
 	}
 	waitForText(t, tt, "Server reachable.")
 }
+
+// The server form keeps the self-signed TLS opt-in for an https address.
+func TestLANServerSelfSignedChoicePersists(t *testing.T) {
+	store := NewMemoryServerStore()
+	tokens := &MemoryTokenStore{}
+	lan := NewLAN(LANOptions{
+		Servers: store,
+		Tokens:  tokens,
+		NewApp: func(server Server) *App {
+			return newLANApp(&fakeAPI{}, tokens, server, fakeResolver{})
+		},
+		Check: func(Server) error { return nil },
+	})
+	tt := ui.NewTester(lan.View, 390, 844)
+	waitForText(t, tt, "Connect to a server")
+	if err := tt.Focus("Server address"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("https://media.local:27402")
+	tt.Frame()
+	if err := tt.Click("Allow a self-signed certificate"); err != nil {
+		t.Fatalf("allow self-signed: %v (texts=%q)", err, tt.Texts())
+	}
+	tt.Frame()
+	if err := tt.Click("Save and connect"); err != nil {
+		t.Fatalf("save server: %v (texts=%q)", err, tt.Texts())
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for len(store.List()) == 0 && time.Now().Before(deadline) {
+		tt.Frame()
+		time.Sleep(2 * time.Millisecond)
+	}
+	servers := store.List()
+	if len(servers) != 1 {
+		t.Fatalf("servers = %+v", servers)
+	}
+	if !servers[0].SelfSignedTLS {
+		t.Fatalf("server = %+v, want the self-signed choice", servers[0])
+	}
+}

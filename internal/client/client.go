@@ -3,6 +3,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -49,6 +50,7 @@ type Client struct {
 	handler     http.Handler // non-nil => in-process transport
 	baseURL     string       // used when handler is nil
 	plainHTTP   *http.Client // for absolute (e.g. S3 presigned) URLs
+	serverHTTP  *http.Client // API requests and same-origin resources
 	roundTripMu sync.Mutex
 
 	mu    sync.RWMutex
@@ -58,13 +60,40 @@ type Client struct {
 // NewInProcess returns a client dispatching to an in-process handler
 // (DesktopRuntime.HTTPHandler()).
 func NewInProcess(handler http.Handler) *Client {
-	return &Client{handler: handler, plainHTTP: &http.Client{}}
+	return &Client{handler: handler, plainHTTP: &http.Client{}, serverHTTP: &http.Client{}}
+}
+
+// Options configures a remote client.
+type Options struct {
+	// InsecureTLS skips certificate verification for the configured
+	// server only. It exists for a server with a self-signed
+	// certificate, which Go does not accept unless the certificate is
+	// in the system store; enabling it weakens every request to that
+	// server, so the UI asks per server and says so.
+	InsecureTLS bool
 }
 
 // New returns a client for a remote fyom-server base URL such as
 // "http://host:27402".
 func New(baseURL string) *Client {
-	return &Client{baseURL: strings.TrimRight(baseURL, "/"), plainHTTP: &http.Client{}}
+	return NewWithOptions(baseURL, Options{})
+}
+
+// NewWithOptions returns a remote client with the given options.
+func NewWithOptions(baseURL string, opts Options) *Client {
+	c := &Client{
+		baseURL:    strings.TrimRight(baseURL, "/"),
+		plainHTTP:  &http.Client{},
+		serverHTTP: &http.Client{},
+	}
+	if opts.InsecureTLS {
+		tr := http.DefaultTransport.(*http.Transport).Clone()
+		// #nosec G402 -- an explicit per-server opt-in for a
+		// self-signed certificate; external URLs keep verification.
+		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+		c.serverHTTP = &http.Client{Transport: tr}
+	}
+	return c
 }
 
 // SetToken replaces the bearer token (empty clears it).
@@ -92,7 +121,7 @@ func (c *Client) doHTTP(req *http.Request) (*http.Response, error) {
 		c.handler.ServeHTTP(rec, req)
 		return rec.Result(), nil
 	}
-	return c.plainHTTP.Do(req)
+	return c.serverHTTP.Do(req)
 }
 
 func (c *Client) request(ctx context.Context, method, rawurl string, body any, auth bool) (*http.Response, error) {

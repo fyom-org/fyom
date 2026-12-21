@@ -270,10 +270,16 @@ func (c *Client) FetchBytes(ctx context.Context, rawurl string) ([]byte, error) 
 		resp, err = c.request(ctx, http.MethodGet, rawurl, nil, false)
 	case isAbsolute:
 		// Remote presigned URL (e.g. S3): real HTTP, never the JWT.
+		// Same-origin URLs follow the server's TLS policy; other hosts
+		// keep the default verification.
 		var req *http.Request
 		req, err = http.NewRequestWithContext(ctx, http.MethodGet, rawurl, nil)
 		if err == nil {
-			resp, err = c.plainHTTP.Do(req)
+			hc := c.plainHTTP
+			if sameOriginURL(c.baseURL, rawurl) {
+				hc = c.serverHTTP
+			}
+			resp, err = hc.Do(req)
 		}
 	default:
 		path := rawurl

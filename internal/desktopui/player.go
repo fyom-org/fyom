@@ -764,6 +764,7 @@ func (a *App) openEmbedded(pb *playerBundle, playerSig *ui.Signal[*mpvplayer.Pla
 		// resolver already picked this episode's files exactly.
 		playerOpts.ExtraOptions = map[string]string{"sub-auto": "no"}
 	}
+	applyServerTLS(&playerOpts, a.lan, a.server, pb.source)
 	p, err := mpvplayer.New(playerOpts)
 	if err == nil {
 		startAt := resumeStartPosition(pb.detail.prog)
@@ -795,6 +796,20 @@ func (a *App) openEmbedded(pb *playerBundle, playerSig *ui.Signal[*mpvplayer.Pla
 	if a.onPlayerOpen != nil {
 		a.onPlayerOpen(p)
 	}
+}
+
+// applyServerTLS lets libmpv read a stream from a server whose
+// self-signed certificate the user accepted for that server. External
+// URLs keep verification: the playback options only apply to this
+// stream when it comes from the configured server.
+func applyServerTLS(opts *mpvplayer.Options, lan bool, server Server, source string) {
+	if !lan || !server.SelfSignedTLS || !sameOrigin(server.URL, source) {
+		return
+	}
+	if opts.ExtraOptions == nil {
+		opts.ExtraOptions = map[string]string{}
+	}
+	opts.ExtraOptions["tls-verify"] = "no"
 }
 
 // resumeStartPosition is where embedded playback starts for saved

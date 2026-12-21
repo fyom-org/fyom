@@ -147,3 +147,38 @@ func TestMemoryTokenStoreKeyedByServer(t *testing.T) {
 		t.Fatalf("after clear: %q %q", store.Get("a"), store.Get("b"))
 	}
 }
+
+func TestSelfSignedTLSCarriedOnlyForHTTPS(t *testing.T) {
+	secure, err := NewServerWithOptions("Secure", "https://media.local:27402", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !secure.SelfSignedTLS {
+		t.Fatal("https server lost its self-signed choice")
+	}
+	plain, err := NewServerWithOptions("Plain", "http://media.local:27402", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain.SelfSignedTLS {
+		t.Fatal("http server kept a self-signed choice")
+	}
+
+	dir := t.TempDir()
+	store := NewFileServerStore(dir)
+	added, err := store.Add(secure)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened := NewFileServerStore(dir)
+	servers := reopened.List()
+	if len(servers) != 1 || !servers[0].SelfSignedTLS {
+		t.Fatalf("servers after reopen = %+v", servers)
+	}
+	if err := reopened.Update(Server{ID: added.ID, URL: "http://media.local:27402", SelfSignedTLS: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := reopened.List()[0].SelfSignedTLS; got {
+		t.Fatal("update to http kept the self-signed choice")
+	}
+}

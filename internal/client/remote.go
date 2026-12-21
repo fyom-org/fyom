@@ -70,3 +70,17 @@ func (c *Client) BaseURL() string {
 	}
 	return c.baseURL
 }
+
+// sameOriginURL reports whether raw is an absolute URL on the configured
+// server's scheme and host.
+func sameOriginURL(base, raw string) bool {
+	baseURL, err := url.Parse(base)
+	if err != nil {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || !u.IsAbs() {
+		return false
+	}
+	return strings.EqualFold(baseURL.Scheme, u.Scheme) && strings.EqualFold(baseURL.Host, u.Host)
+}
