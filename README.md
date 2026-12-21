@@ -97,7 +97,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 **Playback**
 - Liberika (WASM) in-browser player: raw MKV via FFmpeg WASM demux + WebCodecs decode, ASS subtitles/fonts via libass (serve/browser modes); pitch-preserving trick-play rates via SoundTouch tempo in the worker (`@fyom-org/liberika-web`, the fyom-org fork build of liberika)
 - Episode binge flow: player auto-advances to the next episode on end, with prev/next episode buttons in both the player controls and the episode detail page
-- Touch gestures on the player canvas: a horizontal swipe seeks (preview while dragging, committed on release), left-half vertical swipe adjusts brightness (dimming overlay), right-half adjusts volume, long-press temporarily boosts playback speed; fullscreen locks landscape on handhelds
+- Touch gestures on the player canvas: a horizontal swipe seeks (preview while dragging, committed on release), left-half vertical swipe adjusts brightness (dimming overlay), right-half adjusts volume, long-press temporarily boosts playback speed; fullscreen on handhelds hides the system bars, locks landscape, runs the video under the cutout and carries over to the next episode
 - Desktop playback: the native desktop UI plays local files and streamed (S3) sources in the built-in libmpv-based player (subtitle/audio track selection, chapters, resume write-back) and can open any item in a detected external player (mpv/VLC-class) with the saved resume position instead; the `FYOM_DESKTOP_UI=web` shell falls back to the external player when its WebView lacks WebCodecs (e.g. Linux WebKitGTK) or the codec is unsupported — desktop runtime only, never launched by a server host
 - Capability probe (Worker + OffscreenCanvas) diagnoses in-page playback support up front instead of failing mid-stream
 - Presigned URLs (HMAC-SHA256, path-bound signatures) — works with S3, local disk, CDN
@@ -248,7 +248,11 @@ bar with a back button, Home/Library/Profile/Admin tabs at the bottom, and
 player settings in a bottom sheet. In the player, a horizontal swipe
 seeks, a vertical swipe on the left half dims the picture, a vertical
 swipe on the right half changes the volume, and a long press plays faster
-until released.
+until released. Fullscreen hides the system bars, turns the phone on its
+side and runs the video under the cutout, with the controls padded clear
+of it; a tap reveals the controls and a quick second tap pauses or
+resumes, the next episode opens fullscreen too, and Back leaves
+fullscreen before it leaves the player.
 
 The mobile apps are LAN clients: they keep a list of fyom servers, each
 with its own session, and libraries are created and scanned on the

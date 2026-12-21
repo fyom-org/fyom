@@ -13,6 +13,13 @@ do not promise stability.
   a vertical swipe on the left half dims the picture and on the right
   half changes the volume, and a long press plays faster until released;
   a gesture chip names the value while it lasts.
+- Mobile: fullscreen hides the system bars, turns the phone on its side
+  and runs the video under the cutout, with the controls padded clear of
+  it; the choice carries over to the next episode, and Back leaves
+  fullscreen before it leaves the player.
+- Mobile: in fullscreen a tap reveals the controls and a quick second tap
+  pauses or resumes; swipes that begin in a system gesture strip are left
+  to the system.
 - Mobile: a saved server can allow a self-signed TLS certificate. The
   per-server option covers that server's API, posters, streams and
   subtitles; external URLs keep certificate verification.
@@ -50,6 +57,9 @@ do not promise stability.
   phone layout.
 
 ### Fixed
+- Mobile: an episode auto-advances into the next one against a LAN
+  server, whose item responses name the show in `show_id` rather than
+  `parent_id`.
 - Mobile: session tokens are kept in the platform credential store
   (Android Keystore, iOS Keychain); older builds' plaintext token files
   are migrated on launch and removed. Desktops keep their file fallback
