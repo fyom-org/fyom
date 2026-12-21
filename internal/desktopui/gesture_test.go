@@ -3,6 +3,7 @@ package desktopui
 import (
 	"math"
 	"testing"
+	"time"
 )
 
 func TestGestureSideSplitsTheStage(t *testing.T) {
@@ -36,6 +37,49 @@ func TestIsHorizontalSwipe(t *testing.T) {
 	} {
 		if got := isHorizontalSwipe(0, 0, tc.dx, tc.dy); got != tc.want {
 			t.Errorf("isHorizontalSwipe(dx=%v, dy=%v) = %v, want %v", tc.dx, tc.dy, got, tc.want)
+		}
+	}
+}
+
+func TestNearStageEdge(t *testing.T) {
+	const w, h = 400, 800
+	cases := []struct {
+		name string
+		p    pointXY
+		want bool
+	}{
+		{"middle", pointXY{200, 400}, false},
+		{"left edge", pointXY{12, 400}, true},
+		{"right edge", pointXY{392, 400}, true},
+		{"top edge", pointXY{200, 10}, true},
+		{"bottom edge", pointXY{200, 795}, true},
+		{"just inside", pointXY{gestureEdgeDIP + 1, gestureEdgeDIP + 1}, false},
+	}
+	for _, c := range cases {
+		if got := nearStageEdge(c.p, w, h); got != c.want {
+			t.Errorf("%s: nearStageEdge(%+v) = %v, want %v", c.name, c.p, got, c.want)
+		}
+	}
+}
+
+func TestStageTapAction(t *testing.T) {
+	cases := []struct {
+		name       string
+		fullscreen bool
+		sinceLast  time.Duration
+		want       tapAction
+	}{
+		{"windowed toggles", false, -1, tapTogglePlay},
+		{"windowed toggles regardless of timing", false, 10 * time.Millisecond, tapTogglePlay},
+		{"first fullscreen tap reveals", true, -1, tapRevealControls},
+		{"quick second fullscreen tap toggles", true, 120 * time.Millisecond, tapTogglePlay},
+		{"slow second fullscreen tap reveals again", true, time.Second, tapRevealControls},
+		{"edge of the window toggles", true, doubleTapWindow - time.Millisecond, tapTogglePlay},
+		{"at the window reveals", true, doubleTapWindow, tapRevealControls},
+	}
+	for _, c := range cases {
+		if got := stageTapAction(c.fullscreen, c.sinceLast); got != c.want {
+			t.Errorf("%s: stageTapAction(%v, %v) = %v, want %v", c.name, c.fullscreen, c.sinceLast, got, c.want)
 		}
 	}
 }

@@ -130,3 +130,67 @@ func TestEmbeddedTouchGestures(t *testing.T) {
 		t.Fatalf("a long press must not toggle playback")
 	}
 }
+
+// TestFullscreenTapsRevealThenToggle drives the real player in
+// fullscreen: one tap only reveals the controls, and a quick second tap
+// pauses playback.
+func TestFullscreenTapsRevealThenToggle(t *testing.T) {
+	requireEmbeddedPlayer(t)
+	dir := t.TempDir()
+	clip := filepath.Join(dir, "clip.mkv")
+	cmd := exec.Command("ffmpeg", "-y",
+		"-f", "lavfi", "-i", "testsrc=duration=10:size=640x360:rate=10",
+		"-f", "lavfi", "-i", "sine=frequency=440:duration=10",
+		"-map", "0:v", "-map", "1:a",
+		"-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+		clip)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Skipf("ffmpeg clip generation failed: %v\n%s", err, out)
+	}
+	app := NewApp(&zeroProgressAPI{&fakeAPI{}}, &MemoryTokenStore{})
+	app.screen = screenOps{phone: true, bars: func(bool) {}, orient: func(bool) {}}
+	players := &openedPlayers{}
+	app.onPlayerOpen = players.add
+	app.SetPlaybackResolver(fakeResolver{src: clip})
+	tt := ui.NewTester(app.View, 1100, 800)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/play/m1")
+	waitForTextReal(t, tt, "0:10", 30*time.Second)
+	player := players.last()
+	if player == nil {
+		t.Fatal("no embedded player")
+	}
+	if err := player.Play(); err != nil {
+		t.Fatalf("play: %v", err)
+	}
+	waitSnap := func(what string, cond func(mpvplayer.Snapshot) bool) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			if cond(player.Snapshot()) {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		s := player.Snapshot()
+		t.Fatalf("%s: paused=%v position=%v", what, s.Paused, s.Position)
+	}
+	waitSnap("playing", func(s mpvplayer.Snapshot) bool { return !s.Paused })
+
+	app.enterPlayerFullscreen()
+	tt.Frame()
+	tt.UsePointer(ui.PointerTouch, 0.5)
+	stage := ui.Point{X: 550, Y: 400}
+
+	// One tap leaves playback alone.
+	tt.ClickAt(stage)
+	tt.Advance(50 * time.Millisecond)
+	if player.Snapshot().Paused {
+		t.Fatal("a single fullscreen tap must only reveal the controls")
+	}
+
+	// A second tap shortly after the first toggles playback.
+	tt.Advance(100 * time.Millisecond)
+	tt.ClickAt(stage)
+	waitSnap("double tap pauses", func(s mpvplayer.Snapshot) bool { return s.Paused })
+}
