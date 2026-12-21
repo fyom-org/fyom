@@ -1086,9 +1086,10 @@ func (h *MediaHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 // ListExternalPlayers returns detected external player drivers.
-// Mounted only in desktop runtime (see SetExternalLauncher).
-func (h *MediaHandler) ListExternalPlayers(w http.ResponseWriter, _ *http.Request) {
-	if h.externalLauncher == nil {
+// Mounted only in desktop runtime (see SetExternalLauncher), and only
+// answered on the host: a LAN client cannot reach the players.
+func (h *MediaHandler) ListExternalPlayers(w http.ResponseWriter, r *http.Request) {
+	if h.externalLauncher == nil || !localRequest(r) {
 		response.ErrorCode(w, http.StatusNotFound, errors.CodeResourceNotFound, "")
 		return
 	}
@@ -1098,7 +1099,7 @@ func (h *MediaHandler) ListExternalPlayers(w http.ResponseWriter, _ *http.Reques
 // ExternalPlay launches an external player for the item. Desktop
 // runtime only; the resolved target never leaves the Go process.
 func (h *MediaHandler) ExternalPlay(w http.ResponseWriter, r *http.Request) {
-	if h.externalLauncher == nil {
+	if h.externalLauncher == nil || !localRequest(r) {
 		response.ErrorCode(w, http.StatusNotFound, errors.CodeResourceNotFound, "")
 		return
 	}

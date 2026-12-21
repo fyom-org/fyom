@@ -3,8 +3,10 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -136,6 +138,67 @@ func TestExternalPlay_NilLauncherReturns404(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, rec.Code, "body=%s", rec.Body.String())
 	rec = doReq(t, router, http.MethodGet, "/api/v1/media/external-players", f.adminToken, "")
 	assert.Equal(t, http.StatusNotFound, rec.Code, "body=%s", rec.Body.String())
+}
+
+// doReqFrom is doReq with a caller address: the external-player
+// endpoints answer only the host, so tests need a LAN peer too.
+func doReqFrom(t *testing.T, router http.Handler, method, path, token, body, remoteAddr, forwardedFor string) *httptest.ResponseRecorder {
+	t.Helper()
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
+	req, err := http.NewRequest(method, path, reader)
+	require.NoError(t, err)
+	req.RemoteAddr = remoteAddr
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if forwardedFor != "" {
+		req.Header.Set("X-Forwarded-For", forwardedFor)
+	}
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	return rec
+}
+
+// A LAN client must not start players on the server's machine: the
+// endpoints look absent from anywhere but the host.
+func TestExternalPlay_RejectsLANClients(t *testing.T) {
+	f := setupMediaAccessRouter(t)
+	router, argvFile := setupExternalPlayRouter(t, f, true)
+
+	for _, tc := range []struct {
+		name         string
+		remoteAddr   string
+		forwardedFor string
+	}{
+		{"lan peer", "192.168.1.50:5555", ""},
+		{"proxied", "127.0.0.1:5555", "203.0.113.9"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := doReqFrom(t, router, http.MethodGet, "/api/v1/media/external-players", f.adminToken, "", tc.remoteAddr, tc.forwardedFor)
+			require.Equal(t, http.StatusNotFound, rec.Code, "body=%s", rec.Body.String())
+
+			rec = doReqFrom(t, router, http.MethodPost, "/api/v1/media/"+f.mediaAllowed+"/external-play", f.adminToken, `{}`, tc.remoteAddr, tc.forwardedFor)
+			require.Equal(t, http.StatusNotFound, rec.Code, "body=%s", rec.Body.String())
+		})
+	}
+	_, err := os.Stat(argvFile)
+	assert.True(t, os.IsNotExist(err), "a LAN request launched a player")
+}
+
+func TestExternalPlay_ServesTheHost(t *testing.T) {
+	f := setupMediaAccessRouter(t)
+	router, _ := setupExternalPlayRouter(t, f, true)
+
+	for _, addr := range []string{"", "mygo:7", "127.0.0.1:1234", "[::1]:1234"} {
+		rec := doReqFrom(t, router, http.MethodGet, "/api/v1/media/external-players", f.adminToken, "", addr, "")
+		require.Equalf(t, http.StatusOK, rec.Code, "addr=%q body=%s", addr, rec.Body.String())
+	}
 }
 
 func TestExternalPlay_EpisodeLaunches(t *testing.T) {
