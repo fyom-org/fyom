@@ -2,6 +2,7 @@ package desktopui
 
 import (
 	"context"
+	"errors"
 	"math"
 	"strconv"
 	"strings"
@@ -286,6 +287,8 @@ var (
 	iconFullExit = svgIcon(`~path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/~`)
 	iconExternal = svgIcon(`~path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/~` + `~path d="M15 3h6v6"/~` + `~path d="M10 14 21 3"/~`)
 	iconChevronL = svgIcon(`~path d="m15 18-6-6 6-6"/~`)
+	iconCopy     = svgIcon(`~rect x="9" y="9" width="11" height="11" rx="2"/~` + `~path d="M5 15V5a2 2 0 0 1 2-2h8"/~`)
+	iconShare    = svgIcon(`~path d="M12 3v12"/~` + `~path d="m7 8 5-5 5 5"/~` + `~path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/~`)
 	iconMore     = svgIcon(`~circle fill="currentColor" stroke="none" cx="5" cy="12" r="1.6"/~` + `~circle fill="currentColor" stroke="none" cx="12" cy="12" r="1.6"/~` + `~circle fill="currentColor" stroke="none" cx="19" cy="12" r="1.6"/~`)
 )
 
@@ -781,6 +784,9 @@ func (a *App) playerPage(id string) {
 			}
 		})
 	}
+	// The phone's hand-off: the address, resolved afresh on each tap.
+	copyURL := func() { a.copyStreamURL(id) }
+	shareURL := func() { a.shareStreamURL(id) }
 	ui.OnCleanup(func() {
 		closePlayer()
 		a.endPlayerScreen()
@@ -872,9 +878,21 @@ func (a *App) playerPage(id string) {
 									if errText != "" {
 										ui.Text(errText).Style(smallMuted)
 									}
-									ui.Text(func() string { return a.T("player.localNote") }).Style(s.TextColor(s.RGB(255, 255, 255)))
-									ui.PrimaryButton(func() string { return a.T("player.openExternal") }).Label("Open external player").
-										OnClick(external)
+									ui.Text(func() string {
+										if a.phone() {
+											return a.T("player.phoneLocalNote")
+										}
+										return a.T("player.localNote")
+									}).Style(s.TextColor(s.RGB(255, 255, 255)))
+									if a.phone() {
+										ui.PrimaryButton(func() string { return a.T("player.copyURL") }).Label("Copy stream URL").
+											OnClick(func() { a.copyStreamURL(id) })
+										ui.Button(func() string { return a.T("player.share") }).Label("Open in another app").
+											OnClick(func() { a.shareStreamURL(id) })
+									} else {
+										ui.PrimaryButton(func() string { return a.T("player.openExternal") }).Label("Open external player").
+											OnClick(external)
+									}
 									ui.Button(func() string { return a.T("player.close") }).Label("Close").
 										OnClick(func() { a.router.Back() })
 								})
@@ -909,7 +927,7 @@ func (a *App) playerPage(id string) {
 						ui.Box().Style(s.Size(s.Fill)).Children(func() {
 							mpvplayer.View(p).Style(s.Size(s.Fill))
 							ui.Box().Style(s.Position(s.Absolute), s.Size(s.Fill)).OnPointer(stagePointer)
-							a.embeddedControls(p, snapSig, chromeSig, boostSig, brightnessSig, gestureLabel, gestureValue, durationSig, tracksSig, seekSig, volSig, subSel, audSel, chapterSel, speedSel, &subManual, &audManual, &chapterManual, &speedManual, togglePlay, toggleFs, closeAll, external, poke, pb.detail.item.Title, a.metaLine(pb.detail.item))
+							a.embeddedControls(p, snapSig, chromeSig, boostSig, brightnessSig, gestureLabel, gestureValue, durationSig, tracksSig, seekSig, volSig, subSel, audSel, chapterSel, speedSel, &subManual, &audManual, &chapterManual, &speedManual, togglePlay, toggleFs, closeAll, external, copyURL, shareURL, poke, pb.detail.item.Title, a.metaLine(pb.detail.item))
 						})
 					})
 				})
@@ -1172,7 +1190,7 @@ func trackSignature(tracks []mpvplayer.Track, chapters []mpvplayer.Chapter) stri
 
 var speedSteps = []float64{0.5, 1, 1.25, 1.5, 2, 3, 4}
 
-func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplayer.Snapshot], chromeSig *ui.Signal[bool], boostSig *ui.Signal[float64], brightnessSig *ui.Signal[float64], gestureLabel, gestureValue *ui.Signal[string], durationSig *ui.Signal[float64], tracksSig *ui.Signal[string], seekSig, volSig *ui.Signal[float64], subSel, audSel, chapterSel, speedSel *ui.Signal[string], subManual, audManual, chapterManual, speedManual *bool, togglePlay, toggleFs, closeAll, external, poke func(), title, meta string) {
+func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplayer.Snapshot], chromeSig *ui.Signal[bool], boostSig *ui.Signal[float64], brightnessSig *ui.Signal[float64], gestureLabel, gestureValue *ui.Signal[string], durationSig *ui.Signal[float64], tracksSig *ui.Signal[string], seekSig, volSig *ui.Signal[float64], subSel, audSel, chapterSel, speedSel *ui.Signal[string], subManual, audManual, chapterManual, speedManual *bool, togglePlay, toggleFs, closeAll, external, copyURL, shareURL, poke func(), title, meta string) {
 	snapOf := func() mpvplayer.Snapshot {
 		if sp := snapSig.Get(); sp != nil {
 			return *sp
@@ -1366,7 +1384,14 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 					poke()
 				})
 				a.playerTrackSelects(p, snapSig, tracksSig, subSel, audSel, chapterSel, subManual, audManual, chapterManual, poke)
-				a.iconBtn(iconExternal, "Open external player", external)
+				// A phone has no server-side players to reach (a wide
+				// tablet shows this panel, not the sheet).
+				if a.phone() {
+					a.iconBtn(iconCopy, a.T("player.copyURL"), copyURL)
+					a.iconBtn(iconShare, a.T("player.share"), shareURL)
+				} else {
+					a.iconBtn(iconExternal, a.T("player.openExternal"), external)
+				}
 				if a.Window() != nil {
 					a.fullscreenBtn(toggleFs)
 				}
@@ -1476,14 +1501,86 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 					ui.Dynamic(func() {
 						a.playerTrackSelects(p, snapSig, tracksSig, subSel, audSel, chapterSel, subManual, audManual, chapterManual, poke)
 					})
-					ui.Button(func() string { return a.T("player.openExternal") }).Label("Open external player").
-						OnClick(func() {
-							settingsOpen.Set(false)
-							external()
-						})
+					// A phone cannot reach the server's players; it hands
+					// the address to an app on the phone instead.
+					if a.phone() {
+						ui.Button(func() string { return a.T("player.copyURL") }).Label("Copy stream URL").
+							OnClick(func() {
+								settingsOpen.Set(false)
+								copyURL()
+							})
+						ui.Button(func() string { return a.T("player.share") }).Label("Open in another app").
+							OnClick(func() {
+								settingsOpen.Set(false)
+								shareURL()
+							})
+					} else {
+						ui.Button(func() string { return a.T("player.openExternal") }).Label("Open external player").
+							OnClick(func() {
+								settingsOpen.Set(false)
+								external()
+							})
+					}
 				})
 			})
 		})
+	})
+}
+
+// errNoStreamAddress says the item has no address to hand to another app.
+var errNoStreamAddress = errors.New("this item has no stream address")
+
+// streamAddress resolves the item's playable address again for the UI
+// thread: a LAN client's presigned URL expires, so a copy or a share
+// must not reuse the one the player opened with.
+func (a *App) streamAddress(id string, done func(address string, err error)) {
+	ctx := ui.Current()
+	go func() {
+		var (
+			address string
+			err     error
+		)
+		if a.resolver == nil {
+			err = errNoStreamAddress
+		} else if address, err = a.resolver.ResolvePlaybackSource(context.Background(), id); err == nil && address == "" {
+			err = errNoStreamAddress
+		}
+		ctx.Post(func() { done(address, err) })
+	}()
+}
+
+// copyStreamURL puts the item's address on the clipboard, for pasting
+// into another player on this device.
+func (a *App) copyStreamURL(id string) {
+	a.streamAddress(id, func(address string, err error) {
+		if err != nil {
+			a.toast(a.errText(err))
+			return
+		}
+		if err := a.writeClipboard(address); err != nil {
+			a.toast(err.Error())
+			return
+		}
+		a.toast(a.T("player.urlCopied"))
+	})
+}
+
+// shareStreamURL shows the system share sheet, where a video app takes
+// the address and plays it. The sheet waits for the platform, so it
+// runs off the UI thread (blocking there would keep the sheet from
+// ever appearing).
+func (a *App) shareStreamURL(id string) {
+	ctx := ui.Current()
+	a.streamAddress(id, func(address string, err error) {
+		if err != nil {
+			a.toast(a.errText(err))
+			return
+		}
+		go func() {
+			if err := a.shareLink(address); err != nil {
+				ctx.Post(func() { a.toast(err.Error()) })
+			}
+		}()
 	})
 }
 

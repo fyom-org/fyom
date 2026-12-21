@@ -44,6 +44,10 @@ func defaultScreenOps() screenOps {
 	}
 }
 
+// phone reports whether the app runs on a phone. It is not the compact
+// layout: a narrow desktop window keeps the desktop's powers.
+func (a *App) phone() bool { return a.screen.phone }
+
 // enterPlayerFullscreen fills the screen and remembers the choice, so
 // the next episode opens the same way.
 func (a *App) enterPlayerFullscreen() {

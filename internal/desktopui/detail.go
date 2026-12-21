@@ -94,8 +94,13 @@ func (a *App) fetchBundle(ctx context.Context, id string) (*detailBundle, error)
 	if p, err := a.api.GetProgress(ctx, id); err == nil && p != nil {
 		b.prog = p
 	}
-	if players, err := a.api.ExternalPlayers(ctx); err == nil {
-		b.players = players
+	// A phone is a client: the external players live on the server's
+	// machine, where this app has no say. The player offers the stream
+	// address instead.
+	if !a.phone() {
+		if players, err := a.api.ExternalPlayers(ctx); err == nil {
+			b.players = players
+		}
 	}
 	if item.Type == "show" {
 		if eps, err := a.api.Episodes(ctx, id); err == nil {
@@ -397,12 +402,17 @@ func (a *App) detailHero(item *client.MediaItem, playBusy *ui.Signal[bool], onPl
 					ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true)).Children(func() {
 						ui.PrimaryButton(func() string { return a.T("player.play") }).Label("Play").
 							Style(tapTarget()).OnClick(onPlay)
-						ui.Button(func() string {
-							if playBusy.Get() {
-								return a.T("detail.playing")
-							}
-							return a.T("detail.playExternal")
-						}).Label("Play with external player").Style(tapTarget()).Disabled(playBusy.Get).OnClick(onExternal)
+						// A phone cannot reach the server's players; it
+						// hands the stream address to another app instead
+						// (see the player page).
+						if !a.phone() {
+							ui.Button(func() string {
+								if playBusy.Get() {
+									return a.T("detail.playing")
+								}
+								return a.T("detail.playExternal")
+							}).Label("Play with external player").Style(tapTarget()).Disabled(playBusy.Get).OnClick(onExternal)
+						}
 						if onMarkPlayed != nil {
 							ui.Button(func() string { return a.T("detail.markPlayed") }).Label("Mark played").
 								Style(tapTarget()).OnClick(onMarkPlayed)

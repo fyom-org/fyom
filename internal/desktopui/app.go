@@ -123,6 +123,11 @@ type App struct {
 	authNotice       *ui.Signal[string] // shown on the login form after registration
 	authUser         *ui.Signal[string] // username to prefill on the login form
 	oidc             *ui.Signal[*client.OIDCConfig]
+
+	// writeClipboard and shareLink carry the player's stream address to
+	// another app; tests replace them.
+	writeClipboard func(string) error
+	shareLink      func(string) error
 }
 
 // NewApp builds the native app over an API client and token store
@@ -149,6 +154,13 @@ func NewApp(api API, store TokenStore) *App {
 		fullscreenSig: ui.NewSignal(false),
 		connErr:       ui.NewSignal(""),
 		screen:        defaultScreenOps(),
+		writeClipboard: func(text string) error {
+			mygo.Clipboard.WriteText(text)
+			return nil
+		},
+		shareLink: func(address string) error {
+			return mygo.Share(mygo.ShareOptions{URL: address})
+		},
 	}
 }
 
