@@ -8,6 +8,8 @@ do not promise stability.
 
 ## [Unreleased]
 
+## [v26.12.21-alpha-13] - 2026-12-21
+
 ### Added
 - Mobile: the player takes touch gestures. A horizontal swipe seeks,
   a vertical swipe on the left half dims the picture and on the right
@@ -40,6 +42,9 @@ do not promise stability.
 - Docs: transport security is written down — plain HTTP carries the
   session token, so use a trusted LAN or HTTPS; a self-signed certificate
   needs the per-server opt-in.
+- Packaging: the Nix flake package tracks this release — the version, the
+  Go module vendor hash and the release-source hash were refreshed, and
+  `nix build .#fyom` was verified on x86_64-linux.
 
 ## [v26.12.20-alpha-12] - 2026-12-20
 
