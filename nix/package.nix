@@ -17,7 +17,7 @@ let
     owner = "fyom-org";
     repo = "fyom";
     rev = "v${version}";
-    hash = lib.fakeHash; # filled for the v26.12.21-alpha-13 tag below
+    hash = "sha256-Gr+qVscCNJVpJVem3733sxFuSExtwUHysaBkoidTqzc=";
   };
   effectiveSrc = if source != null then source else releasedSrc;
 
