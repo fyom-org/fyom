@@ -418,33 +418,6 @@
               </button>
 
               <button
-                v-if="pipSupported"
-                type="button"
-                class="icon-btn"
-                :disabled="!ready || busy"
-                :aria-label="
-                  pipActive ? $t('player.exitPictureInPicture') : $t('player.pictureInPicture')
-                "
-                :title="
-                  pipActive ? $t('player.exitPictureInPicture') : $t('player.pictureInPicture')
-                "
-                @click="togglePictureInPicture"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="3" y="5" width="18" height="14" rx="2" />
-                  <rect
-                    x="12"
-                    y="12"
-                    width="6"
-                    height="4"
-                    rx="1"
-                    fill="currentColor"
-                    stroke="none"
-                  />
-                </svg>
-              </button>
-
-              <button
                 type="button"
                 class="icon-btn"
                 :disabled="(!ready && !isFullscreen) || busy"
@@ -558,7 +531,6 @@ const selectedExternalIndex = ref<number | null>(null);
 const playerShellEl = ref<HTMLElement | null>(null);
 const rate = ref(1);
 const isFullscreen = ref(false);
-const pipActive = ref(false);
 const mediaTitle = ref('');
 const streamUrl = ref('');
 const streamFileName = ref('');
@@ -622,14 +594,6 @@ let lastSavedBucket = -1;
 let finishedSavedForId: string | null = null;
 
 const RATE_OPTIONS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
-const pipSupported =
-  typeof document !== 'undefined' &&
-  ('documentPictureInPicture' in document || 'pictureInPictureEnabled' in document);
-
-let pipWindow: Window | null = null;
-let pipVideoEl: HTMLVideoElement | null = null;
-let pipStream: MediaStream | null = null;
-let pipCanvasParent: HTMLElement | null = null;
 
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let clickTimer: ReturnType<typeof setTimeout> | undefined;
@@ -884,7 +848,6 @@ async function destroyBrowserPlayer(replaceCanvas: boolean): Promise<void> {
     clearTimeout(clickTimer);
     clickTimer = undefined;
   }
-  await exitPictureInPictureMode();
   rate.value = 1;
 
   if (player) {
@@ -1265,9 +1228,6 @@ function onPlayerKeydown(event: KeyboardEvent): void {
     case 'f':
       void toggleFullscreen();
       break;
-    case 'p':
-      void togglePictureInPicture();
-      break;
     case 'm':
       toggleMute();
       showVolumeIndicator();
@@ -1543,147 +1503,6 @@ async function captureScreenshot(): Promise<void> {
     URL.revokeObjectURL(url);
   } catch (err) {
     reportControlFailure(err);
-  } finally {
-    busy.value = false;
-  }
-}
-
-type DocumentPiP = {
-  requestWindow: (options?: { width: number; height: number }) => Promise<Window>;
-};
-
-function getDocumentPiP(): DocumentPiP | undefined {
-  const candidate = (document as Document & { documentPictureInPicture?: unknown })
-    .documentPictureInPicture;
-  return candidate as DocumentPiP | undefined;
-}
-
-function restoreCanvasFromPiP(): void {
-  const canvas = canvasEl.value;
-  if (canvas && pipCanvasParent) {
-    canvas.style.cssText = '';
-    pipCanvasParent.appendChild(canvas);
-  }
-  pipCanvasParent = null;
-  pipWindow = null;
-  if (!pipVideoEl) pipActive.value = false;
-}
-
-function stopVideoPiP(): void {
-  if (pipStream) {
-    pipStream.getTracks().forEach((track) => track.stop());
-    pipStream = null;
-  }
-  if (pipVideoEl) {
-    pipVideoEl.srcObject = null;
-    pipVideoEl = null;
-  }
-  if (!pipWindow) pipActive.value = false;
-}
-
-async function exitPictureInPictureMode(): Promise<void> {
-  try {
-    if (pipWindow) {
-      const win = pipWindow;
-      restoreCanvasFromPiP();
-      win.close();
-    }
-    if (document.pictureInPictureElement) {
-      await document.exitPictureInPicture();
-    }
-  } catch (err) {
-    console.warn('[player] failed to exit picture-in-picture:', err);
-  } finally {
-    stopVideoPiP();
-    pipActive.value = false;
-  }
-}
-
-async function enterDocumentPiP(canvas: HTMLCanvasElement): Promise<void> {
-  const docPip = getDocumentPiP();
-  if (!docPip) throw new Error('Document Picture-in-Picture unsupported');
-
-  pipCanvasParent = canvas.parentElement;
-  const width = Math.min(854, canvas.clientWidth || 854);
-  const height = Math.max(180, Math.round(canvas.clientHeight || (width * 9) / 16));
-  pipWindow = await docPip.requestWindow({ width, height });
-  pipWindow.document.body.style.margin = '0';
-  pipWindow.document.body.style.background = '#000';
-  canvas.style.width = '100%';
-  canvas.style.height = '100%';
-  pipWindow.document.body.appendChild(canvas);
-  pipActive.value = true;
-  pipWindow.addEventListener('pagehide', restoreCanvasFromPiP, { once: true });
-  // Clicks in the PiP document cannot unlock the opener document's
-  // AudioContext through its own gesture listeners; retry resume here.
-  const resumeOnGesture = () => {
-    if (browserPlayer && !playing.value) {
-      void browserPlayer.play().catch(() => {});
-    }
-  };
-  pipWindow.addEventListener('pointerdown', resumeOnGesture, true);
-  pipWindow.addEventListener('click', resumeOnGesture, true);
-}
-
-async function enterVideoPiP(canvas: HTMLCanvasElement): Promise<void> {
-  if (typeof canvas.captureStream !== 'function') {
-    throw new Error('Canvas captureStream unsupported');
-  }
-
-  const video = document.createElement('video');
-  video.muted = true;
-  video.playsInline = true;
-  pipVideoEl = video;
-  pipStream = canvas.captureStream(60);
-  video.srcObject = pipStream;
-  video.addEventListener('leavepictureinpicture', stopVideoPiP, { once: true });
-  await video.play();
-  await video.requestPictureInPicture();
-  pipActive.value = true;
-}
-
-function canUseVideoPiP(): boolean {
-  return (
-    'pictureInPictureEnabled' in document &&
-    document.pictureInPictureEnabled !== false &&
-    typeof HTMLVideoElement !== 'undefined' &&
-    'requestPictureInPicture' in HTMLVideoElement.prototype
-  );
-}
-
-async function togglePictureInPicture(): Promise<void> {
-  if (busy.value) return;
-
-  if (pipActive.value) {
-    await exitPictureInPictureMode();
-    return;
-  }
-
-  const canvas = canvasEl.value;
-  if (!canvas || !browserPlayer) return;
-
-  busy.value = true;
-  try {
-    // Prefer video PiP: the main document stays visible, so Liberika's
-    // rAF tick loop and WebAudio clock keep running. Document PiP hides
-    // the opener document, which freezes rAF and can suspend the
-    // AudioContext (perceived as pause), and clicks inside the PiP
-    // window cannot unlock audio in the opener document.
-    if (canUseVideoPiP()) {
-      try {
-        await enterVideoPiP(canvas);
-        return;
-      } catch (err) {
-        console.warn('[player] video PiP failed, falling back:', err);
-        stopVideoPiP();
-      }
-    }
-    await enterDocumentPiP(canvas);
-  } catch (err) {
-    console.warn('[player] failed to enter picture-in-picture:', err);
-    stopVideoPiP();
-    restoreCanvasFromPiP();
-    statusMessage.value = t('player.pictureInPictureUnsupported');
   } finally {
     busy.value = false;
   }
