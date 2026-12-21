@@ -8,6 +8,19 @@ do not promise stability.
 
 ## [Unreleased]
 
+### Added
+- Mobile: a saved server can allow a self-signed TLS certificate. The
+  per-server option covers that server's API, posters, streams and
+  subtitles; external URLs keep certificate verification.
+
+### Changed
+- Mobile: the admin pages are read-only. Settings, permissions, providers,
+  media deletion, missing items and library maintenance show the server's
+  state with their controls disabled, and point at the server's web admin.
+- Docs: transport security is written down — plain HTTP carries the
+  session token, so use a trusted LAN or HTTPS; a self-signed certificate
+  needs the per-server opt-in.
+
 ## [v26.12.20-alpha-12] - 2026-12-20
 
 ### Added

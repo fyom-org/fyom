@@ -81,14 +81,35 @@ start it and do not offer library creation.
   credential store (Android Keystore, iOS Keychain) and cleared on
   sign-out; plaintext token files written by older builds are migrated
   and removed. The server address is kept so the next sign-in needs no
-  retyping. Transport security is whatever the server uses — plain HTTP
-  is acceptable only on a trusted LAN.
+  retyping. Plain HTTP is acceptable only on a trusted LAN; see
+  [Transport security](#transport-security).
 - **No migration of phone-local catalogs.** Databases created by earlier
   test builds are not imported; resetting app data is acceptable.
 - **Asset naming and release flow are unchanged.** The packages are
   still unsigned test artifacts built by `build-desktop.yaml`.
-- **Admin scope is explicit.** Library creation is hidden on mobile
-  with a hint pointing at the server's admin UI.
+- **Admin scope is explicit.** Every admin page is read-only on mobile:
+  settings, permissions, providers, media, missing items and library
+  maintenance show the server's state and disable their controls. The
+  server's web admin is where they change.
+
+## Transport security
+
+The server speaks HTTP by default, so the session token travels in the
+`Authorization` header of every request. Use plain HTTP only on a
+trusted LAN or through a VPN; for anything else, put the server behind
+HTTPS.
+
+The client verifies TLS certificates against the system roots. A
+self-signed certificate is supported through a per-server option,
+"Allow a self-signed certificate", which turns verification off for
+that server's API, posters, streams and subtitles. Use it only for a
+server you control: it also accepts a replaced certificate. External
+URLs (S3 presigned links, peer servers) keep verification. A
+certificate from a public CA needs no option. A private CA works where
+the Go runtime reads the OS trust store (macOS, iOS, Linux); Android
+reads only the system store, so a user-installed CA does not reach the
+app there. Certificate pinning and importing a CA into the app are not
+implemented.
 
 ## Alternatives considered
 
@@ -108,9 +129,10 @@ start it and do not offer library creation.
 3. **Multiple servers** — done: the server list adds, edits, removes,
    and switches servers; sessions are stored per server, and switching
    back restores the session without signing in again.
-4. **Admin scope** — done: library creation, editing, and deletion are
-   hidden on mobile with a pointer to the server's web admin; users,
-   permissions, settings, repair, refresh, and missing-file checks stay.
+4. **Admin scope** — done: every admin page is read-only on mobile. The
+   controls for settings, permissions, providers, media deletion, missing
+   items and library maintenance are disabled, and a notice points at the
+   server's web admin.
 5. **Playback** — done: the embedded player opens server stream URLs
    over HTTP Range and fetches external subtitles with the session
    token; the token is only sent to the configured server.
@@ -138,6 +160,12 @@ start it and do not offer library creation.
 - No database is created on the phone; state is `servers.json` plus
   per-server credentials under app data.
 - Desktop and server modes are unchanged (existing suites).
+- Read-only admin pages are covered by `TestLANAdminPagesAreReadOnly`:
+  each mutation control was pressed and none reached the API.
+- TLS is covered by `TestSelfSignedTLSIsPerServerOptIn` (a self-signed
+  server is rejected by default and accepted with the option, while an
+  external URL stays verified) and by the server-store and LAN form
+  tests.
 - S3 presigned playback and iOS device testing remain untested here;
   iOS builds compile in the release workflow and device QA stays gated
   on signing.
@@ -146,7 +174,7 @@ start it and do not offer library creation.
 
 - Pairing by QR code versus typing the address (the address is short
   enough to type; QR can come later).
-- Self-signed TLS: whether to accept a pinned certificate or require a
-  proper one.
+- Certificate pinning: the self-signed opt-in trusts any certificate for
+  that server; pinning would narrow it to the first one seen.
 - Multiple servers are supported; richer profiles (icons, reordering)
   can wait for a request.

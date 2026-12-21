@@ -184,6 +184,11 @@ task build:backend
 # Open browser → http://localhost:27402/
 ```
 
+他の端末がネットワーク経由で接続するサーバーは HTTPS の背後に置いて
+ください（信頼された証明書を使うリバースプロキシ）。平文 HTTP では
+セッショントークンがリクエストヘッダーで送られるため、HTTP は信頼できる
+LAN か VPN に限ってください。
+
 ### デスクトップモード
 
 ```bash
@@ -248,7 +253,9 @@ GitHub のタグ付きリリースには、次のプラットフォーム向け�
 を参照）。
 
 Android 8.0（API 26）と iOS 17.0 を対象とし、セッショントークンは OS の
-資格情報ストア（Android Keystore、iOS Keychain）に保存します。
+資格情報ストア（Android Keystore、iOS Keychain）に保存します。平文 HTTP
+は信頼できる LAN 向けです。HTTPS では公開証明書なら追加設定は不要で、
+自己署名証明書はサーバーごとの**自己署名証明書を許可**が必要です。
 
 Android APK はデバッグキーで署名され、iOS パッケージは未署名です。サイドロードとテスト用であり、ストアへのアップロードには使えません。スマートフォンには `arm64-v8a` APK をインストールしてください（ユニバーサル版の約半分のサイズ）。`x86_64` APK はエミュレーター用です。ローカルでは `task mobile:android`（Android SDK/NDK、JDK 17、jq が必要）、または `task mobile:android:arm64` / `task mobile:android:x86_64` で単一 ABI をビルドできます。`task mobile:ios` には macOS と Xcode が必要です。いずれも固定バージョンの libmpv ランタイムを同梱します。
 

@@ -38,9 +38,8 @@ gap for first-run users, and make the catalog cheap to extend.
 
 ## Desktop
 
-- [ ] MKV/HEVC parity verification for the embedded player on macOS (the old
-      `ui.Video`/AVFoundation MKV gap no longer applies to the desktop
-      embedded path, but macOS playback is unverified in fyom CI)
+- [x] MKV/HEVC playback on macOS verified manually (2026-12-21); CI does
+      not cover macOS playback yet
 - [ ] Code signing / notarization (still unsigned; releases ship SHA256SUMS,
       signing shelved pending certificate procurement)
 

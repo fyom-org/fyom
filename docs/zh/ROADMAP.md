@@ -38,9 +38,8 @@ fyom 自己的 SQLite 数据库中（管理员在此处的编辑仅存在于数�
 
 ## 桌面端
 
-- [ ] 验证 macOS 上内嵌播放器的 MKV/HEVC 能力（旧的
-      `ui.Video`/AVFoundation 的 MKV 缺口已不再适用于桌面端
-      内嵌路径，但 macOS 播放尚未在 fyom CI 中得到验证）
+- [x] 已在 macOS 上手动验证 MKV/HEVC 播放（2026-12-21）；CI 尚未覆盖
+      macOS 播放
 - [ ] 代码签名 / 公证（目前仍未签名；发布版本附带 SHA256SUMS，
       签名工作暂缓，等待证书采购）
 

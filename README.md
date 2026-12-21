@@ -184,6 +184,11 @@ task build:backend
 # Open browser → http://localhost:27402/
 ```
 
+For a server that other devices reach over the network, put it behind
+HTTPS (a reverse proxy with a trusted certificate). Over plain HTTP the
+session token travels in request headers, so keep HTTP to a trusted LAN
+or VPN.
+
 ### Desktop Mode
 
 ```bash
@@ -248,7 +253,10 @@ server rather than on the device (see
 [docs/mobile-client.md](docs/mobile-client.md)).
 
 They target Android 8.0 (API 26) and iOS 17.0; session tokens are kept in
-the platform credential store (Android Keystore, iOS Keychain).
+the platform credential store (Android Keystore, iOS Keychain). Plain
+HTTP is for a trusted LAN; over HTTPS a public certificate needs nothing
+extra, and a self-signed one needs the per-server **Allow a self-signed
+certificate** option.
 
 The Android APKs are signed with the debug key and the iOS package is unsigned: they are for sideloading and testing, not store uploads. Install the `arm64-v8a` APK on phones (about half the universal size); the `x86_64` APK is for emulators. Build them locally with `task mobile:android` (Android SDK/NDK + JDK 17 + jq) or a single ABI with `task mobile:android:arm64` / `task mobile:android:x86_64`; `task mobile:ios` needs macOS + Xcode. All bundle the pinned libmpv runtime.
 
