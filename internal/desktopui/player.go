@@ -404,6 +404,11 @@ func (a *App) playerPage(id string) {
 	tracksSig := ui.NewSignal("")
 	chromeSig := ui.NewSignal(true)
 	boostSig := ui.NewSignal(0.0)
+	// Touch gestures: brightness is a dimming overlay (1 = none), and
+	// the indicator names the gesture and its value while it lasts.
+	brightnessSig := ui.NewSignal(1.0)
+	gestureLabel := ui.NewSignal("")
+	gestureValue := ui.NewSignal("")
 	ctx := ui.Current()
 	attempted := false
 	watchesDone := false
@@ -488,16 +493,49 @@ func (a *App) playerPage(id string) {
 	}
 	ui.OnCleanup(endBoost)
 
-	var mouseBoostCancel func()
-	endMouseBoost := func() {
-		if mouseBoostCancel != nil {
-			mouseBoostCancel()
-			mouseBoostCancel = nil
+	var gestureHideCancel func()
+	showGesture := func(label, value string) {
+		if gestureHideCancel != nil {
+			gestureHideCancel()
+			gestureHideCancel = nil
 		}
-		endBoost()
+		gestureLabel.Set(label)
+		gestureValue.Set(value)
 	}
-	ui.OnCleanup(endMouseBoost)
-	pressAt := ui.Point{}
+	clearGesture := func() {
+		if gestureHideCancel != nil {
+			gestureHideCancel()
+			gestureHideCancel = nil
+		}
+		gestureLabel.Set("")
+		gestureValue.Set("")
+	}
+	hideGestureSoon := func() {
+		if gestureHideCancel != nil {
+			gestureHideCancel()
+		}
+		gestureHideCancel = ctx.After(900*time.Millisecond, func() {
+			gestureHideCancel = nil
+			gestureLabel.Set("")
+			gestureValue.Set("")
+		})
+	}
+	ui.OnCleanup(clearGesture)
+	applyVolume := func(v float64) {
+		volSig.Set(v)
+		if p := playerSig.Peek(); p != nil {
+			_ = p.SetVolume(v)
+		}
+	}
+	var gestureBoostCancel func()
+	cancelGestureBoost := func() {
+		if gestureBoostCancel != nil {
+			gestureBoostCancel()
+			gestureBoostCancel = nil
+		}
+	}
+	ui.OnCleanup(cancelGestureBoost)
+	g := stageGesture{}
 	stagePointer := func(ev ui.PointerEvent) {
 		p := playerSig.Peek()
 		switch ev.Kind {
@@ -506,23 +544,103 @@ func (a *App) playerPage(id string) {
 				return
 			}
 			poke()
-			pressAt = ev.Window
-			mouseBoostCancel = ctx.After(longPressSpeed, func() {
-				mouseBoostCancel = nil
+			width := ctx.Size().Get().Width
+			snap := p.Snapshot()
+			g = stageGesture{
+				active: true, touch: ev.Pointer == ui.PointerTouch,
+				mode: "pending", start: pointXY{X: ev.Window.X, Y: ev.Window.Y},
+				width: width, side: gestureSide(ev.Window.X, width),
+				// The snapshot is the player's actual volume; the
+				// signal can lag it after a programmatic change.
+				startVolume: snap.Volume, startBrightness: brightnessSig.Peek(),
+				startSeconds: snap.Position.Seconds(), duration: snap.Duration.Seconds(),
+			}
+			cancelGestureBoost()
+			gestureBoostCancel = ctx.After(longPressSpeed, func() {
+				gestureBoostCancel = nil
+				if !g.active || g.mode != "pending" {
+					return
+				}
+				g.mode = "speed"
 				startBoost(p)
 			})
 		case ui.PointerMove:
-			if mouseBoostCancel != nil && math.Hypot(float64(ev.X-pressAt.X), float64(ev.Y-pressAt.Y)) > tapMovePx {
-				endMouseBoost()
+			if !g.active {
+				return
 			}
-		case ui.PointerRelease:
+			dx, dy := ev.Window.X-g.start.X, ev.Window.Y-g.start.Y
+			if g.mode == "pending" {
+				if math.Hypot(float64(dx), float64(dy)) <= tapMovePx {
+					return
+				}
+				cancelGestureBoost()
+				// A mouse drag belongs to the seek bar and the click
+				// that follows toggles playback, as before; only a
+				// finger drags as a gesture.
+				if !g.touch {
+					g.mode = "none"
+					return
+				}
+				if g.duration > 0 && isHorizontalSwipe(g.start.X, g.start.Y, ev.Window.X, ev.Window.Y) {
+					g.mode = "seek"
+					g.target = g.startSeconds
+				} else {
+					g.mode = g.side
+				}
+			}
+			switch g.mode {
+			case "seek":
+				g.target = seekForDrag(g.startSeconds, g.start.X, ev.Window.X, g.width, g.duration)
+				delta := g.target - g.startSeconds
+				sign := "+"
+				if delta < 0 {
+					sign = "-"
+				}
+				showGesture("player.seek", sign+clock(int(math.Abs(delta)))+" → "+clock(int(g.target)))
+			case "left":
+				b := brightnessForDrag(g.startBrightness, g.start.Y, ev.Window.Y)
+				brightnessSig.Set(b)
+				showGesture("player.brightness", strconv.Itoa(int(math.Round(b*100)))+"%")
+			case "right":
+				v := volumeForDrag(g.startVolume, g.start.Y, ev.Window.Y)
+				applyVolume(v)
+				showGesture("player.volume", strconv.Itoa(int(math.Round(v)))+"%")
+			}
+		case ui.PointerRelease, ui.PointerCancel:
+			if !g.active {
+				return
+			}
+			cancelGestureBoost()
+			mode, target := g.mode, g.target
+			g.active = false
+			g.mode = ""
 			held := boostSig.Peek() != 0
-			endMouseBoost()
-			if !held {
-				togglePlay()
+			endBoost()
+			released := ev.Kind == ui.PointerRelease
+			switch mode {
+			case "seek":
+				if released {
+					if p := playerSig.Peek(); p != nil {
+						_ = p.Seek(time.Duration(target * float64(time.Second)))
+					}
+					poke()
+					hideGestureSoon()
+				} else {
+					clearGesture()
+				}
+			case "left", "right", "speed":
+				if released {
+					hideGestureSoon()
+				} else {
+					clearGesture()
+				}
+			default:
+				// A tap (or a mouse click) toggles playback; a press
+				// held into the boost does not.
+				if released && !held {
+					togglePlay()
+				}
 			}
-		case ui.PointerCancel:
-			endMouseBoost()
 		}
 	}
 	seekBy := func(d time.Duration) {
@@ -730,7 +848,7 @@ func (a *App) playerPage(id string) {
 						ui.Box().Style(s.Size(s.Fill)).Children(func() {
 							mpvplayer.View(p).Style(s.Size(s.Fill))
 							ui.Box().Style(s.Position(s.Absolute), s.Size(s.Fill)).OnPointer(stagePointer)
-							a.embeddedControls(p, snapSig, chromeSig, boostSig, durationSig, tracksSig, seekSig, volSig, subSel, audSel, chapterSel, speedSel, &subManual, &audManual, &chapterManual, &speedManual, togglePlay, closeAll, external, poke, pb.detail.item.Title, a.metaLine(pb.detail.item))
+							a.embeddedControls(p, snapSig, chromeSig, boostSig, brightnessSig, gestureLabel, gestureValue, durationSig, tracksSig, seekSig, volSig, subSel, audSel, chapterSel, speedSel, &subManual, &audManual, &chapterManual, &speedManual, togglePlay, closeAll, external, poke, pb.detail.item.Title, a.metaLine(pb.detail.item))
 						})
 					})
 				})
@@ -980,7 +1098,7 @@ func trackSignature(tracks []mpvplayer.Track, chapters []mpvplayer.Chapter) stri
 
 var speedSteps = []float64{0.5, 1, 1.25, 1.5, 2, 3, 4}
 
-func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplayer.Snapshot], chromeSig *ui.Signal[bool], boostSig *ui.Signal[float64], durationSig *ui.Signal[float64], tracksSig *ui.Signal[string], seekSig, volSig *ui.Signal[float64], subSel, audSel, chapterSel, speedSel *ui.Signal[string], subManual, audManual, chapterManual, speedManual *bool, togglePlay, closeAll, external, poke func(), title, meta string) {
+func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplayer.Snapshot], chromeSig *ui.Signal[bool], boostSig *ui.Signal[float64], brightnessSig *ui.Signal[float64], gestureLabel, gestureValue *ui.Signal[string], durationSig *ui.Signal[float64], tracksSig *ui.Signal[string], seekSig, volSig *ui.Signal[float64], subSel, audSel, chapterSel, speedSel *ui.Signal[string], subManual, audManual, chapterManual, speedManual *bool, togglePlay, closeAll, external, poke func(), title, meta string) {
 	snapOf := func() mpvplayer.Snapshot {
 		if sp := snapSig.Get(); sp != nil {
 			return *sp
@@ -999,6 +1117,13 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 		poke()
 	}
 
+	// The left-half swipe dims the picture with a black overlay whose
+	// opacity is 1 - brightness, as the web player does. It passes
+	// input through to the stage below.
+	ui.Box().Style(s.Position(s.Absolute), s.Size(s.Fill), s.Background(func() s.Color {
+		return s.RGBA(0, 0, 0, float32(1-brightnessSig.Get()))
+	})).PassThrough(true).IgnoreInput(true)
+
 	// The rate a held press plays at, as a pill near the top; it shows
 	// only while the boost lasts.
 	ui.Show(func() bool { return boostSig.Get() != 0 }, func() {
@@ -1006,6 +1131,20 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 			Style(speedPillStyle()).Children(func() {
 			ui.Text(func() string { return strconv.FormatFloat(boostSig.Get(), 'f', -1, 64) + "x" }).
 				Style(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(s.RGB(255, 255, 255)))
+		})
+	})
+
+	// A swipe names itself and its value in a chip in the middle of
+	// the stage while it lasts, as the web player's gesture chip.
+	ui.Show(func() bool { return gestureValue.Get() != "" }, func() {
+		ui.Box().Style(s.Position(s.Absolute), s.Size(s.Fill), s.Align(s.Center), s.Justify(s.Center)).
+			PassThrough(true).IgnoreInput(true).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Background(s.RGBA(0, 0, 0, 0.6)), s.Radius(12), s.Padding(8, 14)).Children(func() {
+				ui.Text(func() string { return a.T(gestureLabel.Get()) }).
+					Style(s.FontSize(13), s.TextColor(s.RGBA(255, 255, 255, 0.75)))
+				ui.Text(func() string { return gestureValue.Get() }).
+					Style(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(s.RGB(255, 255, 255)))
+			})
 		})
 	})
 
