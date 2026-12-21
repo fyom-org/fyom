@@ -256,7 +256,11 @@ GitHub のタグ付きリリースには、次のプラットフォーム向け�
 モバイルアプリは LAN クライアントです：複数の fyom サーバーを保存し、
 サーバーごとのセッションで接続します。ライブラリは端末ではなく
 サーバー側で作成・スキャンします（[docs/mobile-client.md](docs/mobile-client.md)
-を参照）。
+を参照）。「外部プレイヤーで再生」はサーバーのマシン上でプログラムを
+起動するため、サーバーはローカルからのリクエストにのみ応答します。
+スマートフォンでは代わりに、プレイヤーの設定シート（およびフォール
+バック画面）の **再生 URL をコピー** と **他のアプリで開く** で
+端末上のアプリに URL を渡します。
 
 Android 8.0（API 26）と iOS 17.0 を対象とし、セッショントークンは OS の
 資格情報ストア（Android Keystore、iOS Keychain）に保存します。平文 HTTP
@@ -448,8 +452,8 @@ JWT ベアラートークンが必要で、リクエストごとに DB に照会
 | `GET`/`PUT` | `/media/:id/progress` | 視聴進捗（`{position,duration,finished}` または `{played:true}`） |
 | `GET`/`PUT` | `/media/:id/status` | ユーザーステータス（watching/want_to_watch/watched/dropped/none） |
 | `GET` | `/media/:id/stream` | プリサインドストリーム（Range 対応。JWT ではなく署名付き URL） |
-| `GET` | `/media/external-players` | 検出された外部プレーヤー（デスクトップランタイムのみ。serve モードでは 404） |
-| `POST` | `/media/:id/external-play` | 保存済みの位置から外部プレーヤーを起動（デスクトップランタイムのみ） |
+| `GET` | `/media/external-players` | 検出された外部プレーヤー（デスクトップランタイムのみ、かつホスト上の呼び出し元のみ。それ以外は 404） |
+| `POST` | `/media/:id/external-play` | 保存済みの位置から外部プレーヤーを起動（デスクトップランタイムかつローカルの呼び出し元のみ） |
 | `GET` | `/media/:id/poster` · `/backdrop` · `/logo` · `/actor-thumb` | ポスター / 背景画像 / ロゴ / 俳優サムネイル（署名付き URL） |
 | `GET` | `/admin/*` | 統計、メディア、設定、ライブラリ、権限、プロバイダー（管理者のみ） |
 | `GET` | `/health` · `/version`（`/healthz`、`/readyz` も可） | ヘルスチェック / ビルド情報 |

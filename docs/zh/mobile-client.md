@@ -78,6 +78,23 @@
   媒体、缺失项与媒体库维护只展示服务器状态并禁用相关控件，修改在
   服务器的网页管理界面进行。
 
+## 外部播放器
+
+服务器的外部播放器操作会在运行 fyom 的机器上启动程序。它们只应答
+来自这台机器的请求（桌面应用的进程内客户端、桌面外壳，或回环地址），
+其他客户端一律返回 404；`fyom serve` 更是完全不挂载这些端点。手机是
+客户端，因此原生界面隐藏了“使用外部播放器播放”和播放器的“打开外部
+播放器”，改为交出播放地址：
+
+- **复制播放地址** 将重新获取的预签名 URL 写入剪贴板。
+- **用其他应用打开** 将同一 URL 交给系统分享面板，VLC、mpv、Infuse
+  等已安装的应用会出现在其中。
+
+两者每次点击都会重新解析地址（预签名 URL 默认 24 小时后过期），且不带
+会话令牌，接收方无需其他信息。画中画不可用：原生播放器通过 libmpv
+渲染，而不是平台的视频图层；网页播放器的画中画按钮已被移除，而不是
+保留为无效按钮。
+
 ## 传输安全
 
 服务器默认使用 HTTP，因此会话令牌会出现在每个请求的 `Authorization`
@@ -126,6 +143,11 @@
   再添加第二个服务器并登录；切回第一个服务器直接恢复会话；重启应用
   后服务器、当前服务器与会话均保留；服务器不可达时显示错误与重试，
   且会话不被丢弃。
+- 外部播放器的移交由 `TestPhoneHidesServerSideExternalPlayback`、
+  `TestPhonePlayerCopiesAndSharesTheStreamAddress` 与
+  `TestPhonePlayerSheetOffersCopyAndShare` 覆盖；服务器的仅限本机
+  限制由 `TestExternalPlay_RejectsLANClients` /
+  `TestExternalPlay_ServesTheHost` 覆盖。
 - `TestLANClientPlaysAndLoadsSubtitlesOverHTTP` 在 CI 中覆盖同一路径：
   真实 HTTP 服务器、Range 流、带令牌的字幕请求，以及 libmpv 中的
   外挂字幕轨。

@@ -128,6 +128,14 @@ argv. The frontend selection list is populated from
 `GET /api/v1/media/external-players` (desktop-mounted alongside the
 launch endpoint) and shows only detected drivers.
 
+Both endpoints answer only a caller on the host: the desktop app's
+in-process transport (no `RemoteAddr`), the desktop shell's `mygo://`
+scheme, or a loopback TCP peer, and never a forwarded request. Every
+other client gets 404, because the drivers start programs on the
+machine running fyom. A phone is a client, so its player offers **Copy
+stream URL** and **Open in another app** instead (see
+[mobile-client.md](mobile-client.md#external-players)).
+
 | Driver | Platforms | Detection | Start offset | Notes |
 |---|---|---|---|---|
 | mpv | Linux/macOS/Windows | `LookPath("mpv")`, then well-known paths (`/opt/homebrew/bin/mpv`, `/usr/local/bin/mpv`, `%ProgramFiles%\mpv\mpv.exe`) | `--start=+Ns` | Also `--sub-auto=fuzzy` for same-directory sidecars |

@@ -25,6 +25,15 @@ do not promise stability.
   subtitles; external URLs keep certificate verification.
 
 ### Changed
+- Mobile: the player hands its stream address to another app instead of
+  offering the server's external players: **Copy stream URL** and **Open
+  in another app** (the system share sheet) resolve a fresh presigned URL
+  on every tap. The server's external-player endpoints now answer only
+  local callers, so a client on the LAN can no longer start a player on
+  the server's machine.
+- Player (web): the picture-in-picture button was removed, along with its
+  `p` shortcut and strings. The native player never had one: it renders
+  through libmpv rather than a platform video layer.
 - Mobile: the admin pages are read-only. Settings, permissions, providers,
   media deletion, missing items and library maintenance show the server's
   state with their controls disabled, and point at the server's web admin.

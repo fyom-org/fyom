@@ -65,6 +65,12 @@ detail page / player page
 
 后端拥有一个小型驱动注册表；每个驱动都知道如何检测自己、是否支持起始偏移以及如何构建 argv。前端选择列表的数据来自 `GET /api/v1/media/external-players`（在桌面端与启动端点一同挂载），并且只显示检测到的驱动。
 
+这两个端点只应答本机调用：桌面应用的进程内传输（`RemoteAddr` 为空）、
+桌面外壳的 `mygo://` 方案，或回环地址的 TCP 对端；经过转发的请求一律
+拒绝。其他客户端都会得到 404，因为驱动会在运行 fyom 的机器上启动程序。
+手机是客户端，其播放器改为提供 **复制播放地址** 与 **用其他应用打开**
+（见 [mobile-client.md](mobile-client.md#外部播放器)）。
+
 | 驱动 | 平台 | 检测方式 | 起始偏移 | 备注 |
 |---|---|---|---|---|
 | mpv | Linux/macOS/Windows | `LookPath("mpv")`，然后是常见路径（`/opt/homebrew/bin/mpv`、`/usr/local/bin/mpv`、`%ProgramFiles%\mpv\mpv.exe`） | `--start=+Ns` | 对于同目录的外挂文件另加 `--sub-auto=fuzzy` |

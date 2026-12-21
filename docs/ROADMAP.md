@@ -66,6 +66,9 @@ and device QA remain.
 - [ ] Mobile — verify S3 pre-signed playback on a device
 - [ ] Mobile — ship a client-only build without the embedded server and
       web frontend to shrink the package
+- [ ] Mobile — picture-in-picture: the native player draws through libmpv,
+      not a platform video layer, so it waits on upstream sample-buffer
+      output. The web player's button was removed rather than left inert.
 
 ## Ecosystem: Federation & Remote Nodes
 

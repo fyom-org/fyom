@@ -257,7 +257,11 @@ fullscreen before it leaves the player.
 The mobile apps are LAN clients: they keep a list of fyom servers, each
 with its own session, and libraries are created and scanned on the
 server rather than on the device (see
-[docs/mobile-client.md](docs/mobile-client.md)).
+[docs/mobile-client.md](docs/mobile-client.md)). Because "play in an
+external player" starts a program on the server's machine, the server
+answers it only for local callers; the phone hands the stream address to
+an app on the phone instead, through **Copy stream URL** and **Open in
+another app** in the player's settings sheet (and in the fallback view).
 
 They target Android 8.0 (API 26) and iOS 17.0; session tokens are kept in
 the platform credential store (Android Keystore, iOS Keychain). Plain
@@ -450,8 +454,8 @@ contract (auth, admin, system). Highlights:
 | `GET`/`PUT` | `/media/:id/progress` | Watch progress (`{position,duration,finished}` or `{played:true}`) |
 | `GET`/`PUT` | `/media/:id/status` | User status (watching/want_to_watch/watched/dropped/none) |
 | `GET` | `/media/:id/stream` | Presigned stream (Range supported; signed URL, not JWT) |
-| `GET` | `/media/external-players` | Detected external players (desktop runtime only; 404 in serve mode) |
-| `POST` | `/media/:id/external-play` | Launch external player at saved position (desktop runtime only) |
+| `GET` | `/media/external-players` | Detected external players (desktop runtime only, and only for a caller on the host; 404 otherwise) |
+| `POST` | `/media/:id/external-play` | Launch external player at saved position (desktop runtime only, local callers only) |
 | `GET` | `/media/:id/poster` · `/backdrop` · `/logo` · `/actor-thumb` | Poster / backdrop / logo / actor thumb (signed URL) |
 | `GET` | `/admin/*` | Stats, media, settings, libraries, permissions, providers (admin only) |
 | `GET` | `/health` · `/version` (also `/healthz`, `/readyz`) | Health check / build info |

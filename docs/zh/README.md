@@ -251,7 +251,10 @@ GitHub 上的带标签发布版本包含以下平台的桌面二进制文件：
 
 移动端是局域网客户端：保存多个 fyom 服务器，每个服务器使用各自的
 会话，媒体库在服务器上创建与扫描，而不是在手机上创建（见
-[docs/mobile-client.md](docs/mobile-client.md)）。
+[docs/mobile-client.md](docs/mobile-client.md)）。“用外部播放器播放”
+会在服务器所在机器上启动程序，因此服务器只对本机请求应答；手机改为
+在播放器设置面板（以及回退界面）中通过 **复制播放地址** 和
+**用其他应用打开** 把地址交给手机上的应用。
 
 它们面向 Android 8.0（API 26）与 iOS 17.0；会话令牌保存在系统凭据
 存储中（Android Keystore、iOS Keychain）。明文 HTTP 仅用于可信局域网；
@@ -440,8 +443,8 @@ log:
 | `GET`/`PUT` | `/media/:id/progress` | 观看进度（`{position,duration,finished}` 或 `{played:true}`） |
 | `GET`/`PUT` | `/media/:id/status` | 用户状态（watching/want_to_watch/watched/dropped/none） |
 | `GET` | `/media/:id/stream` | 预签名串流（支持 Range；使用签名 URL 而非 JWT） |
-| `GET` | `/media/external-players` | 检测到的外部播放器（仅限桌面运行时；serve 模式下返回 404） |
-| `POST` | `/media/:id/external-play` | 从已保存的位置启动外部播放器（仅限桌面运行时） |
+| `GET` | `/media/external-players` | 检测到的外部播放器（仅限桌面运行时，且仅限本机调用；其他情况返回 404） |
+| `POST` | `/media/:id/external-play` | 从已保存的位置启动外部播放器（仅限桌面运行时与本机调用） |
 | `GET` | `/media/:id/poster` · `/backdrop` · `/logo` · `/actor-thumb` | 海报 / 背景图 / Logo / 演员缩略图（签名 URL） |
 | `GET` | `/admin/*` | 统计、媒体、设置、媒体库、权限、提供器（仅限管理员） |
 | `GET` | `/health` · `/version`（还有 `/healthz`、`/readyz`） | 健康检查 / 构建信息 |

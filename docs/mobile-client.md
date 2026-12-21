@@ -92,6 +92,26 @@ start it and do not offer library creation.
   maintenance show the server's state and disable their controls. The
   server's web admin is where they change.
 
+## External players
+
+The server's external-player actions launch programs on the machine
+running fyom. They answer only requests from that machine (the desktop
+app's in-process client, its shell, or a loopback peer) and return 404
+to every other client; `fyom serve` does not mount them at all. A phone
+is a client, so the native UI hides "Play with external player" and the
+player's "Open external player", and offers the hand-off instead:
+
+- **Copy stream URL** puts a freshly resolved presigned URL on the
+  clipboard.
+- **Open in another app** hands the same URL to the system share sheet,
+  where VLC, mpv, Infuse and the like appear if installed.
+
+Both resolve the address again on every tap (presigned URLs expire, 24
+hours by default) and carry no session token, so the receiving app
+needs nothing else. Picture-in-picture is not available: the native
+player renders through libmpv rather than a platform video layer, and
+the web player's button was removed instead of left inert.
+
 ## Transport security
 
 The server speaks HTTP by default, so the session token travels in the
@@ -151,6 +171,12 @@ implemented.
   and sign in there, switch back and resume the first session, restart
   the app (server, active server, and sessions persist), and start with
   an unreachable server (error plus Retry; the session is kept).
+- The external-player hand-off is covered by
+  `TestPhoneHidesServerSideExternalPlayback`,
+  `TestPhonePlayerCopiesAndSharesTheStreamAddress` and
+  `TestPhonePlayerSheetOffersCopyAndShare`, and the server's host-only
+  gate by `TestExternalPlay_RejectsLANClients` /
+  `TestExternalPlay_ServesTheHost`.
 - `TestLANClientPlaysAndLoadsSubtitlesOverHTTP` covers the same path in
   CI: a real HTTP server, Range stream, token-authorized subtitle, and
   an external subtitle track in libmpv.
