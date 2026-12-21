@@ -1,6 +1,9 @@
 package desktopui
 
-import "math"
+import (
+	"math"
+	"time"
+)
 
 // Touch gesture geometry, mirroring the web player
 // (frontend/src/lib/player/gestures.ts): horizontal drags seek, while
@@ -15,7 +18,46 @@ const (
 	// seekSweepSeconds caps how much media time a full-width sweep
 	// covers, so long content stays adjustable.
 	seekSweepSeconds = 600
+	// gestureEdgeDIP is the strip along the screen's edges where the
+	// system's own gestures start; the stage leaves drags there alone so
+	// a swipe seeks instead of going back or home.
+	gestureEdgeDIP = 24
+	// doubleTapWindow is how soon a second tap toggles playback while
+	// the player fills the screen; the first one only reveals the
+	// controls.
+	doubleTapWindow = 300 * time.Millisecond
 )
+
+// nearStageEdge reports whether p sits in the strip the system's
+// gestures start in.
+func nearStageEdge(p pointXY, width, height float32) bool {
+	return p.X < gestureEdgeDIP || p.X > width-gestureEdgeDIP ||
+		p.Y < gestureEdgeDIP || p.Y > height-gestureEdgeDIP
+}
+
+// tapAction is what a tap on the stage does when released.
+type tapAction int
+
+const (
+	// tapTogglePlay pauses or resumes playback.
+	tapTogglePlay tapAction = iota
+	// tapRevealControls brings the chrome back, leaving playback alone.
+	tapRevealControls
+)
+
+// stageTapAction decides what a tap does: in fullscreen the first one
+// reveals the controls and a quick second one toggles playback, while
+// outside it toggles at once. sinceLast is negative when no tap came
+// before.
+func stageTapAction(fullscreen bool, sinceLast time.Duration) tapAction {
+	if !fullscreen {
+		return tapTogglePlay
+	}
+	if sinceLast >= 0 && sinceLast < doubleTapWindow {
+		return tapTogglePlay
+	}
+	return tapRevealControls
+}
 
 // gestureSide reports which half of a width-wide stage x falls in.
 func gestureSide(x, width float32) string {
@@ -27,11 +69,16 @@ func gestureSide(x, width float32) string {
 
 // stageGesture is one press on the player stage, from press to release.
 type stageGesture struct {
-	active          bool
-	touch           bool
-	mode            string // pending, seek, left, right, speed, none
-	start           pointXY
-	width           float32
+	active bool
+	touch  bool
+	mode   string // pending, seek, left, right, speed, none
+	start  pointXY
+	width  float32
+	height float32
+	// edge marks a touch that began in a system gesture strip, and
+	// suppressTap keeps its release from toggling playback.
+	edge            bool
+	suppressTap     bool
 	side            string
 	startVolume     float64
 	startBrightness float64

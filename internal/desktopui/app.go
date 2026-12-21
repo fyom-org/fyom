@@ -104,21 +104,25 @@ type App struct {
 	connErr         *ui.Signal[string]
 	onManageServers func()
 
-	oidcWaiting     *ui.Signal[bool]
-	fullscreenSig   *ui.Signal[bool]
-	oidcStart       *client.NativeOIDCStart
-	oidcState       string
-	oidcServer      *http.Server
-	oidcCloseOnce   *sync.Once
-	oidcTimeoutStop func()
-	locale          *ui.Signal[string]
-	user            *ui.Signal[*client.User]
-	booted          *ui.Signal[bool]
-	system          *ui.Signal[*client.SystemStatus]
-	authMode        *ui.Signal[string] // "login" or "register"
-	authNotice      *ui.Signal[string] // shown on the login form after registration
-	authUser        *ui.Signal[string] // username to prefill on the login form
-	oidc            *ui.Signal[*client.OIDCConfig]
+	oidcWaiting   *ui.Signal[bool]
+	fullscreenSig *ui.Signal[bool]
+	// playerFullscreen keeps the viewer's fullscreen choice across
+	// episodes: the next player page restores it.
+	playerFullscreen bool
+	screen           screenOps
+	oidcStart        *client.NativeOIDCStart
+	oidcState        string
+	oidcServer       *http.Server
+	oidcCloseOnce    *sync.Once
+	oidcTimeoutStop  func()
+	locale           *ui.Signal[string]
+	user             *ui.Signal[*client.User]
+	booted           *ui.Signal[bool]
+	system           *ui.Signal[*client.SystemStatus]
+	authMode         *ui.Signal[string] // "login" or "register"
+	authNotice       *ui.Signal[string] // shown on the login form after registration
+	authUser         *ui.Signal[string] // username to prefill on the login form
+	oidc             *ui.Signal[*client.OIDCConfig]
 }
 
 // NewApp builds the native app over an API client and token store
@@ -144,6 +148,7 @@ func NewApp(api API, store TokenStore) *App {
 		oidcWaiting:   ui.NewSignal(false),
 		fullscreenSig: ui.NewSignal(false),
 		connErr:       ui.NewSignal(""),
+		screen:        defaultScreenOps(),
 	}
 }
 
@@ -180,29 +185,10 @@ func (a *App) BindWindow(win *mygo.Window) {
 	a.mu.Lock()
 	a.win = win
 	a.mu.Unlock()
-}
-
-// toggleFullscreen flips the host window fullscreen and mirrors the
-// resulting state into fullscreenSig so the shell can react.
-func (a *App) toggleFullscreen() {
-	win := a.Window()
-	if win == nil {
-		return
-	}
-	desired := !a.fullscreenSig.Peek()
-	win.SetFullScreen(desired)
-	a.fullscreenSig.Set(desired)
-}
-
-// exitFullscreen leaves fullscreen if currently active.
-func (a *App) exitFullscreen() {
-	if !a.fullscreenSig.Peek() {
-		return
-	}
-	if win := a.Window(); win != nil {
-		win.SetFullScreen(false)
-	}
-	a.fullscreenSig.Set(false)
+	// The window's own fullscreen (a desktop's green button, a window
+	// manager key) keeps the player's controls in step.
+	win.OnEnterFullScreen(func() { a.fullscreenSig.Set(true) })
+	win.OnLeaveFullScreen(func() { a.fullscreenSig.Set(false) })
 }
 
 // playerChromeHidden reports whether the shell chrome (sidebar and

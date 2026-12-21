@@ -283,6 +283,7 @@ var (
 	iconVolLow   = svgIcon(`~path fill="currentColor" stroke="none" d="M11 5 6 9H2v6h4l5 4z"/~` + `~path d="M15.5 8.5a5 5 0 0 1 0 7"/~`)
 	iconVolMuted = svgIcon(`~path fill="currentColor" stroke="none" d="M11 5 6 9H2v6h4l5 4z"/~` + `~path d="m16 9 5 5M21 9l-5 5"/~`)
 	iconFull     = svgIcon(`~path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/~`)
+	iconFullExit = svgIcon(`~path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/~`)
 	iconExternal = svgIcon(`~path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/~` + `~path d="M15 3h6v6"/~` + `~path d="M10 14 21 3"/~`)
 	iconChevronL = svgIcon(`~path d="m15 18-6-6 6-6"/~`)
 	iconMore     = svgIcon(`~circle fill="currentColor" stroke="none" cx="5" cy="12" r="1.6"/~` + `~circle fill="currentColor" stroke="none" cx="12" cy="12" r="1.6"/~` + `~circle fill="currentColor" stroke="none" cx="19" cy="12" r="1.6"/~`)
@@ -310,6 +311,17 @@ func pillButton(label string, onClick func()) ui.Element {
 				bg.Set(s.RGBA(255, 255, 255, 0.10))
 			}
 		}).OnClick(onClick)
+}
+
+// fullscreenBtn toggles fullscreen; its icon and label follow the state.
+func (a *App) fullscreenBtn(toggle func()) {
+	ui.Dynamic(func() {
+		if a.fullscreenSig.Get() {
+			a.iconBtn(iconFullExit, a.T("player.exitFullscreen"), toggle)
+			return
+		}
+		a.iconBtn(iconFull, a.T("player.fullscreen"), toggle)
+	})
 }
 
 func (a *App) iconBtn(icon *ui.SVG, label string, onClick func()) {
@@ -410,6 +422,14 @@ func (a *App) playerPage(id string) {
 	gestureLabel := ui.NewSignal("")
 	gestureValue := ui.NewSignal("")
 	ctx := ui.Current()
+	// A new episode after the last keeps the fullscreen the viewer
+	// chose: the page before this one left the system alone for it.
+	if a.playerFullscreenWanted() {
+		ctx.Post(func() {
+			a.enterPlayerFullscreen()
+			chromeSig.Set(false)
+		})
+	}
 	attempted := false
 	watchesDone := false
 	var nextEps []client.MediaItem
@@ -447,8 +467,19 @@ func (a *App) playerPage(id string) {
 	}
 	closeAll := func() {
 		closePlayer()
-		a.exitFullscreen()
+		a.leavePlayerFullscreen()
 		a.router.Back()
+	}
+	// toggleFs hides the chrome as it enters fullscreen, and brings the
+	// controls back as it leaves.
+	toggleFs := func() {
+		if a.fullscreenSig.Peek() {
+			a.leavePlayerFullscreen()
+			poke()
+			return
+		}
+		a.enterPlayerFullscreen()
+		chromeSig.Set(false)
 	}
 	lastToggle := time.Time{}
 	togglePlay := func() {
@@ -536,6 +567,7 @@ func (a *App) playerPage(id string) {
 	}
 	ui.OnCleanup(cancelGestureBoost)
 	g := stageGesture{}
+	var lastStageTap time.Time
 	stagePointer := func(ev ui.PointerEvent) {
 		p := playerSig.Peek()
 		switch ev.Kind {
@@ -544,12 +576,16 @@ func (a *App) playerPage(id string) {
 				return
 			}
 			poke()
-			width := ctx.Size().Get().Width
+			size := ctx.Size().Get()
+			width := size.Width
 			snap := p.Snapshot()
+			start := pointXY{X: ev.Window.X, Y: ev.Window.Y}
 			g = stageGesture{
 				active: true, touch: ev.Pointer == ui.PointerTouch,
-				mode: "pending", start: pointXY{X: ev.Window.X, Y: ev.Window.Y},
-				width: width, side: gestureSide(ev.Window.X, width),
+				mode: "pending", start: start,
+				width: width, height: size.Height,
+				edge: ev.Pointer == ui.PointerTouch && nearStageEdge(start, width, size.Height),
+				side: gestureSide(ev.Window.X, width),
 				// The snapshot is the player's actual volume; the
 				// signal can lag it after a programmatic change.
 				startVolume: snap.Volume, startBrightness: brightnessSig.Peek(),
@@ -579,6 +615,14 @@ func (a *App) playerPage(id string) {
 				// finger drags as a gesture.
 				if !g.touch {
 					g.mode = "none"
+					return
+				}
+				// A drag from a system gesture strip belongs to the
+				// system (back, home); the stage ignores it, and its
+				// release does not toggle playback.
+				if g.edge {
+					g.mode = "none"
+					g.suppressTap = true
 					return
 				}
 				if g.duration > 0 && isHorizontalSwipe(g.start.X, g.start.Y, ev.Window.X, ev.Window.Y) {
@@ -612,8 +656,10 @@ func (a *App) playerPage(id string) {
 			}
 			cancelGestureBoost()
 			mode, target := g.mode, g.target
+			suppressTap := g.suppressTap
 			g.active = false
 			g.mode = ""
+			g.suppressTap = false
 			held := boostSig.Peek() != 0
 			endBoost()
 			released := ev.Kind == ui.PointerRelease
@@ -636,8 +682,23 @@ func (a *App) playerPage(id string) {
 				}
 			default:
 				// A tap (or a mouse click) toggles playback; a press
-				// held into the boost does not.
-				if released && !held {
+				// held into the boost does not, nor does a drag the
+				// system took.
+				if released && !held && !suppressTap {
+					if !a.screen.phone || !a.fullscreenSig.Peek() {
+						togglePlay()
+						break
+					}
+					since := time.Duration(-1)
+					if !lastStageTap.IsZero() {
+						since = ctx.Now().Sub(lastStageTap)
+					}
+					if stageTapAction(true, since) == tapRevealControls {
+						lastStageTap = ctx.Now()
+						poke()
+						break
+					}
+					lastStageTap = time.Time{}
 					togglePlay()
 				}
 			}
@@ -722,7 +783,7 @@ func (a *App) playerPage(id string) {
 	}
 	ui.OnCleanup(func() {
 		closePlayer()
-		a.exitFullscreen()
+		a.endPlayerScreen()
 	})
 	ui.Shortcut(0, ui.KeySpace, func() {
 		if !ctx.FocusTakesText() {
@@ -764,19 +825,19 @@ func (a *App) playerPage(id string) {
 	})
 	ui.Shortcut(0, ui.KeyF, func() {
 		if !ctx.FocusTakesText() {
-			a.toggleFullscreen()
-			poke()
+			toggleFs()
 		}
 	})
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		if a.fullscreenSig.Peek() {
-			a.toggleFullscreen()
+			a.leavePlayerFullscreen()
+			poke()
 			return
 		}
 		closeAll()
 	})
 
-	ui.Box().Style(fill, s.Background(s.RGB(0, 0, 0))).
+	ui.Box().Style(s.Dynamic(a.playerStageStyle)).
 		OnPointerMove(func(_, _ float32) { poke() }).
 		Children(func() {
 			ui.Errored(a.errorBox(), func() {
@@ -824,10 +885,10 @@ func (a *App) playerPage(id string) {
 							watchesDone = true
 							onEnded := func() {
 								item := pb.detail.item
-								if item == nil || item.Type != "episode" || item.ParentID == "" {
+								showID := showIDOf(item)
+								if item == nil || item.Type != "episode" || showID == "" {
 									return
 								}
-								showID := item.ParentID
 								curID := item.ID
 								a.mutate(func() error {
 									eps, err := a.api.Episodes(context.Background(), showID)
@@ -848,7 +909,7 @@ func (a *App) playerPage(id string) {
 						ui.Box().Style(s.Size(s.Fill)).Children(func() {
 							mpvplayer.View(p).Style(s.Size(s.Fill))
 							ui.Box().Style(s.Position(s.Absolute), s.Size(s.Fill)).OnPointer(stagePointer)
-							a.embeddedControls(p, snapSig, chromeSig, boostSig, brightnessSig, gestureLabel, gestureValue, durationSig, tracksSig, seekSig, volSig, subSel, audSel, chapterSel, speedSel, &subManual, &audManual, &chapterManual, &speedManual, togglePlay, closeAll, external, poke, pb.detail.item.Title, a.metaLine(pb.detail.item))
+							a.embeddedControls(p, snapSig, chromeSig, boostSig, brightnessSig, gestureLabel, gestureValue, durationSig, tracksSig, seekSig, volSig, subSel, audSel, chapterSel, speedSel, &subManual, &audManual, &chapterManual, &speedManual, togglePlay, toggleFs, closeAll, external, poke, pb.detail.item.Title, a.metaLine(pb.detail.item))
 						})
 					})
 				})
@@ -947,6 +1008,19 @@ func resumeStartPosition(prog *client.Progress) time.Duration {
 
 func pinnedSnap(snap mpvplayer.Snapshot) bool {
 	return snap.Paused || snap.Buffering || snap.EOF || snap.State == mpvplayer.StateEnded || snap.State == mpvplayer.StateLoading
+}
+
+// showIDOf returns the show an episode belongs to: parent_id when the
+// server sets it, show_id otherwise (item responses carry the show's id
+// in show_id).
+func showIDOf(item *client.MediaItem) string {
+	if item == nil {
+		return ""
+	}
+	if item.ParentID != "" {
+		return item.ParentID
+	}
+	return item.ShowID
 }
 
 // nextEpisodeID returns the following episode in (season, episode)
@@ -1098,7 +1172,7 @@ func trackSignature(tracks []mpvplayer.Track, chapters []mpvplayer.Chapter) stri
 
 var speedSteps = []float64{0.5, 1, 1.25, 1.5, 2, 3, 4}
 
-func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplayer.Snapshot], chromeSig *ui.Signal[bool], boostSig *ui.Signal[float64], brightnessSig *ui.Signal[float64], gestureLabel, gestureValue *ui.Signal[string], durationSig *ui.Signal[float64], tracksSig *ui.Signal[string], seekSig, volSig *ui.Signal[float64], subSel, audSel, chapterSel, speedSel *ui.Signal[string], subManual, audManual, chapterManual, speedManual *bool, togglePlay, closeAll, external, poke func(), title, meta string) {
+func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplayer.Snapshot], chromeSig *ui.Signal[bool], boostSig *ui.Signal[float64], brightnessSig *ui.Signal[float64], gestureLabel, gestureValue *ui.Signal[string], durationSig *ui.Signal[float64], tracksSig *ui.Signal[string], seekSig, volSig *ui.Signal[float64], subSel, audSel, chapterSel, speedSel *ui.Signal[string], subManual, audManual, chapterManual, speedManual *bool, togglePlay, toggleFs, closeAll, external, poke func(), title, meta string) {
 	snapOf := func() mpvplayer.Snapshot {
 		if sp := snapSig.Get(); sp != nil {
 			return *sp
@@ -1112,9 +1186,15 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 		}
 		return 0
 	}), ui.Animate(&ui.Transition{Opacity: true}))
-	toggleFs := func() {
-		a.toggleFullscreen()
-		poke()
+	// back leaves fullscreen before it leaves the player on a phone,
+	// as the system's back gesture does.
+	back := func() {
+		if a.screen.phone && a.fullscreenSig.Peek() {
+			a.leavePlayerFullscreen()
+			poke()
+			return
+		}
+		closeAll()
 	}
 
 	// The left-half swipe dims the picture with a black overlay whose
@@ -1127,7 +1207,7 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 	// The rate a held press plays at, as a pill near the top; it shows
 	// only while the boost lasts.
 	ui.Show(func() bool { return boostSig.Get() != 0 }, func() {
-		ui.Box().Style(s.Position(s.Absolute), s.Top(64), s.Align(s.Center), s.Justify(s.Center)).
+		ui.Box().Style(s.Position(s.Absolute), s.Top(func() float32 { return 64 + a.playerInset(func(i ui.Insets) float32 { return i.Top }) }), s.Align(s.Center), s.Justify(s.Center)).
 			Style(speedPillStyle()).Children(func() {
 			ui.Text(func() string { return strconv.FormatFloat(boostSig.Get(), 'f', -1, 64) + "x" }).
 				Style(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(s.RGB(255, 255, 255)))
@@ -1152,10 +1232,12 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 	// controls stay readable over bright frames; they fade with the
 	// chrome itself. Input passes through to the click-to-toggle
 	// layer below.
-	ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(96),
-		ui.GradientFill(playerTopScrim), fade).PassThrough(true).IgnoreInput(true)
-	ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(150),
-		ui.GradientFill(playerBottomScrim), fade).PassThrough(true).IgnoreInput(true)
+	ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(func() float32 {
+		return 96 + a.playerInset(func(i ui.Insets) float32 { return i.Top })
+	}), ui.GradientFill(playerTopScrim), fade).PassThrough(true).IgnoreInput(true)
+	ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(func() float32 {
+		return 150 + a.playerInset(func(i ui.Insets) float32 { return i.Bottom })
+	}), ui.GradientFill(playerBottomScrim), fade).PassThrough(true).IgnoreInput(true)
 
 	// Center overlays: buffering spinner and big play/replay affordance.
 	ui.Box().Style(s.Position(s.Absolute), s.Size(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(24)).
@@ -1185,10 +1267,15 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 	})
 
 	// Top bar: back, title/meta, external and fullscreen actions.
-	ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Padding(12, 16), fade).
+	ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Padding(func() s.Edges {
+		return s.Pad(12+a.playerInset(func(i ui.Insets) float32 { return i.Top }),
+			16+a.playerInset(func(i ui.Insets) float32 { return i.Right }),
+			12,
+			16+a.playerInset(func(i ui.Insets) float32 { return i.Left }))
+	}), fade).
 		IgnoreInput(func() bool { return !chromeSig.Get() }).PassThrough(true).Children(func() {
 		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-			a.iconBtn(iconChevronL, "Back", closeAll)
+			a.iconBtn(iconChevronL, "Back", back)
 			ui.Column().Style(s.Gap(1), s.MinWidth(0)).Children(func() {
 				ui.Text(title).Style(s.Of(s.FontSize(17), s.FontWeight(s.Bold), s.TextColor(s.RGB(255, 255, 255)), s.MaxLines(1)))
 				if meta != "" {
@@ -1200,7 +1287,10 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 	})
 
 	// Bottom panel: seek row plus transport controls on a translucent card.
-	ui.Box().Style(s.Position(s.Absolute), s.Bottom(14), s.Left(14), s.Right(14), fade).
+	ui.Box().Style(s.Position(s.Absolute),
+		s.Bottom(func() float32 { return 14 + a.playerInset(func(i ui.Insets) float32 { return i.Bottom }) }),
+		s.Left(func() float32 { return 14 + a.playerInset(func(i ui.Insets) float32 { return i.Left }) }),
+		s.Right(func() float32 { return 14 + a.playerInset(func(i ui.Insets) float32 { return i.Right }) }), fade).
 		Hidden(compactNow).
 		IgnoreInput(func() bool { return !chromeSig.Get() }).Children(func() {
 		ui.Column().Style(s.Background(s.RGBA(10, 10, 12, 0.66)), s.Radius(16), s.Padding(10, 14), s.Gap(8)).Children(func() {
@@ -1278,7 +1368,7 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 				a.playerTrackSelects(p, snapSig, tracksSig, subSel, audSel, chapterSel, subManual, audManual, chapterManual, poke)
 				a.iconBtn(iconExternal, "Open external player", external)
 				if a.Window() != nil {
-					a.iconBtn(iconFull, "Fullscreen", toggleFs)
+					a.fullscreenBtn(toggleFs)
 				}
 			})
 		})
@@ -1288,7 +1378,10 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 	// sheet a thumb reaches, instead of the desktop's wide panel.
 	settingsOpen := ui.NewSignal(false)
 	ui.Show(compactNow, func() {
-		ui.Box().Style(s.Position(s.Absolute), s.Bottom(8), s.Left(8), s.Right(8), fade).
+		ui.Box().Style(s.Position(s.Absolute),
+			s.Bottom(func() float32 { return 8 + a.playerInset(func(i ui.Insets) float32 { return i.Bottom }) }),
+			s.Left(func() float32 { return 8 + a.playerInset(func(i ui.Insets) float32 { return i.Left }) }),
+			s.Right(func() float32 { return 8 + a.playerInset(func(i ui.Insets) float32 { return i.Right }) }), fade).
 			IgnoreInput(func() bool { return !chromeSig.Get() }).Children(func() {
 			ui.Column().Style(s.Background(s.RGBA(10, 10, 12, 0.66)), s.Radius(16), s.Padding(8, 10), s.Gap(6)).Children(func() {
 				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -1333,6 +1426,7 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 						poke()
 					})
 					ui.Spacer()
+					a.fullscreenBtn(toggleFs)
 					more := pillButton(a.T("player.settings"), func() { settingsOpen.Set(true) })
 					more.Children(func() { ui.Icon(iconMore).Style(s.FontSize(20)) })
 				})
