@@ -245,7 +245,10 @@ shipped in `v26.12.20-alpha-12`):
 
 On a phone-width window the same UI switches to a compact layout: a top
 bar with a back button, Home/Library/Profile/Admin tabs at the bottom, and
-player settings in a bottom sheet.
+player settings in a bottom sheet. In the player, a horizontal swipe
+seeks, a vertical swipe on the left half dims the picture, a vertical
+swipe on the right half changes the volume, and a long press plays faster
+until released.
 
 The mobile apps are LAN clients: they keep a list of fyom servers, each
 with its own session, and libraries are created and scanned on the

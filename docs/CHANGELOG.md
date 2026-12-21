@@ -9,6 +9,10 @@ do not promise stability.
 ## [Unreleased]
 
 ### Added
+- Mobile: the player takes touch gestures. A horizontal swipe seeks,
+  a vertical swipe on the left half dims the picture and on the right
+  half changes the volume, and a long press plays faster until released;
+  a gesture chip names the value while it lasts.
 - Mobile: a saved server can allow a self-signed TLS certificate. The
   per-server option covers that server's API, posters, streams and
   subtitles; external URLs keep certificate verification.
