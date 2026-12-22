@@ -415,6 +415,7 @@ func (a *App) playerPage(id string) {
 	audSel := ui.NewSignal("")
 	chapterSel := ui.NewSignal("-1")
 	speedSel := ui.NewSignal("1.00")
+	aspectSel := ui.NewSignal("auto")
 	durationSig := ui.NewSignal(0.0)
 	tracksSig := ui.NewSignal("")
 	chromeSig := ui.NewSignal(true)
@@ -927,7 +928,7 @@ func (a *App) playerPage(id string) {
 						ui.Box().Style(s.Size(s.Fill)).Children(func() {
 							mpvplayer.View(p).Style(s.Size(s.Fill))
 							ui.Box().Style(s.Position(s.Absolute), s.Size(s.Fill)).OnPointer(stagePointer)
-							a.embeddedControls(p, snapSig, chromeSig, boostSig, brightnessSig, gestureLabel, gestureValue, durationSig, tracksSig, seekSig, volSig, subSel, audSel, chapterSel, speedSel, &subManual, &audManual, &chapterManual, &speedManual, togglePlay, toggleFs, closeAll, external, copyURL, shareURL, poke, pb.detail.item.Title, a.metaLine(pb.detail.item))
+							a.embeddedControls(p, snapSig, chromeSig, boostSig, brightnessSig, gestureLabel, gestureValue, durationSig, tracksSig, seekSig, volSig, subSel, audSel, chapterSel, speedSel, aspectSel, &subManual, &audManual, &chapterManual, &speedManual, togglePlay, toggleFs, closeAll, external, copyURL, shareURL, poke, pb.detail.item.Title, a.metaLine(pb.detail.item))
 						})
 					})
 				})
@@ -1190,7 +1191,30 @@ func trackSignature(tracks []mpvplayer.Track, chapters []mpvplayer.Chapter) stri
 
 var speedSteps = []float64{0.5, 1, 1.25, 1.5, 2, 3, 4}
 
-func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplayer.Snapshot], chromeSig *ui.Signal[bool], boostSig *ui.Signal[float64], brightnessSig *ui.Signal[float64], gestureLabel, gestureValue *ui.Signal[string], durationSig *ui.Signal[float64], tracksSig *ui.Signal[string], seekSig, volSig *ui.Signal[float64], subSel, audSel, chapterSel, speedSel *ui.Signal[string], subManual, audManual, chapterManual, speedManual *bool, togglePlay, toggleFs, closeAll, external, copyURL, shareURL, poke func(), title, meta string) {
+var aspectOptionValues = []string{"auto", "16:9", "4:3", "1:1", "21:9"}
+
+func mpvAspectProperty(value string) string {
+	switch value {
+	case "16:9", "4:3", "1:1", "21:9":
+		return value
+	default:
+		return "no"
+	}
+}
+
+func (a *App) playerAspectSelect(p *mpvplayer.Player, aspectSel *ui.Signal[string], poke func()) {
+	ui.SelectNamed(aspectSel, aspectOptionValues, func(v string) string {
+		if v == "auto" {
+			return a.T("player.aspectAuto")
+		}
+		return v
+	}).Label("Aspect ratio").OnChange(func() {
+		_ = p.SetPropertyString("video-aspect-override", mpvAspectProperty(aspectSel.Peek()))
+		poke()
+	})
+}
+
+func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplayer.Snapshot], chromeSig *ui.Signal[bool], boostSig *ui.Signal[float64], brightnessSig *ui.Signal[float64], gestureLabel, gestureValue *ui.Signal[string], durationSig *ui.Signal[float64], tracksSig *ui.Signal[string], seekSig, volSig *ui.Signal[float64], subSel, audSel, chapterSel, speedSel, aspectSel *ui.Signal[string], subManual, audManual, chapterManual, speedManual *bool, togglePlay, toggleFs, closeAll, external, copyURL, shareURL, poke func(), title, meta string) {
 	snapOf := func() mpvplayer.Snapshot {
 		if sp := snapSig.Get(); sp != nil {
 			return *sp
@@ -1383,6 +1407,7 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 					}
 					poke()
 				})
+				a.playerAspectSelect(p, aspectSel, poke)
 				a.playerTrackSelects(p, snapSig, tracksSig, subSel, audSel, chapterSel, subManual, audManual, chapterManual, poke)
 				// A phone has no server-side players to reach (a wide
 				// tablet shows this panel, not the sheet).
@@ -1498,6 +1523,7 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 						}
 						poke()
 					})
+					a.playerAspectSelect(p, aspectSel, poke)
 					ui.Dynamic(func() {
 						a.playerTrackSelects(p, snapSig, tracksSig, subSel, audSel, chapterSel, subManual, audManual, chapterManual, poke)
 					})

@@ -146,6 +146,7 @@ func TestPhonePlayerSheetOffersCopyAndShare(t *testing.T) {
 	}
 	waitForTextReal(t, tt, "Copy stream URL", 5*time.Second)
 	waitForTextReal(t, tt, "Open in another app", 5*time.Second)
+	waitForTextReal(t, tt, "Aspect ratio", 5*time.Second)
 	if tt.HasText("Open external player") {
 		t.Fatalf("the phone player sheet offers the server's external player; texts=%q", tt.Texts())
 	}
