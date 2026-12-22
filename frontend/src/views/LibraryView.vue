@@ -179,12 +179,11 @@
         />
       </div>
 
-      <div
-        v-else-if="!loading && hasFetched && !error"
-        class="empty-state"
-      >
+      <div v-else-if="!loading && hasFetched && !error" class="empty-state">
         <p v-if="searchQuery">{{ $t('library.noResultsFor', { query: searchQuery }) }}</p>
-        <p v-else-if="selectedGenre">{{ $t('library.noGenreResults', { genre: selectedGenre }) }}</p>
+        <p v-else-if="selectedGenre">
+          {{ $t('library.noGenreResults', { genre: selectedGenre }) }}
+        </p>
         <p v-else-if="activeStatus">{{ $t('library.noStatusResults') }}</p>
         <p v-else>{{ $t('library.emptyLibrary') }}</p>
       </div>
@@ -343,7 +342,7 @@ const hasActiveFilters = computed(() => {
 });
 
 const canLoadMore = computed(() => {
-  return !activeStatus.value && !allLoaded.value && items.value.length > 0;
+  return !allLoaded.value && items.value.length > 0;
 });
 
 onMounted(async () => {
@@ -443,13 +442,6 @@ async function fetchPage() {
     const nextItems = Array.isArray(data.items) ? data.items : [];
     const nextTotal = Number.isFinite(data.total) ? Number(data.total) : 0;
 
-    if (activeStatus.value) {
-      items.value = nextItems;
-      total.value = nextTotal || nextItems.length;
-      allLoaded.value = true;
-      return;
-    }
-
     if (nextItems.length === 0) {
       allLoaded.value = true;
       total.value = nextTotal;
@@ -504,21 +496,7 @@ async function loadGenreFacets(generation: number) {
 }
 
 async function fetchStatusItems(): Promise<MediaListResponse> {
-  const response = await getMediaByStatus(activeStatus.value, PAGE_SIZE);
-
-  if (Array.isArray(response)) {
-    return {
-      items: response,
-      total: response.length,
-    };
-  }
-
-  return (
-    response || {
-      items: [],
-      total: 0,
-    }
-  );
+  return await getMediaByStatus(activeStatus.value, PAGE_SIZE, page.value);
 }
 
 async function loadLibraries() {

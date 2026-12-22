@@ -158,6 +158,28 @@ func (c *Client) Genres(ctx context.Context, p ListParams) ([]string, error) {
 	return out.Genres, nil
 }
 
+// ListByStatus fetches one page of GET /api/v1/library/by-status.
+// Status uses the user's effective status (including derived show
+// statuses), unlike ListMedia, which only returns catalog filters.
+func (c *Client) ListByStatus(ctx context.Context, status string, page, pageSize int, libraryID string) (*MediaList, error) {
+	q := url.Values{}
+	q.Set("status", status)
+	if page >= 1 {
+		q.Set("page", strconv.Itoa(page))
+	}
+	if pageSize >= 1 {
+		q.Set("limit", strconv.Itoa(pageSize))
+	}
+	if libraryID != "" {
+		q.Set("library_id", libraryID)
+	}
+	var out MediaList
+	if err := c.call(ctx, http.MethodGet, "/api/v1/library/by-status", q, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // ContinueWatching fetches GET /api/v1/library/continue (bare array payload).
 // On this endpoint the JSON duration is the saved progress duration in
 // seconds, shadowing the catalog runtime (minutes) every other

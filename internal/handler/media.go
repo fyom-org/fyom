@@ -1235,7 +1235,16 @@ func (h *MediaHandler) GetByStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	items, total, err := h.statusRepo.GetItemsByStatus(r.Context(), userIDStr, status, limit, (page-1)*limit, middleware.GetAllowedLibraryIDs(r))
+	allowedIDs := middleware.GetAllowedLibraryIDs(r)
+	if libID := r.URL.Query().Get("library_id"); libID != "" {
+		if !middleware.IsLibraryAllowed(r, libID) {
+			response.ErrorCode(w, http.StatusNotFound, errors.CodeResourceNotFound, "")
+			return
+		}
+		allowedIDs = []string{libID}
+	}
+
+	items, total, err := h.statusRepo.GetItemsByStatus(r.Context(), userIDStr, status, limit, (page-1)*limit, allowedIDs)
 	if err != nil {
 		h.logger.Error("failed to get items by status", "user_id", userIDStr, "status", status, "err", err)
 		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")

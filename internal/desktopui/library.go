@@ -41,16 +41,19 @@ func (a *App) mediaGridCellHeight() float32 {
 }
 
 type libraryState struct {
-	query  *ui.Signal[string]
-	typeIx *ui.Signal[int]
-	genre  *ui.Signal[string]
-	sort   *ui.Signal[string]
-	items  *ui.Signal[[]client.MediaItem]
-	page   *ui.Signal[int]
-	total  *ui.Signal[int]
-	busy   *ui.Signal[bool]
-	errTxt *ui.Signal[string]
-	genres *ui.Signal[[]string]
+	query     *ui.Signal[string]
+	typeIx    *ui.Signal[int]
+	status    *ui.Signal[string]
+	genre     *ui.Signal[string]
+	sort      *ui.Signal[string]
+	library   *ui.Signal[string]
+	items     *ui.Signal[[]client.MediaItem]
+	page      *ui.Signal[int]
+	total     *ui.Signal[int]
+	busy      *ui.Signal[bool]
+	errTxt    *ui.Signal[string]
+	genres    *ui.Signal[[]string]
+	libraries *ui.Signal[[]client.Library]
 
 	// reloadPending records a filter change that arrived while a request
 	// was in flight; the next callback reruns the query with the latest
@@ -60,16 +63,19 @@ type libraryState struct {
 
 func (a *App) libraryPage() {
 	st := &libraryState{
-		query:  ui.NewSignal(""),
-		typeIx: ui.NewSignal(0),
-		genre:  ui.NewSignal(""),
-		sort:   ui.NewSignal("title_asc"),
-		items:  ui.NewSignalFunc[[]client.MediaItem](nil, nil),
-		page:   ui.NewSignal(0),
-		total:  ui.NewSignal(0),
-		busy:   ui.NewSignal(false),
-		errTxt: ui.NewSignal(""),
-		genres: ui.NewSignalFunc[[]string]([]string{""}, nil),
+		query:     ui.NewSignal(""),
+		typeIx:    ui.NewSignal(0),
+		status:    ui.NewSignal(""),
+		genre:     ui.NewSignal(""),
+		sort:      ui.NewSignal("title_asc"),
+		library:   ui.NewSignal(""),
+		items:     ui.NewSignalFunc[[]client.MediaItem](nil, nil),
+		page:      ui.NewSignal(0),
+		total:     ui.NewSignal(0),
+		busy:      ui.NewSignal(false),
+		errTxt:    ui.NewSignal(""),
+		genres:    ui.NewSignalFunc[[]string]([]string{""}, nil),
+		libraries: ui.NewSignalFunc[[]client.Library](nil, nil),
 	}
 	ctx := ui.Current()
 	params := func(page int) client.ListParams {
@@ -82,8 +88,15 @@ func (a *App) libraryPage() {
 		}
 		return client.ListParams{
 			Type: typ, Query: st.query.Peek(), Genre: st.genre.Peek(),
-			Sort: st.sort.Peek(), Page: page, PageSize: libraryPageSize,
+			LibraryID: st.library.Peek(),
+			Sort:      st.sort.Peek(), Page: page, PageSize: libraryPageSize,
 		}
+	}
+	fetchPage := func(page int) (*client.MediaList, error) {
+		if st.status.Peek() != "" {
+			return a.api.ListByStatus(context.Background(), st.status.Peek(), page, libraryPageSize, st.library.Peek())
+		}
+		return a.api.ListMedia(context.Background(), params(page))
 	}
 	var reload func()
 	reload = func() {
@@ -93,11 +106,10 @@ func (a *App) libraryPage() {
 		}
 		st.busy.Set(true)
 		st.reloadPending = false
-		p := params(1)
 		var list *client.MediaList
 		a.mutate(func() error {
 			var err error
-			list, err = a.api.ListMedia(context.Background(), p)
+			list, err = fetchPage(1)
 			return err
 		}, func(err error) {
 			if st.reloadPending {
@@ -122,11 +134,11 @@ func (a *App) libraryPage() {
 			return
 		}
 		st.busy.Set(true)
-		p := params(st.page.Peek() + 1)
+		nextPage := st.page.Peek() + 1
 		var list *client.MediaList
 		a.mutate(func() error {
 			var err error
-			list, err = a.api.ListMedia(context.Background(), p)
+			list, err = fetchPage(nextPage)
 			return err
 		}, func(err error) {
 			st.busy.Set(false)
@@ -140,7 +152,7 @@ func (a *App) libraryPage() {
 				return
 			}
 			st.items.Set(append(st.items.Peek(), list.Items...))
-			st.page.Set(p.Page)
+			st.page.Set(nextPage)
 		})
 	}
 	var genreList []string
@@ -153,10 +165,22 @@ func (a *App) libraryPage() {
 			st.genres.Set(append([]string{""}, genreList...))
 		}
 	})
+	var libraries []client.Library
+	a.mutate(func() error {
+		var err error
+		libraries, err = a.api.Libraries(context.Background())
+		return err
+	}, func(err error) {
+		if err == nil {
+			st.libraries.Set(libraries)
+		}
+	})
 	reload()
 	ui.Watch(st.typeIx.Get, func(_, _ int) { reload() })
+	ui.Watch(st.status.Get, func(_, _ string) { reload() })
 	ui.Watch(st.genre.Get, func(_, _ string) { reload() })
 	ui.Watch(st.sort.Get, func(_, _ string) { reload() })
+	ui.Watch(st.library.Get, func(_, _ string) { reload() })
 	var cancel func()
 	ui.Watch(st.query.Get, func(_, _ string) {
 		if cancel != nil {
@@ -180,37 +204,72 @@ func (a *App) libraryPage() {
 				}
 				return 280
 			}))
-			ui.Segmented(st.typeIx,
-				a.T("library.typeAll"), a.T("library.typeMovie"), a.T("library.typeShow")).Label("Type")
-			ui.SelectNamed(st.genre, st.genres, func(v string) string {
+			ui.Show(func() bool { return len(st.libraries.Get()) > 1 }, func() {
+				ids := []string{""}
+				for _, lib := range st.libraries.Get() {
+					ids = append(ids, lib.ID)
+				}
+				ui.SelectNamed(st.library, ids, func(v string) string {
+					if v == "" {
+						return a.T("library.allLibraries")
+					}
+					for _, lib := range st.libraries.Get() {
+						if lib.ID == v {
+							return lib.Name
+						}
+					}
+					return v
+				}).Label("Library").Style(s.Width(func() s.Length {
+					if a.compact() {
+						return s.Fill
+					}
+					return 170
+				}))
+			})
+			ui.SelectNamed(st.status, []string{"", "watching", "want_to_watch", "watched", "dropped"}, func(v string) string {
 				if v == "" {
-					return a.T("library.allGenres")
+					return a.T("library.typeAll")
 				}
-				return v
-			}).Label("Genre").Style(s.Width(func() s.Length {
+				return a.T("status." + v)
+			}).Label("Status").Style(s.Width(func() s.Length {
 				if a.compact() {
 					return s.Fill
 				}
-				return 180
+				return 160
 			}))
-			ui.SelectNamed(st.sort, []string{"title_asc", "year_desc", "year_asc", "rating_desc", "created_desc"}, func(v string) string {
-				switch v {
-				case "year_desc":
-					return a.T("library.sortYearDesc")
-				case "year_asc":
-					return a.T("library.sortYearAsc")
-				case "rating_desc":
-					return a.T("library.sortRatingDesc")
-				case "created_desc":
-					return a.T("library.sortRecent")
-				}
-				return a.T("library.sortTitleAsc")
-			}).Label("Sort").Style(s.Width(func() s.Length {
-				if a.compact() {
-					return s.Fill
-				}
-				return 170
-			}))
+			ui.Show(func() bool { return st.status.Get() == "" }, func() {
+				ui.Segmented(st.typeIx,
+					a.T("library.typeAll"), a.T("library.typeMovie"), a.T("library.typeShow")).Label("Type")
+				ui.SelectNamed(st.genre, st.genres, func(v string) string {
+					if v == "" {
+						return a.T("library.allGenres")
+					}
+					return v
+				}).Label("Genre").Style(s.Width(func() s.Length {
+					if a.compact() {
+						return s.Fill
+					}
+					return 180
+				}))
+				ui.SelectNamed(st.sort, []string{"title_asc", "year_desc", "year_asc", "rating_desc", "created_desc"}, func(v string) string {
+					switch v {
+					case "year_desc":
+						return a.T("library.sortYearDesc")
+					case "year_asc":
+						return a.T("library.sortYearAsc")
+					case "rating_desc":
+						return a.T("library.sortRatingDesc")
+					case "created_desc":
+						return a.T("library.sortRecent")
+					}
+					return a.T("library.sortTitleAsc")
+				}).Label("Sort").Style(s.Width(func() s.Length {
+					if a.compact() {
+						return s.Fill
+					}
+					return 170
+				}))
+			})
 		})
 		ui.Text(st.errTxt).Style(errorStyle)
 		ui.Show(func() bool { return st.busy.Get() && st.page.Get() > 0 }, func() {

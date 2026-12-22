@@ -434,6 +434,21 @@ func TestMediaAccess_GetByStatusFiltersForbiddenLibraries(t *testing.T) {
 	}
 	assert.True(t, ids[f.mediaAllowed], "allowed item must appear in by-status")
 	assert.False(t, ids[f.mediaDenied], "denied-library item must be filtered out of by-status")
+
+	// A library_id filter narrows the same endpoint to that library. The
+	// DTO does not expose library_id, so verify the allowed item is the
+	// only one returned.
+	rec = doReq(t, f.router, http.MethodGet,
+		"/api/v1/library/by-status?status=watching&library_id="+f.libAllowed, f.normalToken, "")
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+	require.Len(t, resp.Data.Items, 1)
+	assert.Equal(t, f.mediaAllowed, resp.Data.Items[0].ID)
+
+	// A library the user cannot access is indistinguishable from missing.
+	rec = doReq(t, f.router, http.MethodGet,
+		"/api/v1/library/by-status?status=watching&library_id="+f.libDenied, f.normalToken, "")
+	require.Equal(t, http.StatusNotFound, rec.Code)
 }
 
 // Scenario 8: GetContinueWatching filters out items from forbidden libraries.

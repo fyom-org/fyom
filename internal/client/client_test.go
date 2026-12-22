@@ -67,6 +67,16 @@ func fakeAPI(t *testing.T) http.Handler {
 			"total": 42, "page": 2, "page_size": 20, "total_pages": 3,
 		})
 	})
+	mux.HandleFunc("/api/v1/library/by-status", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("status") != "watching" || q.Get("page") != "2" || q.Get("limit") != "20" || q.Get("library_id") != "lib-1" {
+			t.Errorf("by-status query = %v", q)
+		}
+		writeEnvelope(w, 200, map[string]any{
+			"items": []map[string]any{{"id": "m1", "type": "movie", "title": "Film", "user_status": "watching"}},
+			"total": 21, "page": 2, "limit": 20,
+		})
+	})
 	mux.HandleFunc("/api/v1/media/m1/poster", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("PNGDATA"))
 	})
@@ -145,6 +155,17 @@ func TestListAndFetchBytes(t *testing.T) {
 
 // The detail fields the web UI renders (logo, dates, collection) must
 // survive decoding so the native UI can show them too.
+func TestListByStatusUsesPageAndLibrary(t *testing.T) {
+	c := NewInProcess(fakeAPI(t))
+	list, err := c.ListByStatus(context.Background(), "watching", 2, 20, "lib-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list.Total != 21 || len(list.Items) != 1 || list.Items[0].UserStatus != "watching" {
+		t.Fatalf("unexpected by-status list: %+v", list)
+	}
+}
+
 func TestMediaItemDetailFieldsDecode(t *testing.T) {
 	var item MediaItem
 	err := json.Unmarshal([]byte(`{

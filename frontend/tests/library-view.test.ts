@@ -103,6 +103,55 @@ describe('LibraryView presentation', () => {
     wrapper.unmount();
   });
 
+  it('loads every page of a status filter', async () => {
+    mockGet.mockImplementation((url: string, options?: { query?: Record<string, unknown> }) => {
+      if (url === '/library/genres') return Promise.resolve(envelope({ genres: [] }));
+      if (url === '/library/by-status') {
+        const page = Number(options?.query?.page ?? 1);
+        return Promise.resolve(
+          envelope({
+            items: [
+              {
+                id: `watching-${page}`,
+                type: 'movie',
+                title: `Watching ${page}`,
+                user_status: 'watching',
+              },
+            ],
+            total: 2,
+            page,
+            limit: 1,
+          })
+        );
+      }
+      return Promise.reject(new Error(`unexpected GET ${url}`));
+    });
+
+    const wrapper = await mountView();
+    const statusButtons = wrapper.findAll('.status-filter-group .filter-btn');
+    await statusButtons[1].trigger('click');
+    await flushPromises();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Watching 1');
+    expect(wrapper.find('.load-more-btn').exists()).toBe(true);
+    expect(mockGet).toHaveBeenCalledWith(
+      '/library/by-status',
+      expect.objectContaining({ query: expect.objectContaining({ status: 'watching', page: 1 }) })
+    );
+
+    await wrapper.find('.load-more-btn').trigger('click');
+    await flushPromises();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Watching 2');
+    expect(mockGet).toHaveBeenCalledWith(
+      '/library/by-status',
+      expect.objectContaining({ query: expect.objectContaining({ status: 'watching', page: 2 }) })
+    );
+    wrapper.unmount();
+  });
+
   it('renders localized sort options', async () => {
     const wrapper = await mountView();
     const text = wrapper.find('.sort-select').text();

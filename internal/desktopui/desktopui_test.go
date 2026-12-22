@@ -123,6 +123,10 @@ func (f *fakeAPI) ListMedia(_ context.Context, p client.ListParams) (*client.Med
 	return &client.MediaList{Items: items, Total: len(items), Page: p.Page, PageSize: libraryPageSize}, nil
 }
 
+func (f *fakeAPI) ListByStatus(context.Context, string, int, int, string) (*client.MediaList, error) {
+	return &client.MediaList{}, nil
+}
+
 func (f *fakeAPI) Genres(context.Context, client.ListParams) ([]string, error) {
 	return []string{"Drama"}, nil
 }

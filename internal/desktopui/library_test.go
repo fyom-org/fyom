@@ -11,13 +11,32 @@ import (
 
 type libraryPageAPI struct {
 	*fakeAPI
-	items        []client.MediaItem
-	total        int
-	libraryCalls int
-	block        chan struct{}
+	items          []client.MediaItem
+	statusItems    []client.MediaItem
+	libraries      []client.Library
+	total          int
+	libraryCalls   int
+	statusCalls    int
+	lastStatus     string
+	lastLibrary    string
+	lastStatusPage int
+	block          chan struct{}
+}
+
+func (f *libraryPageAPI) Libraries(context.Context) ([]client.Library, error) {
+	return f.libraries, nil
+}
+
+func (f *libraryPageAPI) ListByStatus(_ context.Context, status string, page, _ int, libraryID string) (*client.MediaList, error) {
+	f.statusCalls++
+	f.lastStatus = status
+	f.lastStatusPage = page
+	f.lastLibrary = libraryID
+	return &client.MediaList{Items: f.statusItems, Total: len(f.statusItems), Page: page, PageSize: libraryPageSize}, nil
 }
 
 func (f *libraryPageAPI) ListMedia(_ context.Context, p client.ListParams) (*client.MediaList, error) {
+	f.lastLibrary = p.LibraryID
 	// Dashboard's recently-added row also uses ListMedia, with a
 	// different page size. Count only the library page's requests.
 	if p.PageSize == libraryPageSize {
@@ -120,5 +139,61 @@ func TestLibraryFilterReloadCoalescesWhileBusy(t *testing.T) {
 	}
 	if fake.libraryCalls != 2 {
 		t.Errorf("library calls = %d, want 2 (initial + one coalesced reload)", fake.libraryCalls)
+	}
+}
+
+func TestLibraryStatusFilterUsesByStatus(t *testing.T) {
+	fake := &libraryPageAPI{
+		fakeAPI:     &fakeAPI{},
+		items:       []client.MediaItem{{ID: "m1", Type: "movie", Title: "Film One"}},
+		statusItems: []client.MediaItem{{ID: "m1", Type: "movie", Title: "Watching Film", UserStatus: "watching"}},
+		total:       1,
+	}
+	app := NewApp(fake, &MemoryTokenStore{})
+	tt := ui.NewTester(app.View, 1000, 760)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/library")
+	waitForText(t, tt, "Film One")
+	waitForText(t, tt, "Status")
+
+	clickWithScroll(t, tt, "Status")
+	waitForText(t, tt, "Watching")
+	if err := tt.Click("Watching"); err != nil {
+		t.Fatalf("choose status: %v", err)
+	}
+	waitFor(t, tt, "status request", func() bool { return fake.statusCalls >= 1 })
+	if fake.lastStatus != "watching" {
+		t.Errorf("status = %q, want watching", fake.lastStatus)
+	}
+	waitForText(t, tt, "Watching Film")
+}
+
+func TestLibrarySelectorShownOnlyWithMultipleLibraries(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		libs []client.Library
+		want bool
+	}{
+		{"single", []client.Library{{ID: "l1", Name: "Movies"}}, false},
+		{"multiple", []client.Library{{ID: "l1", Name: "Movies"}, {ID: "l2", Name: "Shows"}}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &libraryPageAPI{
+				fakeAPI:   &fakeAPI{},
+				items:     []client.MediaItem{{ID: "m1", Type: "movie", Title: "Film One"}},
+				total:     1,
+				libraries: tc.libs,
+			}
+			app := NewApp(fake, &MemoryTokenStore{})
+			tt := ui.NewTester(app.View, 1000, 760)
+			loginAs(t, tt, "alice", "secret")
+			app.router.Push("/library")
+			waitForText(t, tt, "Film One")
+			settle(tt, 20)
+			_, hasAllLibraries := tt.Find("All libraries")
+			if hasAllLibraries != tc.want {
+				t.Fatalf("library selector presence = %v, want %v; texts=%q", hasAllLibraries, tc.want, tt.Texts())
+			}
+		})
 	}
 }
