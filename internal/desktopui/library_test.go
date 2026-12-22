@@ -217,25 +217,36 @@ func TestLibraryLocalizedStatusPillsFitCompactPhone(t *testing.T) {
 			loginAs(t, tt, "alice", "secret")
 			app.locale.Set(tc.locale)
 			app.router.Push("/library")
-			for i, label := range tc.labels {
-				waitForText(t, tt, "Film "+string(rune('A'+i)))
-				waitForText(t, tt, label)
-			}
-			settle(tt, 30)
 
-			for i, label := range tc.labels {
-				card, ok := tt.Find("Film " + string(rune('A'+i)))
-				if !ok {
-					t.Fatalf("card for %q not found; texts=%q", label, tt.Texts())
+			// The grid re-renders while pages and locale changes settle.
+			// Resolve each title/status pair in the same frame so a status
+			// label is never paired with a stale or unrelated card.
+			var lastErr string
+			for range 200 {
+				missing := ""
+				for i, label := range tc.labels {
+					card, ok := tt.Find("Film " + string(rune('A'+i)))
+					if !ok {
+						missing = "card for " + label
+						break
+					}
+					status, ok := tt.Find(label)
+					if !ok {
+						missing = "status " + label
+						break
+					}
+					if status.X < card.X || status.X+status.W > card.X+card.W {
+						t.Errorf("status %q %v exceeds card width %v", label, status, card)
+					}
 				}
-				status, ok := tt.Find(label)
-				if !ok {
-					t.Fatalf("status %q not found; texts=%q", label, tt.Texts())
+				if missing == "" {
+					return
 				}
-				if status.X < card.X || status.X+status.W > card.X+card.W {
-					t.Errorf("status %q %v exceeds card width %v", label, status, card)
-				}
+				lastErr = missing
+				tt.Frame()
+				time.Sleep(2 * time.Millisecond)
 			}
+			t.Fatalf("%s not found; texts=%q", lastErr, tt.Texts())
 		})
 	}
 }
