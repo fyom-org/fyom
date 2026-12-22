@@ -8,6 +8,12 @@ do not promise stability.
 
 ## [Unreleased]
 
+### Added
+- Player (web and native): a picture aspect ratio selector offers Auto,
+  16:9, 4:3, 1:1 and 21:9. It lives in the web player's control bar and
+  in the native player's settings panel and phone sheet; Auto restores
+  the source picture ratio.
+
 ### Changed
 - Running sessions: a 401 on a foreground request now ends the session
   once and returns to the sign-in page with an expired-session notice,
