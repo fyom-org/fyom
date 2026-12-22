@@ -34,6 +34,8 @@ type fakeAPI struct {
 	fetchBytes func(url string) ([]byte, error)
 	// items, when set, replace fakeItems in list responses.
 	items []client.MediaItem
+	// continueItems, when set, replace the Continue Watching response.
+	continueItems []client.MediaItem
 
 	// counters for the admin mutations the read-only tests forbid
 	libraryDeletes, libraryItemDeletes, checkMissing, imports int
@@ -126,6 +128,9 @@ func (f *fakeAPI) Genres(context.Context, client.ListParams) ([]string, error) {
 }
 
 func (f *fakeAPI) ContinueWatching(context.Context) ([]client.MediaItem, error) {
+	if f.continueItems != nil {
+		return f.continueItems, nil
+	}
 	items := fakeItems()
 	items[0].Position = 30
 	items[0].Duration = new(600)
