@@ -84,7 +84,7 @@
           :class="['filter-btn', 'status-want', { active: activeStatus === STATUS_WANT }]"
           @click="setStatus(STATUS_WANT)"
         >
-          {{ $t('library.want') }}
+          {{ $t('library.wantToWatch') }}
         </button>
         <button
           type="button"

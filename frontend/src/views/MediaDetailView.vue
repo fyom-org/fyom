@@ -179,13 +179,16 @@
           </p>
 
           <section v-if="!userStore.isGuest" class="status-row" aria-label="Media status">
-            <span class="status-label">{{ $t('library.markAs') }}</span>
+            <span class="status-label">
+              {{ userStatus === STATUS_NONE ? $t('library.markAs') : $t('library.status') }}
+            </span>
             <button
               v-for="status in statusOptions"
               :key="status.value"
               type="button"
               class="status-btn"
               :class="[status.className, { active: userStatus === status.value }]"
+              :aria-pressed="userStatus === status.value"
               :disabled="statusSaving"
               @click="setStatus(status.value)"
             >
@@ -630,7 +633,7 @@ let fetchGeneration = 0;
 const statusOptions = computed<StatusOption[]>(() => [
   {
     value: STATUS_WANT,
-    label: t('library.want'),
+    label: t('library.wantToWatch'),
     className: 'want',
   },
   {

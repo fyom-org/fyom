@@ -124,16 +124,50 @@ describe('MediaCard continue-watching episode context', () => {
     expect(wrapper.find('.year').text()).toBe('2024');
   });
 
-  it('renders a localized status badge', async () => {
+  it('renders the status on its own line with a colored indicator', async () => {
     const wrapper = await mountCard({
       id: 'm1',
       type: 'movie',
       title: 'A Movie',
+      year: 2024,
       user_status: 'watching',
     });
 
-    expect(wrapper.find('.status-badge').text()).toBe('Watching');
-    expect(wrapper.find('.status-badge').classes()).toContain('status-watching');
+    const badge = wrapper.find('.status-badge');
+    expect(badge.text()).toBe('Watching');
+    expect(badge.classes()).toContain('status-watching');
+    expect(badge.find('.status-dot').exists()).toBe(true);
+    expect(wrapper.find('.meta-row .status-badge').exists()).toBe(false);
+    expect(wrapper.find('.status-line .status-badge').exists()).toBe(true);
+    expect(wrapper.find('.meta-row .year').text()).toBe('2024');
+  });
+
+  it('uses the localized want-to-watch label', async () => {
+    const wrapper = await mountCard({
+      id: 'm1',
+      type: 'movie',
+      title: 'A Movie',
+      user_status: 'want_to_watch',
+    });
+
+    expect(wrapper.find('.status-badge').text()).toBe('Want to watch');
+    expect(wrapper.find('.status-badge').classes()).toContain('status-want_to_watch');
+  });
+
+  it('keeps the status pill compact in compact mode', async () => {
+    const router = makeRouter();
+    router.push('/');
+    await router.isReady();
+    const wrapper = mount(MediaCard, {
+      props: {
+        item: { id: 'm1', type: 'movie', title: 'A Movie', user_status: 'watched' },
+        compact: true,
+      },
+      global: { plugins: [router, i18n] },
+    });
+
+    expect(wrapper.find('.media-card').classes()).toContain('compact');
+    expect(wrapper.find('.status-line .status-badge').text()).toBe('Watched');
   });
 
   it('omits the status badge for unset status', async () => {

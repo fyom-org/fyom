@@ -100,7 +100,16 @@ describe('LibraryView presentation', () => {
   it('renders a localized status badge and card title', async () => {
     const wrapper = await mountView();
     expect(wrapper.find('.media-card .title').text()).toBe('A Movie');
-    expect(wrapper.find('.media-card .status-badge').text()).toBe('Watching');
+    expect(wrapper.find('.media-card .status-line .status-badge').text()).toBe('Watching');
+    expect(wrapper.find('.media-card .status-dot').exists()).toBe(true);
+    expect(wrapper.find('.media-card .meta-row .status-badge').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('uses the same want-to-watch wording in the filter and card', async () => {
+    const wrapper = await mountView();
+    const statusButtons = wrapper.findAll('.status-filter-group .filter-btn');
+    expect(statusButtons[2].text()).toBe('Want to watch');
     wrapper.unmount();
   });
 

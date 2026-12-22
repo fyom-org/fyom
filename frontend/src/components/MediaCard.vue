@@ -30,8 +30,11 @@
             <span v-if="item.year" class="year">{{ item.year }}</span>
             <span v-if="item.type" class="type-badge">{{ typeLabel }}</span>
           </template>
-          <span v-if="statusLabel" :class="['status-badge', `status-${item.user_status}`]">
-            {{ statusLabel }}
+        </div>
+        <div v-if="statusLabel" class="status-line">
+          <span :class="['status-badge', `status-${item.user_status}`]">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span class="status-text">{{ statusLabel }}</span>
           </span>
         </div>
       </div>
@@ -293,15 +296,39 @@ const statusLabel = computed(() => {
   color: #777799;
 }
 
+.status-line {
+  display: flex;
+  margin-top: 5px;
+}
+
 .status-badge {
-  margin-left: auto;
-  padding: 2px 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 7px 2px 6px;
+  border: 1px solid rgb(0 0 0 / 18%);
   border-radius: 999px;
-  color: #fff;
+  color: #000;
   font-size: 11px;
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
+}
+
+.status-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+  opacity: 0.9;
+}
+
+.status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status-watching {
@@ -342,8 +369,18 @@ const statusLabel = computed(() => {
   padding: 1px 4px;
 }
 
+.media-card.compact .status-line {
+  margin-top: 3px;
+}
+
 .media-card.compact .status-badge {
-  padding: 1px 5px;
-  font-size: 11px;
+  gap: 4px;
+  padding: 1px 5px 1px 4px;
+  font-size: 10px;
+}
+
+.media-card.compact .status-dot {
+  width: 5px;
+  height: 5px;
 }
 </style>
