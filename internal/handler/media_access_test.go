@@ -63,7 +63,7 @@ type mediaAccessFixtures struct {
 // makeTokenForUser mints a JWT for an arbitrary user id/role. The existing
 // makeTestTokenWithRole hardcodes sub="test-user-id", which is insufficient for
 // tests that need two distinct users (normal + admin) in the same DB.
-func makeTokenForUser(secret, userID, username, role string) string {
+func makeTokenForUser(userID, username, role string) string {
 	claims := jwt.MapClaims{
 		"sub":      userID,
 		"username": username,
@@ -72,7 +72,7 @@ func makeTokenForUser(secret, userID, username, role string) string {
 		"exp":      time.Now().Add(24 * time.Hour).Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	s, _ := token.SignedString([]byte(secret))
+	s, _ := token.SignedString([]byte("test-secret"))
 	return s
 }
 
@@ -224,8 +224,8 @@ func setupMediaAccessRouter(t *testing.T) *mediaAccessFixtures {
 		router:       r,
 		db:           db,
 		signer:       signer,
-		normalToken:  makeTokenForUser("test-secret", "u-normal", "normal", "user"),
-		adminToken:   makeTokenForUser("test-secret", "u-admin", "admin", "admin"),
+		normalToken:  makeTokenForUser("u-normal", "normal", "user"),
+		adminToken:   makeTokenForUser("u-admin", "admin", "admin"),
 		libAllowed:   "lib-allowed",
 		libDenied:    "lib-denied",
 		mediaAllowed: "media-allowed",

@@ -64,8 +64,8 @@ func setupAdminUserRouter(t *testing.T) adminUserFixture {
 		router:     r,
 		users:      users,
 		libPerms:   libPerms,
-		adminToken: makeTokenForUser("test-secret", "admin-1", "alice", "admin"),
-		userToken:  makeTokenForUser("test-secret", "user-1", "bob", "user"),
+		adminToken: makeTokenForUser("admin-1", "alice", "admin"),
+		userToken:  makeTokenForUser("user-1", "bob", "user"),
 	}
 }
 

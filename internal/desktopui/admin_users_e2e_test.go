@@ -2,6 +2,7 @@ package desktopui
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -93,8 +94,11 @@ func TestAdminUsersEndToEnd(t *testing.T) {
 	}
 	if _, err := bobClient.AdminUsers(ctx); err == nil {
 		t.Fatal("regular user reached admin users API")
-	} else if apiErr, ok := err.(*client.APIError); !ok || apiErr.Status != 403 {
-		t.Fatalf("regular user admin error = %v", err)
+	} else {
+		var apiErr *client.APIError
+		if !errors.As(err, &apiErr) || apiErr.Status != 403 {
+			t.Fatalf("regular user admin error = %v", err)
+		}
 	}
 
 	// Update role and reset password through the native admin client.

@@ -255,7 +255,7 @@ func (a *App) libraryPage() {
 				}))
 			})
 			ui.Show(func() bool { return len(st.libraries.Get()) > 1 }, func() {
-				ids := []string{""}
+				ids := make([]string, 1, 1+len(st.libraries.Get()))
 				for _, lib := range st.libraries.Get() {
 					ids = append(ids, lib.ID)
 				}
