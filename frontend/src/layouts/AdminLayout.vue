@@ -60,6 +60,10 @@ const navItems = computed<AdminNavItem[]>(() => [
     to: '/admin/libraries',
   },
   {
+    label: t('nav.users'),
+    to: '/admin/users',
+  },
+  {
     label: t('nav.accessControl'),
     to: '/admin/permissions',
   },

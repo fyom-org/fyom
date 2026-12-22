@@ -104,6 +104,11 @@ const router = createRouter({
           component: () => import('@/views/admin/LibrariesView.vue'),
         },
         {
+          path: 'users',
+          name: 'AdminUsers',
+          component: () => import('@/views/admin/UsersView.vue'),
+        },
+        {
           path: 'media',
           name: 'AdminMedia',
           component: () => import('@/views/admin/MediaView.vue'),

@@ -158,6 +158,7 @@ func New(
 	systemHandler := handler.NewSystemHandler(settingRepo, authHandler.GetAuthService(), userRepo)
 	adminProviderHandler := handler.NewAdminProviderHandler(providerRepo, logger)
 	adminHandler := handler.NewAdminHandler(adminRepo, mediaRepo, settingRepo, libPermRepo, userRepo, db)
+	adminUserHandler := handler.NewAdminUserHandler(userRepo, libPermRepo)
 	adminLibHandler := handler.NewAdminLibraryHandler(libRepo, providerRepo, libPermRepo)
 	repairHandler := handler.NewRepairHandler(db, mediaRepo, libRepo, providerRepo)
 	diagHandler := handler.NewDiagHandler(db, FrontendAssetHash(web.Dist))
@@ -176,6 +177,7 @@ func New(
 		cfg,
 		userRepo,
 		adminHandler,
+		adminUserHandler,
 		adminLibHandler,
 		adminProviderHandler,
 		repairHandler,
@@ -281,6 +283,7 @@ func registerAdminRoutes(
 	cfg *config.Config,
 	userRepo *repository.UserRepository,
 	adminHandler *handler.AdminHandler,
+	adminUserHandler *handler.AdminUserHandler,
 	adminLibHandler *handler.AdminLibraryHandler,
 	adminProviderHandler *handler.AdminProviderHandler,
 	repairHandler *handler.RepairHandler,
@@ -309,6 +312,12 @@ func registerAdminRoutes(
 		r.Delete("/libraries/{id}/items", adminLibHandler.DeleteLibraryWithItems)
 		r.Post("/libraries/{id}/refresh", adminLibHandler.Refresh)
 		r.Post("/libraries/{id}/check-missing", adminLibHandler.CheckMissing)
+
+		r.Get("/users", adminUserHandler.List)
+		r.Post("/users", adminUserHandler.Create)
+		r.Put("/users/{id}", adminUserHandler.Update)
+		r.Put("/users/{id}/password", adminUserHandler.ResetPassword)
+		r.Delete("/users/{id}", adminUserHandler.Delete)
 
 		r.Get("/permissions", adminHandler.ListPermissions)
 		r.Put("/permissions", adminHandler.UpdatePermission)

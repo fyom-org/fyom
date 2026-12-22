@@ -369,3 +369,144 @@ func (r *UserRepository) SetDisabled(ctx context.Context, id string, disabled bo
 	_, err := r.db.ExecContext(ctx, `UPDATE users SET disabled = ?, updated_at = ? WHERE id = ?`, boolToInt(disabled), nowString(), id)
 	return err
 }
+
+// Admin user management sentinels. Handlers map these to user-facing
+// errors; the database guards stay here so concurrent admins cannot
+// remove the last active administrator.
+var (
+	ErrLastActiveAdmin = errors.New("last active admin")
+	ErrSystemUser      = errors.New("system-managed user")
+	ErrUserNotFound    = errors.New("user not found")
+)
+
+// ListForAdmin returns all users, including the singleton guest, ordered
+// with real accounts first and then by username. Password hashes are
+// deliberately excluded: admin management never needs them.
+func (r *UserRepository) ListForAdmin(ctx context.Context) ([]*model.User, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id, username, role, preferred_language, created_at, updated_at,
+		       oidc_issuer, oidc_subject, disabled, preferred_audio_langs,
+		       preferred_subtitle_langs
+		FROM users
+		ORDER BY CASE WHEN role = 'guest' THEN 1 ELSE 0 END, username
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	users := []*model.User{}
+	for rows.Next() {
+		var u model.User
+		var oidcIssuer, oidcSubject sql.NullString
+		var disabled int
+		if err := rows.Scan(
+			&u.ID, &u.Username, &u.Role, &u.PreferredLanguage,
+			&u.CreatedAt, &u.UpdatedAt, &oidcIssuer, &oidcSubject,
+			&disabled, &u.PreferredAudioLangs, &u.PreferredSubtitleLangs,
+		); err != nil {
+			return nil, err
+		}
+		u.OIDCIssuer = oidcIssuer.String
+		u.OIDCSubject = oidcSubject.String
+		u.Disabled = disabled != 0
+		users = append(users, &u)
+	}
+	return users, rows.Err()
+}
+
+// CountActiveAdmins returns the number of enabled admin accounts.
+func (r *UserRepository) CountActiveAdmins(ctx context.Context) (int, error) {
+	var count int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM users WHERE role = 'admin' AND disabled = 0`,
+	).Scan(&count)
+	return count, err
+}
+
+// UpdateAccess changes a user's role and disabled state. The guarded
+// UPDATE makes the last-active-admin rule atomic even when two admins
+// submit changes concurrently.
+func (r *UserRepository) UpdateAccess(ctx context.Context, id, role string, disabled bool) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE users
+		SET role = ?, disabled = ?, updated_at = ?
+		WHERE id = ? AND role <> 'guest'
+		  AND (
+			role <> 'admin' OR disabled = 1
+			OR (? = 'admin' AND ? = 0)
+			OR (SELECT COUNT(*) FROM users WHERE role = 'admin' AND disabled = 0) > 1
+		  )
+	`, role, boolToInt(disabled), nowString(), id, role, boolToInt(disabled))
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		return nil
+	}
+
+	u, err := r.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if u == nil {
+		return ErrUserNotFound
+	}
+	if u.Role == model.RoleGuest {
+		return ErrSystemUser
+	}
+	return ErrLastActiveAdmin
+}
+
+// DeleteManagedUser removes a user and all user-owned rows in one
+// transaction. The final DELETE is guarded so a concurrent admin change
+// cannot leave the system without an active administrator.
+func (r *UserRepository) DeleteManagedUser(ctx context.Context, id string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var role string
+	err = tx.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, id).Scan(&role)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrUserNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if role == model.RoleGuest {
+		return ErrSystemUser
+	}
+
+	for _, table := range []string{"watch_progress", "user_media_status", "library_permissions"} {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id = ?`, id); err != nil {
+			return err
+		}
+	}
+
+	res, err := tx.ExecContext(ctx, `
+		DELETE FROM users
+		WHERE id = ? AND role <> 'guest'
+		  AND (
+			role <> 'admin' OR disabled = 1
+			OR (SELECT COUNT(*) FROM users WHERE role = 'admin' AND disabled = 0) > 1
+		  )
+	`, id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrLastActiveAdmin
+	}
+	return tx.Commit()
+}
