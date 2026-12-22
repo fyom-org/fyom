@@ -121,6 +121,8 @@ export interface MediaItem {
   provider_id?: string;
   parent_id?: string;
   show_id?: string;
+  /** Parent show title, on continue-watching episode payloads. */
+  show_title?: string;
   language?: string;
   season?: number;
   episode?: number;

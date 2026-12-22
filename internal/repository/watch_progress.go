@@ -23,9 +23,10 @@ type WatchProgress struct {
 // MediaItemWithProgress joins media_items with watch_progress.
 type MediaItemWithProgress struct {
 	model.MediaItem
-	Position int  `db:"position"`
-	Duration int  `db:"duration"`
-	Finished bool `db:"finished"`
+	Position  int    `db:"position"`
+	Duration  int    `db:"duration"`
+	Finished  bool   `db:"finished"`
+	ShowTitle string `db:"show_title"`
 }
 
 // UpsertProgress inserts or updates watch progress for a user/media pair.
@@ -62,9 +63,11 @@ func (r *MediaRepository) GetProgress(ctx context.Context, userID, mediaItemID s
 // allowedLibraryIDs: nil means no filter (admin), non-empty filters by m.library_id IN (...).
 func (r *MediaRepository) GetContinueWatching(ctx context.Context, userID string, limit int, allowedLibraryIDs []string) ([]MediaItemWithProgress, error) {
 	query := "SELECT " + PrefixedMediaColumns("m") + `,
-		w.position, w.duration, w.finished
+		w.position, w.duration, w.finished,
+		COALESCE(parent.title, '') AS show_title
 		FROM watch_progress w
 		JOIN media_items m ON m.id = w.media_item_id
+		LEFT JOIN media_items parent ON parent.id = m.parent_id AND parent.library_id = m.library_id
 		WHERE w.user_id = ? AND w.finished = 0 AND w.position > 0`
 	args := []interface{}{userID}
 
@@ -124,7 +127,7 @@ func (r *MediaRepository) GetContinueWatching(ctx context.Context, userID string
 			&subtitleLanguages, &aired, &logoPath, &language, &countryCode, &customRating,
 			&collectionNumber, &endDate, &releaseDate, &displayOrder, &originalTitle,
 			&userRating, &dateAdded, &lastPlayed, &playcount, &versionGroupID, &versionLabel, &versionIsDefault, &ratings, &importSignature,
-			&item.Position, &item.Duration, &item.Finished,
+			&item.Position, &item.Duration, &item.Finished, &item.ShowTitle,
 		); err != nil {
 			return nil, err
 		}

@@ -164,8 +164,9 @@ type MediaItem struct {
 	Versions          []MediaVersion    `json:"versions,omitempty"`
 
 	// Continue-watching payloads only (GET /library/continue).
-	Position int  `json:"position,omitempty"`
-	Finished bool `json:"finished,omitempty"`
+	Position  int    `json:"position,omitempty"`
+	Finished  bool   `json:"finished,omitempty"`
+	ShowTitle string `json:"show_title,omitempty"`
 }
 
 // Poster returns the presigned poster URL or "".

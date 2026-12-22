@@ -889,9 +889,10 @@ func (h *MediaHandler) GetContinueWatching(w http.ResponseWriter, r *http.Reques
 	// Return items with progress embedded
 	type progressItem struct {
 		MediaItemResponse
-		Position int  `json:"position"`
-		Duration int  `json:"duration"`
-		Finished bool `json:"finished"`
+		Position  int    `json:"position"`
+		Duration  int    `json:"duration"`
+		Finished  bool   `json:"finished"`
+		ShowTitle string `json:"show_title,omitempty"`
 	}
 	progressItems := make([]progressItem, len(items))
 	for i := range items {
@@ -901,6 +902,7 @@ func (h *MediaHandler) GetContinueWatching(w http.ResponseWriter, r *http.Reques
 			Position:          items[i].Position,
 			Duration:          items[i].Duration,
 			Finished:          items[i].Finished,
+			ShowTitle:         items[i].ShowTitle,
 		}
 	}
 

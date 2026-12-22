@@ -104,7 +104,11 @@ func (a *App) continueCard(item client.MediaItem) {
 				)
 			})
 		})
-		ui.Text(item.Title).Style(s.FontWeight(s.Bold), s.MaxLines(1))
+		title := item.Title
+		if item.Type == "episode" && item.ShowTitle != "" {
+			title = item.ShowTitle
+		}
+		ui.Text(title).Style(s.FontWeight(s.Bold), s.MaxLines(1))
 		if line := a.continueMeta(item, dur); line != "" {
 			ui.Text(line).Style(smallMuted, s.MaxLines(1))
 		}
@@ -125,12 +129,16 @@ func (a *App) continueArtwork(url string) {
 }
 
 // continueMeta is the secondary line under a Continue Watching title:
-// episode number plus remaining time, or movie year plus remaining time.
+// episode number, episode title and remaining time, or movie year and
+// remaining time.
 func (a *App) continueMeta(item client.MediaItem, dur int) string {
-	parts := make([]string, 0, 2)
+	parts := make([]string, 0, 3)
 	if item.Type == "episode" {
 		if code := episodeCode(item.Season, item.Episode); code != "" {
 			parts = append(parts, code)
+		}
+		if item.ShowTitle != "" {
+			parts = append(parts, item.Title)
 		}
 	} else if y := yearText(&item); y != "" {
 		parts = append(parts, y)

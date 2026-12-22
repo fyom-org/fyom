@@ -23,10 +23,13 @@
         </div>
       </div>
       <div class="info">
-        <span class="title">{{ item.title }}</span>
+        <span class="title">{{ displayTitle }}</span>
         <div class="meta-row">
-          <span v-if="item.year" class="year">{{ item.year }}</span>
-          <span v-if="item.type" class="type-badge">{{ item.type }}</span>
+          <span v-if="episodeLabel" class="episode-label">{{ episodeLabel }}</span>
+          <template v-else>
+            <span v-if="item.year" class="year">{{ item.year }}</span>
+            <span v-if="item.type" class="type-badge">{{ item.type }}</span>
+          </template>
         </div>
       </div>
     </div>
@@ -37,6 +40,7 @@
 import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { resolveResourceUrl } from '@/lib/runtime/resource';
+import { formatEpisodeCode } from '@/lib/episodeNavigation';
 
 const props = defineProps<{
   item: {
@@ -48,6 +52,9 @@ const props = defineProps<{
     position?: number;
     duration?: number;
     user_status?: string;
+    season?: number;
+    episode?: number;
+    show_title?: string;
   };
   libraryName?: string;
 }>();
@@ -70,6 +77,16 @@ const play = () => {
 const progressPercent = computed(() => {
   if (!props.item.position || !props.item.duration) return 0;
   return Math.min((props.item.position / props.item.duration) * 100, 100);
+});
+
+// Continue Watching shows the parent show's title with the episode code
+// and episode title beneath it; other rows keep the media title.
+const displayTitle = computed(() =>
+  props.item.type === 'episode' && props.item.show_title ? props.item.show_title : props.item.title
+);
+const episodeLabel = computed(() => {
+  if (props.item.type !== 'episode' || !props.item.show_title) return '';
+  return [formatEpisodeCode(props.item), props.item.title].filter(Boolean).join(' · ');
 });
 </script>
 
@@ -208,9 +225,17 @@ const progressPercent = computed(() => {
   margin-top: 2px;
 }
 
-.year {
+.year,
+.episode-label {
   font-size: var(--font-size-sm);
   color: #777799;
+}
+
+.episode-label {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .type-badge {

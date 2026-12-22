@@ -447,6 +447,7 @@ func TestMediaAccess_ContinueWatchingFiltersForbiddenLibraries(t *testing.T) {
 	// Seed unfinished progress on both an allowed and a denied item.
 	require.NoError(t, mediaRepo.UpsertProgress(ctx, "u-normal", f.mediaAllowed, 50, 200, false))
 	require.NoError(t, mediaRepo.UpsertProgress(ctx, "u-normal", f.mediaDenied, 50, 200, false))
+	require.NoError(t, mediaRepo.UpsertProgress(ctx, "u-normal", f.episodeOK, 50, 200, false))
 
 	rec := doReq(t, f.router, http.MethodGet, "/api/v1/library/continue", f.normalToken, "")
 	require.Equal(t, http.StatusOK, rec.Code)
@@ -465,6 +466,12 @@ func TestMediaAccess_ContinueWatchingFiltersForbiddenLibraries(t *testing.T) {
 	}
 	assert.True(t, ids[f.mediaAllowed], "allowed item with progress must appear in continue-watching")
 	assert.False(t, ids[f.mediaDenied], "denied-library item must be filtered out of continue-watching")
+	assert.True(t, ids[f.episodeOK], "allowed episode with progress must appear in continue-watching")
+	for _, it := range resp.Data {
+		if id, _ := it["id"].(string); id == f.episodeOK {
+			assert.Equal(t, "Allowed Show", it["show_title"], "episode must carry its parent show title")
+		}
+	}
 }
 
 // ─── Job endpoint ────────────────────────────────────────────────────────────

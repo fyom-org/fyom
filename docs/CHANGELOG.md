@@ -15,6 +15,11 @@ do not promise stability.
   the source picture ratio.
 
 ### Changed
+- Dashboard Continue Watching: the native UI now uses a horizontal,
+  touch-friendly card strip with artwork, progress and remaining time.
+  Web and native episodes show their parent show title, episode code
+  and episode title; the `/library/continue` response now includes
+  `show_title`.
 - Running sessions: a 401 on a foreground request now ends the session
   once and returns to the sign-in page with an expired-session notice,
   preserving the current page as the post-login destination and

@@ -171,6 +171,22 @@ func TestMediaItemDetailFieldsDecode(t *testing.T) {
 	}
 }
 
+func TestMediaItemContinueShowTitleDecode(t *testing.T) {
+	var item MediaItem
+	if err := json.Unmarshal([]byte(`{
+		"id":"ep1","type":"episode","title":"The Second Episode",
+		"show_id":"show1","show_title":"A Show","season":1,"episode":2,
+		"position":60,"duration":1200
+	}`), &item); err != nil {
+		t.Fatal(err)
+	}
+	if item.ShowTitle != "A Show" || item.Season == nil || *item.Season != 1 ||
+		item.Episode == nil || *item.Episode != 2 || item.Position != 60 ||
+		item.Duration == nil || *item.Duration != 1200 {
+		t.Fatalf("continue-watching fields not decoded: %+v", item)
+	}
+}
+
 func TestRemoteTransport(t *testing.T) {
 	srv := httptest.NewServer(fakeAPI(t))
 	defer srv.Close()
