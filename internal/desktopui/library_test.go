@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/fyom-org/fyom/internal/client"
 )
@@ -48,6 +49,29 @@ func (f *libraryPageAPI) ListMedia(_ context.Context, p client.ListParams) (*cli
 		}
 	}
 	return &client.MediaList{Items: f.items, Total: f.total, Page: 1, PageSize: libraryPageSize}, nil
+}
+
+func TestStatusColorsMatchSharedWebPalette(t *testing.T) {
+	for _, tc := range []struct {
+		status string
+		hex    string
+	}{
+		{"watching", "#6c63ff"},
+		{"want_to_watch", "#2196f3"},
+		{"watched", "#4caf50"},
+		{"dropped", "#ff6b6b"},
+	} {
+		t.Run(tc.status, func(t *testing.T) {
+			bg, fg := statusColors(tc.status)
+			want := s.Hex(tc.hex)
+			if bg.R != want.R || bg.G != want.G || bg.B != want.B {
+				t.Errorf("background = %#v, want %s", bg, tc.hex)
+			}
+			if fg.R != 0 || fg.G != 0 || fg.B != 0 {
+				t.Errorf("foreground = %#v, want dark text", fg)
+			}
+		})
+	}
 }
 
 func TestLibraryGridCardsAndStatusBadge(t *testing.T) {
@@ -109,6 +133,106 @@ func TestLibraryGridCellHeightFitsContent(t *testing.T) {
 			}
 			if status.Y+status.H > card.Y+card.H {
 				t.Errorf("status badge %v exceeds card %v", status, card)
+			}
+			if status.X < card.X || status.X+status.W > card.X+card.W {
+				t.Errorf("status badge %v exceeds card width %v", status, card)
+			}
+			meta, ok := tt.Find("2024 · Movie")
+			if !ok {
+				t.Fatalf("metadata not found; texts=%q", tt.Texts())
+			}
+			if status.Y < meta.Y+meta.H {
+				t.Errorf("status badge %v overlaps metadata %v", status, meta)
+			}
+		})
+	}
+}
+
+func TestLibraryCompactCardKeepsStatusPill(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		width   float32
+		density string
+	}{
+		{"desktop compact", 1000, libraryDensityCompact},
+		{"phone compact", 390, libraryDensityCompact},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app := NewApp(&libraryPageAPI{
+				fakeAPI: &fakeAPI{},
+				items: []client.MediaItem{
+					{ID: "m1", Type: "movie", Title: "Film One", Year: new(2024), UserStatus: "want_to_watch"},
+				},
+				total: 1,
+			}, &MemoryTokenStore{})
+			app.SetPreferencesStore(&MemoryPreferencesStore{
+				Prefs: LibraryPreferences{LibraryDensity: tc.density},
+			})
+			tt := ui.NewTester(app.View, tc.width, 900)
+			loginAs(t, tt, "alice", "secret")
+			app.router.Push("/library")
+			waitForText(t, tt, "Want to watch")
+			settle(tt, 30)
+
+			card, ok := tt.Find("Film One")
+			if !ok {
+				t.Fatalf("card not found; texts=%q", tt.Texts())
+			}
+			status, ok := tt.Find("Want to watch")
+			if !ok {
+				t.Fatalf("status not found; texts=%q", tt.Texts())
+			}
+			if status.X < card.X || status.X+status.W > card.X+card.W {
+				t.Errorf("status badge %v exceeds card width %v", status, card)
+			}
+		})
+	}
+}
+
+func TestLibraryLocalizedStatusPillsFitCompactPhone(t *testing.T) {
+	cases := []struct {
+		locale   string
+		statuses []string
+		labels   []string
+	}{
+		{"en", []string{"watching", "want_to_watch", "watched", "dropped"}, []string{"Watching", "Want to watch", "Watched", "Dropped"}},
+		{"zh", []string{"watching", "want_to_watch", "watched", "dropped"}, []string{"在看", "想看", "已看", "弃剧"}},
+		{"ja", []string{"watching", "want_to_watch", "watched", "dropped"}, []string{"視聴中", "見たい", "視聴済み", "中止"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.locale, func(t *testing.T) {
+			items := make([]client.MediaItem, 0, len(tc.statuses))
+			for i, status := range tc.statuses {
+				items = append(items, client.MediaItem{
+					ID: "m" + string(rune('1'+i)), Type: "movie",
+					Title: "Film " + string(rune('A'+i)), Year: new(2024), UserStatus: status,
+				})
+			}
+			app := NewApp(&libraryPageAPI{fakeAPI: &fakeAPI{}, items: items, total: len(items)}, &MemoryTokenStore{})
+			app.SetPreferencesStore(&MemoryPreferencesStore{
+				Prefs: LibraryPreferences{LibraryDensity: libraryDensityCompact},
+			})
+			tt := ui.NewTester(app.View, 390, 844)
+			loginAs(t, tt, "alice", "secret")
+			app.locale.Set(tc.locale)
+			app.router.Push("/library")
+			for _, label := range tc.labels {
+				waitForText(t, tt, label)
+			}
+			settle(tt, 30)
+
+			for i, label := range tc.labels {
+				card, ok := tt.Find("Film " + string(rune('A'+i)))
+				if !ok {
+					t.Fatalf("card for %q not found; texts=%q", label, tt.Texts())
+				}
+				status, ok := tt.Find(label)
+				if !ok {
+					t.Fatalf("status %q not found; texts=%q", label, tt.Texts())
+				}
+				if status.X < card.X || status.X+status.W > card.X+card.W {
+					t.Errorf("status %q %v exceeds card width %v", label, status, card)
+				}
 			}
 		})
 	}

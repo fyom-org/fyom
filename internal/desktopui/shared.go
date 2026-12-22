@@ -256,9 +256,9 @@ func (a *App) logoView(url, fallback string) {
 // status badges as the comfortable Web and native cards.
 func (a *App) mediaCell(item client.MediaItem, compact bool) {
 	m := item
-	gap, titleSize, metaSize, badgePad := float32(6), float32(13), float32(12), float32(2)
+	gap, titleSize, metaSize := float32(6), float32(13), float32(12)
 	if compact {
-		gap, titleSize, metaSize, badgePad = 4, 12, 11, 1
+		gap, titleSize, metaSize = 4, 12, 11
 	}
 	metaStyle := s.Of(s.FontSize(metaSize), s.TextColor(s.Palette.TextMuted))
 	ui.Column().Style(s.Gap(gap), s.MinWidth(0), s.Width(s.Fill)).Children(func() {
@@ -266,29 +266,50 @@ func (a *App) mediaCell(item client.MediaItem, compact bool) {
 		ui.Text(m.Title).Style(s.FontSize(titleSize), s.FontWeight(s.Bold), s.MaxLines(1))
 		ui.Text(a.cardMetaLine(&m)).Style(metaStyle)
 		if st := m.UserStatus; st != "" && st != "none" {
-			mediaStatusBadge(a.T("status."+st), st, badgePad)
+			mediaStatusBadge(a.T("status."+st), st, compact)
 		}
 	})
 }
 
-// mediaStatusBadge is the compact colored status label used on media
-// cards. Unknown statuses fall back to a neutral badge rather than
-// leaking a raw status key.
-func mediaStatusBadge(label, status string, verticalPad float32) {
-	bg := s.Palette.Surface
-	fg := s.Palette.TextMuted
+// statusColors maps the shared Web status colors to a badge background
+// and a dark, readable foreground. Unknown statuses stay neutral.
+func statusColors(status string) (s.Color, s.Color) {
 	switch status {
 	case "watching":
-		bg, fg = s.Hex("#6c63ff"), s.RGB(255, 255, 255)
+		return s.Hex("#6c63ff"), s.RGB(0, 0, 0)
 	case "want_to_watch":
-		bg, fg = s.Hex("#2196f3"), s.RGB(255, 255, 255)
+		return s.Hex("#2196f3"), s.RGB(0, 0, 0)
 	case "watched":
-		bg, fg = s.Hex("#4caf50"), s.RGB(255, 255, 255)
+		return s.Hex("#4caf50"), s.RGB(0, 0, 0)
 	case "dropped":
-		bg, fg = s.Hex("#ff6b6b"), s.RGB(255, 255, 255)
+		return s.Hex("#ff6b6b"), s.RGB(0, 0, 0)
+	default:
+		return s.Palette.Surface, s.Palette.TextMuted
 	}
-	ui.Box().Style(s.AlignSelf(s.Start), s.Radius(4), s.Padding(verticalPad, 6), s.Background(bg)).Children(func() {
-		ui.Text(label).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(fg), s.MaxLines(1))
+}
+
+// mediaStatusBadge is the compact colored status pill used on media
+// cards. It mirrors the Web card: dot + localized label, on its own line
+// and with dark text over the shared status colors.
+func mediaStatusBadge(label, status string, compact bool) {
+	bg, fg := statusColors(status)
+	verticalPad, fontSize, dotSize, gap := float32(2), float32(11), float32(6), float32(5)
+	if compact {
+		verticalPad, fontSize, dotSize, gap = 1, 10, 5, 4
+	}
+	ui.Row().Style(
+		s.AlignSelf(s.Start), s.Align(s.Center), s.Gap(gap), s.Radius(999),
+		s.MaxWidth(s.Percent(100)), s.Padding(verticalPad, 7, verticalPad, 6),
+		s.BorderWidth(1), s.BorderColor(s.RGBA(0, 0, 0, 0.18)), s.Background(bg),
+	).Children(func() {
+		ui.Box().Style(
+			s.Width(dotSize), s.Height(dotSize), s.Radius(999),
+			s.NoShrink(true), s.Background(fg),
+		)
+		ui.Text(label).Style(
+			s.FontSize(fontSize), s.FontWeight(s.Bold), s.TextColor(fg),
+			s.MaxLines(1), s.Ellipsis("…"), s.MinWidth(0),
+		)
 	})
 }
 
