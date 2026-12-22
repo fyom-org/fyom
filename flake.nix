@@ -141,6 +141,7 @@
             cairo
             atk
             harfbuzz
+            pango
 
             # WebKitGTK / networking / native integration
             webkitgtk_6_0
