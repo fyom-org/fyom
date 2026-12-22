@@ -99,6 +99,7 @@ func tabIndex(path string) int {
 func (a *App) adminPage() {
 	entries := []struct{ label, path string }{
 		{a.T("admin.libraries"), "/admin/libraries"},
+		{a.T("admin.users"), "/admin/users"},
 		{a.T("admin.media"), "/admin/media"},
 		{a.T("admin.missing"), "/admin/missing"},
 		{a.T("admin.permissions"), "/admin/permissions"},

@@ -58,6 +58,7 @@ func TestLANAdminPagesAreReadOnly(t *testing.T) {
 		route string
 		title string
 	}{
+		{"/admin/users", "Users"},
 		{"/admin/libraries", "Libraries"},
 		{"/admin/media", "Media"},
 		{"/admin/missing", "Missing"},

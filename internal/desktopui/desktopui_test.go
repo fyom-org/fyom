@@ -299,6 +299,21 @@ func (f *fakeAPI) AdminSetPermissionsBatch(context.Context, []client.PermissionU
 	f.permBatch++
 	return nil
 }
+func (f *fakeAPI) AdminUsers(context.Context) ([]client.AdminUser, error) {
+	return []client.AdminUser{
+		{ID: "u0", Username: "admin", Role: "admin", Current: true, CreatedAt: "2026-01-01T00:00:00Z"},
+		{ID: "u1", Username: "alice", Role: "user", CreatedAt: "2026-01-02T00:00:00Z"},
+		{ID: "guest", Username: "guest", Role: "guest", Disabled: true, CreatedAt: "2026-01-01T00:00:00Z"},
+	}, nil
+}
+func (f *fakeAPI) AdminCreateUser(context.Context, client.AdminUserCreate) (*client.AdminUser, error) {
+	return &client.AdminUser{ID: "u9", Username: "newbie", Role: "user"}, nil
+}
+func (f *fakeAPI) AdminUpdateUser(_ context.Context, id string, in client.AdminUserUpdate) (*client.AdminUser, error) {
+	return &client.AdminUser{ID: id, Username: "alice", Role: in.Role, Disabled: in.Disabled}, nil
+}
+func (f *fakeAPI) AdminResetUserPassword(context.Context, string, string) error { return nil }
+func (f *fakeAPI) AdminDeleteUser(context.Context, string) error                { return nil }
 
 type fakeResolver struct {
 	src  string

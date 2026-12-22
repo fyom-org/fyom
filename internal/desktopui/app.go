@@ -71,6 +71,11 @@ type API interface {
 	AdminPermissions(ctx context.Context) ([]client.PermissionEntry, error)
 	AdminSetPermission(ctx context.Context, userID, libraryID string, canView bool) error
 	AdminSetPermissionsBatch(ctx context.Context, updates []client.PermissionUpdate) error
+	AdminUsers(ctx context.Context) ([]client.AdminUser, error)
+	AdminCreateUser(ctx context.Context, in client.AdminUserCreate) (*client.AdminUser, error)
+	AdminUpdateUser(ctx context.Context, id string, in client.AdminUserUpdate) (*client.AdminUser, error)
+	AdminResetUserPassword(ctx context.Context, id, password string) error
+	AdminDeleteUser(ctx context.Context, id string) error
 }
 
 var _ API = (*client.Client)(nil)
@@ -564,6 +569,7 @@ func (a *App) sidebar() {
 			if u := a.user.Get(); u != nil && u.IsAdmin() {
 				ui.SidebarSection(a.T("admin.title"), ui.NewSignal(true), func() {
 					ui.SidebarItem("/admin/libraries", nil, a.T("admin.libraries"))
+					ui.SidebarItem("/admin/users", nil, a.T("admin.users"))
 					ui.SidebarItem("/admin/media", nil, a.T("admin.media"))
 					ui.SidebarItem("/admin/missing", nil, a.T("admin.missing"))
 					ui.SidebarItem("/admin/permissions", nil, a.T("admin.permissions"))
@@ -627,6 +633,9 @@ func (a *App) page(r *ui.Route) {
 	case r.Match("/admin/libraries"):
 		r.Title(a.T("admin.libraries"))
 		a.adminLibrariesPage()
+	case r.Match("/admin/users"):
+		r.Title(a.T("admin.users"))
+		a.adminUsersPage()
 	case r.Match("/admin/media"):
 		r.Title(a.T("admin.media"))
 		a.adminMediaPage()

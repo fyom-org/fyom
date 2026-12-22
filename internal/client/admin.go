@@ -9,6 +9,73 @@ import (
 	"strconv"
 )
 
+// AdminUser mirrors the admin user-management payload. It intentionally
+// has no password field; OIDC is reported as a boolean only.
+type AdminUser struct {
+	ID                string `json:"id"`
+	Username          string `json:"username"`
+	Role              string `json:"role"`
+	Disabled          bool   `json:"disabled"`
+	PreferredLanguage string `json:"preferred_language"`
+	OIDC              bool   `json:"oidc"`
+	Current           bool   `json:"current"`
+	CreatedAt         string `json:"created_at"`
+	UpdatedAt         string `json:"updated_at"`
+}
+
+// AdminUserCreate is the create-user request body.
+type AdminUserCreate struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+	Role     string `json:"role"`
+}
+
+// AdminUserUpdate is the role/disabled request body.
+type AdminUserUpdate struct {
+	Role     string `json:"role"`
+	Disabled bool   `json:"disabled"`
+}
+
+// AdminUsers fetches GET /api/v1/admin/users.
+func (c *Client) AdminUsers(ctx context.Context) ([]AdminUser, error) {
+	var out []AdminUser
+	if err := c.call(ctx, http.MethodGet, "/api/v1/admin/users", nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// AdminCreateUser creates a local user.
+func (c *Client) AdminCreateUser(ctx context.Context, in AdminUserCreate) (*AdminUser, error) {
+	var out AdminUser
+	if err := c.call(ctx, http.MethodPost, "/api/v1/admin/users", nil, in, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// AdminUpdateUser changes a user's role or disabled state.
+func (c *Client) AdminUpdateUser(ctx context.Context, id string, in AdminUserUpdate) (*AdminUser, error) {
+	var out AdminUser
+	path := "/api/v1/admin/users/" + url.PathEscape(id)
+	if err := c.call(ctx, http.MethodPut, path, nil, in, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// AdminResetUserPassword resets a local user's password.
+func (c *Client) AdminResetUserPassword(ctx context.Context, id, password string) error {
+	path := "/api/v1/admin/users/" + url.PathEscape(id) + "/password"
+	return c.call(ctx, http.MethodPut, path, nil, map[string]string{"password": password}, nil)
+}
+
+// AdminDeleteUser permanently deletes a user and their per-user state.
+func (c *Client) AdminDeleteUser(ctx context.Context, id string) error {
+	path := "/api/v1/admin/users/" + url.PathEscape(id)
+	return c.call(ctx, http.MethodDelete, path, nil, nil, nil)
+}
+
 // AdminStats mirrors repository.AdminStats.
 type AdminStats struct {
 	Library struct {

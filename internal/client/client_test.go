@@ -83,6 +83,61 @@ func fakeAPI(t *testing.T) http.Handler {
 	mux.HandleFunc("/api/v1/media/m1/status", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
+	mux.HandleFunc("/api/v1/admin/users", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			writeEnvelope(w, http.StatusOK, []map[string]any{{
+				"id": "u1", "username": "alice", "role": "user",
+				"disabled": false, "oidc": true, "current": false,
+				"created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
+			}})
+		case http.MethodPost:
+			var body AdminUserCreate
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Errorf("create body: %v", err)
+			}
+			if body.Username != "bob" || body.Password != "secret123" || body.Role != "user" {
+				t.Errorf("create body = %+v", body)
+			}
+			writeEnvelope(w, http.StatusCreated, map[string]any{"id": "u2", "username": body.Username, "role": body.Role})
+		default:
+			t.Errorf("method %s", r.Method)
+		}
+	})
+	mux.HandleFunc("/api/v1/admin/users/", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/admin/users/u1":
+			switch r.Method {
+			case http.MethodPut:
+				var body AdminUserUpdate
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Errorf("update body: %v", err)
+				}
+				if body.Role != "admin" || !body.Disabled {
+					t.Errorf("update body = %+v", body)
+				}
+				writeEnvelope(w, http.StatusOK, map[string]any{"id": "u1", "username": "alice", "role": body.Role, "disabled": body.Disabled})
+			case http.MethodDelete:
+				writeEnvelope(w, http.StatusOK, map[string]any{"id": "u1"})
+			default:
+				t.Errorf("method %s", r.Method)
+			}
+		case "/api/v1/admin/users/u1/password":
+			if r.Method != http.MethodPut {
+				t.Errorf("password method %s", r.Method)
+			}
+			var body map[string]string
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Errorf("password body: %v", err)
+			}
+			if body["password"] != "newsecret123" {
+				t.Errorf("password body = %v", body)
+			}
+			writeEnvelope(w, http.StatusOK, map[string]any{"id": "u1", "username": "alice", "role": "user"})
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	})
 	return mux
 }
 
@@ -163,6 +218,42 @@ func TestListByStatusUsesPageAndLibrary(t *testing.T) {
 	}
 	if list.Total != 21 || len(list.Items) != 1 || list.Items[0].UserStatus != "watching" {
 		t.Fatalf("unexpected by-status list: %+v", list)
+	}
+}
+
+func TestAdminUserManagementRequests(t *testing.T) {
+	c := NewInProcess(fakeAPI(t))
+	ctx := context.Background()
+
+	users, err := c.AdminUsers(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(users) != 1 || users[0].Username != "alice" || !users[0].OIDC {
+		t.Fatalf("users = %+v", users)
+	}
+
+	created, err := c.AdminCreateUser(ctx, AdminUserCreate{Username: "bob", Password: "secret123", Role: "user"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.ID != "u2" || created.Username != "bob" {
+		t.Fatalf("created = %+v", created)
+	}
+
+	updated, err := c.AdminUpdateUser(ctx, "u1", AdminUserUpdate{Role: "admin", Disabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Role != "admin" || !updated.Disabled {
+		t.Fatalf("updated = %+v", updated)
+	}
+
+	if err := c.AdminResetUserPassword(ctx, "u1", "newsecret123"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.AdminDeleteUser(ctx, "u1"); err != nil {
+		t.Fatal(err)
 	}
 }
 
