@@ -215,7 +215,14 @@ func (a *App) libraryPage() {
 	})
 	reload()
 	ui.Watch(st.typeIx.Get, func(_, _ int) { reload() })
+	// cancel stops the pending debounced catalog reload. Status mode has
+	// no query parameter, so a late catalog timer must not fire while a
+	// status is active.
+	var cancel func()
 	ui.Watch(st.status.Get, func(status, _ string) {
+		if cancel != nil {
+			cancel()
+		}
 		// /by-status has no query or genre parameter; clear the hidden
 		// catalog filters so they do not reappear when status is cleared.
 		if status != "" && st.query.Peek() != "" {
@@ -229,12 +236,15 @@ func (a *App) libraryPage() {
 	ui.Watch(st.genre.Get, func(_, _ string) { reload() })
 	ui.Watch(st.sort.Get, func(_, _ string) { reload() })
 	ui.Watch(st.library.Get, func(_, _ string) { reload() })
-	var cancel func()
 	ui.Watch(st.query.Get, func(_, _ string) {
 		if cancel != nil {
 			cancel()
 		}
-		cancel = ctx.After(350*time.Millisecond, reload)
+		cancel = ctx.After(350*time.Millisecond, func() {
+			if st.status.Peek() == "" {
+				reload()
+			}
+		})
 	})
 
 	ui.Column().Style(s.Grow(1), a.pagePadStyle(), s.Gap(14), s.MinWidth(0)).Children(func() {

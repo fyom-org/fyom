@@ -120,7 +120,8 @@ func TestLibraryGridCellHeightFitsContent(t *testing.T) {
 			tt := ui.NewTester(app.View, tc.width, 900)
 			loginAs(t, tt, "alice", "secret")
 			app.router.Push("/library")
-			waitForText(t, tt, "Watching")
+			waitForText(t, tt, "Film One")
+			waitForText(t, tt, "2024 · Movie")
 			settle(tt, 30)
 
 			card, ok := tt.Find("Film One")
@@ -171,7 +172,7 @@ func TestLibraryCompactCardKeepsStatusPill(t *testing.T) {
 			tt := ui.NewTester(app.View, tc.width, 900)
 			loginAs(t, tt, "alice", "secret")
 			app.router.Push("/library")
-			waitForText(t, tt, "Want to watch")
+			waitForText(t, tt, "Film One")
 			settle(tt, 30)
 
 			card, ok := tt.Find("Film One")
@@ -216,7 +217,8 @@ func TestLibraryLocalizedStatusPillsFitCompactPhone(t *testing.T) {
 			loginAs(t, tt, "alice", "secret")
 			app.locale.Set(tc.locale)
 			app.router.Push("/library")
-			for _, label := range tc.labels {
+			for i, label := range tc.labels {
+				waitForText(t, tt, "Film "+string(rune('A'+i)))
 				waitForText(t, tt, label)
 			}
 			settle(tt, 30)
@@ -402,16 +404,16 @@ func TestLibraryStatusModeHidesCatalogControlsAndClearsSearch(t *testing.T) {
 		t.Fatalf("focus search: %v; texts=%q", err, tt.Texts())
 	}
 	tt.Type("Film")
-	for range 50 {
-		tt.Frame()
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitFor(t, tt, "filtered catalog request", func() bool { return fake.libraryCalls >= 2 })
+	catalogCallsBeforeStatus := fake.libraryCalls
 	clickWithScroll(t, tt, "Status")
 	waitForText(t, tt, "Watching")
 	if err := tt.Click("Watching"); err != nil {
 		t.Fatalf("choose status: %v", err)
 	}
-	waitFor(t, tt, "status request", func() bool { return fake.statusCalls >= 1 })
+	waitFor(t, tt, "status request", func() bool {
+		return fake.statusCalls >= 1 && fake.libraryCalls == catalogCallsBeforeStatus
+	})
 	waitForText(t, tt, "Watching Film")
 	settle(tt, 20)
 
@@ -428,7 +430,9 @@ func TestLibraryStatusModeHidesCatalogControlsAndClearsSearch(t *testing.T) {
 	if err := tt.Click("All"); err != nil {
 		t.Fatalf("clear status: %v; texts=%q", err, tt.Texts())
 	}
-	waitFor(t, tt, "catalog request after status", func() bool { return fake.libraryCalls >= 2 })
+	waitFor(t, tt, "catalog request after status", func() bool {
+		return fake.libraryCalls > catalogCallsBeforeStatus
+	})
 	settle(tt, 20)
 	if fake.lastQuery != "" {
 		t.Errorf("catalog query after status = %q, want cleared", fake.lastQuery)

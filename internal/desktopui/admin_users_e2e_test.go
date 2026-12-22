@@ -44,7 +44,7 @@ func TestAdminUsersEndToEnd(t *testing.T) {
 	defer tt.Close()
 	waitForText(t, tt, "Continue watching")
 	app.router.Push("/admin/users")
-	waitForText(t, tt, "admin")
+	waitForText(t, tt, "New user username")
 	settle(tt, 20)
 	native.SetToken(adminToken)
 
