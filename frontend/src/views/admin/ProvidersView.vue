@@ -613,7 +613,7 @@ async function fetchProviders(): Promise<void> {
 
   try {
     const res = await authRequest.get<ApiEnvelope<Provider[]>>('/admin/providers', {
-      authFailureMode: 'forbidden',
+      authFailureMode: 'soft',
     });
     providers.value = Array.isArray(res.data.data) ? res.data.data : [];
   } catch (err: unknown) {
@@ -694,7 +694,7 @@ async function submitForm(): Promise<void> {
           config: JSON.parse(buildS3ConfigJson(form, false)) as Record<string, string>,
           enabled: form.enabled,
         },
-        { authFailureMode: 'forbidden' }
+        { authFailureMode: 'soft' }
       );
       notifySuccess(t('admin.providers.createdSuccess'));
     } else {
@@ -709,7 +709,7 @@ async function submitForm(): Promise<void> {
           config,
           enabled: form.enabled,
         },
-        { authFailureMode: 'forbidden' }
+        { authFailureMode: 'soft' }
       );
       notifySuccess(t('admin.providers.updatedSuccess'));
     }
@@ -739,7 +739,7 @@ async function toggleEnabled(provider: Provider): Promise<void> {
     await authRequest.put<ApiEnvelope<Provider>>(
       `/admin/providers/${encodeURIComponent(provider.id)}`,
       { enabled: !provider.enabled },
-      { authFailureMode: 'forbidden' }
+      { authFailureMode: 'soft' }
     );
     notifySuccess(
       t(provider.enabled ? 'admin.providers.disabledSuccess' : 'admin.providers.enabledSuccess')
@@ -776,7 +776,7 @@ async function deleteProvider(provider: Provider): Promise<void> {
     await authRequest.delete<ApiEnvelope<null>>(
       `/admin/providers/${encodeURIComponent(provider.id)}`,
       {
-        authFailureMode: 'forbidden',
+        authFailureMode: 'soft',
       }
     );
     notifySuccess(t('admin.providers.deletedSuccess'));

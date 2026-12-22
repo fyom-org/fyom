@@ -1,24 +1,54 @@
 /**
- * Auth invalidation boundary tests.
+ * Session-expiry boundary tests.
  *
- * Validates that the shouldInvalidateSession logic in frontend/src/api/request.ts
- * correctly distinguishes auth-truth endpoints from business/resource endpoints.
- *
- * In axios, config.url is the relative path (before baseURL merging).
- * Real paths: /auth/me, /auth/login, /admin/media, /media/123/progress, etc.
+ * Exercises the real request layer and user store:
+ * - 401 on foreground requests signals session expiry and ends the session
+ * - silent/background 401s and 403s leave the session untouched
+ * - invalid_credentials 401s (change-password wrong old password) do not log out
+ * - startup rehydration 401 and explicit verifySession() 401 record the reason
+ * - the transition is idempotent for concurrent 401 signals
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
 import { useUserStore } from '@/stores/user';
+import { authRequest } from '@/api/request';
+import type { User } from '@/api/types';
 
-// ----- Mocks -----
+interface SessionStore {
+  setAuthenticatedSession(token: string, user: User): void;
+}
 
 const mockGetMe = vi.fn();
+
 vi.mock('@/api/auth', () => ({
   login: vi.fn(),
+  exchangeOIDCCode: vi.fn(),
+  changePassword: vi.fn(),
+  updatePreferences: vi.fn(),
   getMe: (...args: unknown[]) => mockGetMe(...args),
 }));
+
+function authenticate(store: SessionStore) {
+  localStorage.setItem('token', 'valid-token');
+  store.setAuthenticatedSession('valid-token', {
+    user_id: 'user-1',
+    username: 'alice',
+    role: 'user',
+    preferred_language: '',
+  });
+}
+
+function fakeFetchResponse(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify({ code: status, message: 'error', ...body }), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+function dispatchSessionExpired(detail: Record<string, unknown>) {
+  window.dispatchEvent(new CustomEvent('auth:session-expired', { detail }));
+}
 
 beforeEach(() => {
   setActivePinia(createPinia());
@@ -28,151 +58,209 @@ beforeEach(() => {
 
 afterEach(() => {
   localStorage.clear();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-// ----- Replicate shouldInvalidateSession from request.ts for direct testing -----
+describe('store: session-expired event', () => {
+  it('clears an authenticated session, remembers username, and sets reason', () => {
+    const store = useUserStore();
+    authenticate(store);
 
-function shouldInvalidateSession(error: unknown): boolean {
-  const axiosError = error as any;
-  const status: number | undefined = axiosError?.response?.status;
-  const url: string = axiosError?.config?.url ?? '';
+    dispatchSessionExpired({ status: 401, errorCode: 'unauthorized' });
 
-  if (status !== 401 && status !== 403) return false;
-  if (url.startsWith('/auth/me') || url.startsWith('/auth/login')) {
-    return true;
-  }
-  return false;
-}
-
-function fakeAxiosError(status: number | undefined, url: string) {
-  const err: any = new Error('test');
-  err.config = { url };
-  if (status !== undefined) {
-    err.response = { status, data: { code: status, message: 'test', data: null } };
-  }
-  return err;
-}
-
-// ----- Tests for shouldInvalidateSession logic -----
-
-describe('Test 1: resource-specific 403 does NOT trigger invalidation', () => {
-  it('/admin/libraries 403 returns false', () => {
-    const err = fakeAxiosError(403, '/admin/libraries');
-    expect(shouldInvalidateSession(err)).toBe(false);
+    expect(store.status).toBe('anonymous');
+    expect(store.token).toBeNull();
+    expect(store.user).toBeNull();
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(store.sessionEndReason).toBe('expired');
+    expect(store.lastUsername).toBe('alice');
+    expect(localStorage.getItem('last_username')).toBe('alice');
   });
 
-  it('/admin/media 403 returns false', () => {
-    const err = fakeAxiosError(403, '/admin/media');
-    expect(shouldInvalidateSession(err)).toBe(false);
+  it('ignores invalid_credentials 401s (change-password wrong old password)', () => {
+    const store = useUserStore();
+    authenticate(store);
+
+    dispatchSessionExpired({ status: 401, errorCode: 'invalid_credentials' });
+
+    expect(store.status).toBe('authenticated');
+    expect(store.token).toBe('valid-token');
+    expect(localStorage.getItem('token')).toBe('valid-token');
+    expect(store.sessionEndReason).toBe('');
   });
 
-  it('/media/123/progress 403 returns false', () => {
-    const err = fakeAxiosError(403, '/media/123/progress');
-    expect(shouldInvalidateSession(err)).toBe(false);
+  it('ignores 403 and non-401 signals', () => {
+    const store = useUserStore();
+    authenticate(store);
+
+    dispatchSessionExpired({ status: 403, errorCode: 'forbidden' });
+    dispatchSessionExpired({ status: 500, errorCode: 'internal_error' });
+
+    expect(store.status).toBe('authenticated');
+    expect(store.sessionEndReason).toBe('');
   });
 
-  it('/media/123 403 returns false', () => {
-    const err = fakeAxiosError(403, '/media/123');
-    expect(shouldInvalidateSession(err)).toBe(false);
-  });
-});
+  it('ignores 401 signals while anonymous', () => {
+    const store = useUserStore();
+    store.setAnonymous();
 
-describe('Test 2: /auth/me 401 and 403 trigger invalidation', () => {
-  it('/auth/me 401 returns true', () => {
-    const err = fakeAxiosError(401, '/auth/me');
-    expect(shouldInvalidateSession(err)).toBe(true);
+    dispatchSessionExpired({ status: 401, errorCode: 'unauthorized' });
+
+    expect(store.status).toBe('anonymous');
+    expect(store.sessionEndReason).toBe('');
   });
 
-  it('/auth/me 403 returns true', () => {
-    const err = fakeAxiosError(403, '/auth/me');
-    expect(shouldInvalidateSession(err)).toBe(true);
-  });
-});
-
-describe('Test 3: /auth/login 401 triggers invalidation', () => {
-  it('/auth/login 401 returns true', () => {
-    const err = fakeAxiosError(401, '/auth/login');
-    expect(shouldInvalidateSession(err)).toBe(true);
-  });
-});
-
-describe('Test 4: non-auth 401 does NOT trigger invalidation', () => {
-  it('/library 401 returns false (not an auth-truth endpoint)', () => {
-    const err = fakeAxiosError(401, '/library');
-    expect(shouldInvalidateSession(err)).toBe(false);
-  });
-
-  it('/auth/register 403 returns false', () => {
-    const err = fakeAxiosError(403, '/auth/register');
-    expect(shouldInvalidateSession(err)).toBe(false);
-  });
-});
-
-describe('Test 5: transport errors do NOT trigger invalidation', () => {
-  it('undefined status (network error) returns false', () => {
-    const err = fakeAxiosError(undefined, '/media/123');
-    expect(shouldInvalidateSession(err)).toBe(false);
-  });
-
-  it('500 status returns false', () => {
-    const err = fakeAxiosError(500, '/media/123');
-    expect(shouldInvalidateSession(err)).toBe(false);
-  });
-
-  it('503 status returns false', () => {
-    const err = fakeAxiosError(503, '/auth/me');
-    expect(shouldInvalidateSession(err)).toBe(false);
-  });
-});
-
-describe('Test 6: verified interceptor wiring — request module loads', () => {
-  it('request module loads without error', async () => {
-    const req = await import('@/api/request');
-    expect(req.apiRequest).toBeDefined();
-    expect(req.authRequest).toBeDefined();
-  });
-});
-
-describe('Test 7: admin endpoint 403 preserves valid non-admin session', () => {
-  it('store stays authenticated after business 403', async () => {
-    localStorage.setItem('token', 'valid-non-admin-token');
+  it('ends a guest session with guest_unavailable and does not prefill guest', async () => {
     mockGetMe.mockResolvedValue({
-      user_id: 'user-1',
-      username: 'testuser',
-      role: 'user',
+      user_id: 'guest',
+      username: 'guest',
+      role: 'guest',
+      preferred_language: '',
     });
-
     const store = useUserStore();
-    await store.rehydrateSession();
-    expect(store.status).toBe('authenticated');
-    expect(store.isAdmin).toBe(false);
+    expect(await store.probeGuestSession()).toBe(true);
 
-    // Verify shouldInvalidateSession returns false for admin endpoint
-    const err = fakeAxiosError(403, '/admin/media');
-    expect(shouldInvalidateSession(err)).toBe(false);
+    dispatchSessionExpired({ status: 401, errorCode: 'unauthorized' });
 
-    // Store remains authenticated (no state change)
-    expect(store.status).toBe('authenticated');
-    expect(localStorage.getItem('token')).toBe('valid-non-admin-token');
+    expect(store.status).toBe('anonymous');
+    expect(store.sessionEndReason).toBe('guest_unavailable');
+    expect(store.lastUsername).toBe('');
+  });
+
+  it('is idempotent across repeated 401 signals', () => {
+    const store = useUserStore();
+    authenticate(store);
+
+    dispatchSessionExpired({ status: 401, errorCode: 'unauthorized' });
+    dispatchSessionExpired({ status: 401, errorCode: 'unauthorized' });
+
+    expect(store.status).toBe('anonymous');
+    expect(store.sessionEndReason).toBe('expired');
+    expect(localStorage.getItem('token')).toBeNull();
   });
 });
 
-describe('Test 8: auth-me 401 invalidates session via store', () => {
-  it('store clears after /auth/me 401 on fresh rehydration', async () => {
-    // Start with a token in localStorage but do NOT rehydrate yet.
-    localStorage.setItem('token', 'stale-token');
-
+describe('request layer -> store integration', () => {
+  it('foreground 401 dispatches auth:session-expired and ends the session', async () => {
     const store = useUserStore();
-    expect(store.status).toBe('unknown');
+    authenticate(store);
+    const events: unknown[] = [];
+    const listener = (event: Event) => {
+      if ('detail' in event) {
+        events.push(event.detail);
+      }
+    };
+    window.addEventListener('auth:session-expired', listener);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        fakeFetchResponse(401, { error_code: 'unauthorized' })
+      )
+    );
 
-    // Make /auth/me reject with 401 (simulating stale/orphaned token)
-    const err = fakeAxiosError(401, '/auth/me');
-    mockGetMe.mockRejectedValue(err);
+    await expect(authRequest.get('/library')).rejects.toBeTruthy();
 
-    // Rehydrate — should fail and clear session
+    window.removeEventListener('auth:session-expired', listener);
+    expect(events).toEqual([
+      {
+        status: 401,
+        mode: 'soft',
+        errorCode: 'unauthorized',
+        method: 'GET',
+        url: '/library',
+      },
+    ]);
+    expect(store.status).toBe('anonymous');
+    expect(store.sessionEndReason).toBe('expired');
+    expect(localStorage.getItem('token')).toBeNull();
+  });
+
+  it('invalid_credentials 401 does not end the session', async () => {
+    const store = useUserStore();
+    authenticate(store);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        fakeFetchResponse(401, { error_code: 'invalid_credentials' })
+      )
+    );
+
+    await expect(authRequest.put('/auth/me/password', {})).rejects.toBeTruthy();
+
+    expect(store.status).toBe('authenticated');
+    expect(store.sessionEndReason).toBe('');
+  });
+
+  it('silent background 401 does not end the session', async () => {
+    const store = useUserStore();
+    authenticate(store);
+    const listener = vi.fn();
+    window.addEventListener('auth:session-expired', listener);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        fakeFetchResponse(401, { error_code: 'unauthorized' })
+      )
+    );
+
+    await expect(
+      authRequest.put('/media/1/progress', {}, { authFailureMode: 'silent' })
+    ).rejects.toBeTruthy();
+
+    window.removeEventListener('auth:session-expired', listener);
+    expect(listener).not.toHaveBeenCalled();
+    expect(store.status).toBe('authenticated');
+    expect(store.token).toBe('valid-token');
+  });
+
+  it('403 does not end the session', async () => {
+    const store = useUserStore();
+    authenticate(store);
+    const listener = vi.fn();
+    window.addEventListener('auth:session-expired', listener);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        fakeFetchResponse(403, { error_code: 'forbidden' })
+      )
+    );
+
+    await expect(authRequest.get('/admin/libraries')).rejects.toBeTruthy();
+
+    window.removeEventListener('auth:session-expired', listener);
+    expect(listener).not.toHaveBeenCalled();
+    expect(store.status).toBe('authenticated');
+  });
+});
+
+describe('startup and verification 401', () => {
+  it('rehydrateSession 401 clears the token and records expired reason', async () => {
+    localStorage.setItem('token', 'stale-token');
+    mockGetMe.mockRejectedValue({
+      response: { status: 401, data: { error_code: 'unauthorized' } },
+    });
+    const store = useUserStore();
+
     await store.rehydrateSession();
+
     expect(store.status).toBe('anonymous');
     expect(localStorage.getItem('token')).toBeNull();
+    expect(store.sessionEndReason).toBe('expired');
+  });
+
+  it('verifySession re-checks /auth/me when currently authenticated', async () => {
+    const store = useUserStore();
+    authenticate(store);
+    mockGetMe.mockRejectedValue({
+      response: { status: 401, data: { error_code: 'unauthorized' } },
+    });
+
+    const verified = await store.verifySession();
+
+    expect(mockGetMe).toHaveBeenCalledTimes(1);
+    expect(verified).toBe(false);
+    expect(store.status).toBe('anonymous');
+    expect(store.sessionEndReason).toBe('expired');
   });
 });

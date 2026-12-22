@@ -175,7 +175,7 @@ export async function changePassword(oldPassword: string, newPassword: string): 
       new_password: newPassword,
     },
     {
-      authFailureMode: 'session-check',
+      authFailureMode: 'soft',
     }
   );
 

@@ -27,7 +27,7 @@ vi.mock('@/api/auth', () => ({
   getMe: (...args: unknown[]) => mockGetMe(...args),
 }));
 
-// Track auth:unauthorized events
+// Track auth:session-expired events
 let unauthorizedHandler: ((event: Event) => void) | null = null;
 const originalAddEventListener = window.addEventListener;
 
@@ -39,11 +39,11 @@ beforeEach(() => {
   unauthorizedHandler = null;
 
   // Spy on event listener registration so we can capture the handler
-  // and detect when auth:unauthorized fires
+  // and detect when auth:session-expired fires
   vi.spyOn(window, 'addEventListener').mockImplementation(
-    (event: string, handler: any) => {
-      if (event === 'auth:unauthorized') {
-        unauthorizedHandler = handler;
+    (event: string, handler: EventListenerOrEventListenerObject) => {
+      if (event === 'auth:session-expired' && typeof handler === 'function') {
+        unauthorizedHandler = handler as (event: Event) => void;
       }
       originalAddEventListener.call(window, event, handler);
     }
@@ -62,14 +62,14 @@ function simulatePageReload() {
   setActivePinia(createPinia());
 }
 
-/** Fire the auth:unauthorized event (simulating request interceptor) */
+/** Fire the auth:session-expired event (simulating request interceptor) */
 function fireAuthUnauthorized() {
   if (unauthorizedHandler) {
-    // Pass a mock CustomEvent so the handler can read .detail.status.
-    // Without this, the handler receives undefined and crashes when
-    // accessing .detail (the store's handler is defensive against
-    // undefined events, but passing a proper event is more realistic).
-    unauthorizedHandler(new CustomEvent('auth:unauthorized', { detail: { status: 401 } }));
+    unauthorizedHandler(
+      new CustomEvent('auth:session-expired', {
+        detail: { status: 401, errorCode: 'unauthorized' },
+      })
+    );
   }
 }
 
@@ -151,7 +151,7 @@ describe('Test 3: business 403 does not trigger global logout', () => {
     await store.rehydrateSession();
     expect(store.status).toBe('authenticated');
 
-    // Simulate: request interceptor fires auth:unauthorized on a business 403
+    // Simulate: request interceptor fires auth:session-expired on a business 403
     // (This is the OLD broken behavior — the interceptor should NOT fire
     // for business endpoints, but even if it does, the store's
     // clearStaleSession should be the only path that clears state.)
@@ -169,7 +169,7 @@ describe('Test 3: business 403 does not trigger global logout', () => {
     expect(localStorage.getItem('token')).toBe('valid-token');
   });
 
-  it('auth:unauthorized event from /auth/me 401 clears session', async () => {
+  it('auth:session-expired event from a 401 clears session', async () => {
     localStorage.setItem('token', 'stale-token');
     mockGetMe.mockResolvedValue({
       user_id: 'user-1',

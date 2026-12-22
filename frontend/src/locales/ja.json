@@ -91,6 +91,8 @@
     "continueAsGuest": "ゲストとして閲覧",
     "guestEntering": "入室中…",
     "guestUnavailable": "ゲスト閲覧は現在利用できません。",
+    "sessionExpiredNotice": "セッションの有効期限が切れました。再度サインインしてください。",
+    "guestSessionEndedNotice": "ゲスト閲覧は利用できなくなりました。再度サインインするか、ゲストとして続行してください。",
     "oidcOr": "または",
     "oidcSignInWith": "{name} でサインイン",
     "oidcFailed": "シングルサインオンに失敗しました。再試行するか、パスワードでサインインしてください。",

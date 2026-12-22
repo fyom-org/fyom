@@ -410,13 +410,13 @@ async function loadInitialData(): Promise<void> {
   try {
     const [libRes, provRes, settingsRes] = await Promise.all([
       authRequest.get<ApiEnvelope<Library[]>>('/admin/libraries', {
-        authFailureMode: 'forbidden',
+        authFailureMode: 'soft',
       }),
       authRequest.get<ApiEnvelope<Provider[]>>('/admin/providers', {
-        authFailureMode: 'forbidden',
+        authFailureMode: 'soft',
       }),
       authRequest.get<ApiEnvelope<SettingsMap>>('/admin/settings', {
-        authFailureMode: 'forbidden',
+        authFailureMode: 'soft',
       }),
     ]);
 
@@ -441,7 +441,7 @@ async function loadInitialData(): Promise<void> {
 async function reloadLibraries(): Promise<void> {
   try {
     const res = await authRequest.get<ApiEnvelope<Library[]>>('/admin/libraries', {
-      authFailureMode: 'forbidden',
+      authFailureMode: 'soft',
     });
 
     libraries.value = normalizeEnvelopeData(res.data, []);
@@ -475,7 +475,7 @@ async function setSchedule(libId: string, interval: string): Promise<void> {
         [`library_refresh_interval_${libId}`]: interval,
       },
       {
-        authFailureMode: 'forbidden',
+        authFailureMode: 'soft',
       }
     );
 
@@ -518,7 +518,7 @@ async function createLibrary(): Promise<void> {
         metadata_source: form.metadata_source,
       },
       {
-        authFailureMode: 'forbidden',
+        authFailureMode: 'soft',
       }
     );
 
@@ -589,12 +589,12 @@ async function deleteLibrary(lib: Library): Promise<void> {
       await authRequest.delete(
         `/admin/libraries/${encodeURIComponent(lib.id)}/items?mode=cascade`,
         {
-          authFailureMode: 'forbidden',
+          authFailureMode: 'soft',
         }
       );
     } else {
       await authRequest.delete(`/admin/libraries/${encodeURIComponent(lib.id)}`, {
-        authFailureMode: 'forbidden',
+        authFailureMode: 'soft',
       });
     }
 
@@ -705,7 +705,7 @@ async function checkMissing(lib: Library): Promise<void> {
       `/admin/libraries/${encodeURIComponent(lib.id)}/check-missing`,
       undefined,
       {
-        authFailureMode: 'forbidden',
+        authFailureMode: 'soft',
       }
     );
 

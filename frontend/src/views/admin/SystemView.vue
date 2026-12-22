@@ -347,7 +347,7 @@ async function loadSystemData(): Promise<void> {
 
 async function fetchStats(): Promise<Stats> {
   const response = await authRequest.get<ApiEnvelope<Stats>>('/admin/stats', {
-    authFailureMode: 'forbidden',
+    authFailureMode: 'soft',
   });
 
   return normalizeStats(response.data);
@@ -359,7 +359,7 @@ async function fetchRecentJobs(): Promise<JobsResponse> {
       params: {
         limit: 5,
       },
-      authFailureMode: 'forbidden',
+      authFailureMode: 'soft',
     });
 
     return normalizeJobsResponse(response.data);

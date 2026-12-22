@@ -14,12 +14,9 @@ import { setGlobalLocale, isSupportedLocale } from '@/composables/useLocale';
 export type AuthStatus =
   'unknown' | 'rehydrating' | 'authenticated' | 'guest' | 'anonymous' | 'error';
 
-interface AuthEventDetail {
-  status?: number;
-  mode?: string;
-  method?: string;
-  url?: string;
-}
+export type SessionEndReason = 'expired' | 'guest_unavailable';
+
+const LAST_USERNAME_KEY = 'last_username';
 
 function readPersistedToken(): string | null {
   if (!isBrowser()) return null;
@@ -37,6 +34,18 @@ function clearPersistedToken(): void {
   if (!isBrowser()) return;
 
   window.localStorage.removeItem('token');
+}
+
+function readPersistedUsername(): string {
+  if (!isBrowser()) return '';
+
+  return window.localStorage.getItem(LAST_USERNAME_KEY) ?? '';
+}
+
+function persistUsername(value: string): void {
+  if (!isBrowser() || !value) return;
+
+  window.localStorage.setItem(LAST_USERNAME_KEY, value);
 }
 
 function isBrowser(): boolean {
@@ -68,6 +77,8 @@ export const useUserStore = defineStore('user', () => {
   const token = ref<string | null>(readPersistedToken());
   const user = ref<User | null>(null);
   const lastAuthError = ref<string>('');
+  const sessionEndReason = ref<SessionEndReason | ''>('');
+  const lastUsername = ref<string>(readPersistedUsername());
 
   const isAuthenticated = computed(() => {
     return status.value === 'authenticated' && Boolean(token.value && user.value);
@@ -97,12 +108,22 @@ export const useUserStore = defineStore('user', () => {
   let rehydrationPromise: Promise<void> | null = null;
   let verificationPromise: Promise<boolean> | null = null;
 
+  function rememberUsername(nextUser: User | null): void {
+    const username = nextUser?.username?.trim();
+    if (!username || nextUser?.role?.toLowerCase() === 'guest') return;
+
+    lastUsername.value = username;
+    persistUsername(username);
+  }
+
   function setAuthenticatedSession(nextToken: string, nextUser: User): void {
     token.value = nextToken;
     user.value = nextUser;
     status.value = 'authenticated';
     lastAuthError.value = '';
+    sessionEndReason.value = '';
     persistToken(nextToken);
+    rememberUsername(nextUser);
     applyUserPreferredLanguage(nextUser);
   }
 
@@ -113,6 +134,8 @@ export const useUserStore = defineStore('user', () => {
     user.value = nextUser;
     status.value = 'authenticated';
     lastAuthError.value = '';
+    sessionEndReason.value = '';
+    rememberUsername(nextUser);
     applyUserPreferredLanguage(nextUser);
   }
 
@@ -196,6 +219,7 @@ export const useUserStore = defineStore('user', () => {
     user.value = null;
     status.value = 'anonymous';
     lastAuthError.value = '';
+    sessionEndReason.value = '';
     clearPersistedToken();
   }
 
@@ -204,6 +228,7 @@ export const useUserStore = defineStore('user', () => {
     user.value = guestUser;
     status.value = 'guest';
     lastAuthError.value = '';
+    sessionEndReason.value = '';
   }
 
   /**
@@ -228,7 +253,25 @@ export const useUserStore = defineStore('user', () => {
     user.value = null;
     status.value = 'anonymous';
     lastAuthError.value = '';
+    sessionEndReason.value = '';
     clearPersistedToken();
+  }
+
+  /**
+   * End the current authenticated/guest session because the server rejected
+   * it. Idempotent: concurrent 401 responses result in a single transition.
+   */
+  function expireSession(reason: SessionEndReason = 'expired'): void {
+    if (status.value === 'anonymous') return;
+    if (!token.value && !user.value && status.value !== 'rehydrating') return;
+
+    rememberUsername(user.value);
+    token.value = null;
+    user.value = null;
+    status.value = 'anonymous';
+    lastAuthError.value = '';
+    clearPersistedToken();
+    sessionEndReason.value = reason;
   }
 
   function markAuthError(message = 'Unable to verify session.'): void {
@@ -277,7 +320,11 @@ export const useUserStore = defineStore('user', () => {
         const httpStatus = getHttpStatus(error);
 
         if (isAuthInvalidStatus(httpStatus)) {
-          clearStaleSession();
+          if (httpStatus === 401) {
+            expireSession('expired');
+          } else {
+            clearStaleSession();
+          }
           return;
         }
 
@@ -310,10 +357,6 @@ export const useUserStore = defineStore('user', () => {
    * currently prove the session.
    */
   async function verifySession(): Promise<boolean> {
-    if (status.value === 'authenticated' && token.value && user.value) {
-      return true;
-    }
-
     if (verificationPromise) {
       return verificationPromise;
     }
@@ -344,7 +387,11 @@ export const useUserStore = defineStore('user', () => {
         const httpStatus = getHttpStatus(error);
 
         if (isAuthInvalidStatus(httpStatus)) {
-          clearStaleSession();
+          if (httpStatus === 401) {
+            expireSession('expired');
+          } else {
+            clearStaleSession();
+          }
           return false;
         }
 
@@ -445,35 +492,36 @@ export const useUserStore = defineStore('user', () => {
     clearStaleSession();
   }
 
-  function handleUnauthorizedEvent(event: Event): void {
-    // Defensive: the event may be undefined or a non-CustomEvent if
-    // dispatched incorrectly (e.g. test helpers calling the handler with
-    // no argument). Guard against null/undefined before reading .detail.
-    if (!event) {
-      clearStaleSession();
-      return;
+  function handleSessionExpiredEvent(event: Event): void {
+    if (!event) return;
+
+    let detail: unknown;
+    if ('detail' in event) {
+      detail = event.detail;
     }
 
-    const customEvent = event as CustomEvent<AuthEventDetail>;
-    const detail = customEvent.detail;
-
-    // If detail is missing, treat as a generic 401 (clear session).
-    const httpStatus = typeof detail === 'object' && detail !== null ? detail.status : undefined;
-
-    // This event should only be emitted by explicit auth-critical requests.
-    // Therefore it is safe to clear session here.
-    if (httpStatus === undefined || httpStatus === 401) {
-      clearStaleSession();
+    let httpStatus: unknown;
+    let errorCode: unknown;
+    if (typeof detail === 'object' && detail !== null) {
+      if ('status' in detail) {
+        httpStatus = detail.status;
+      }
+      if ('errorCode' in detail) {
+        errorCode = detail.errorCode;
+      }
     }
-  }
 
-  function handleSessionCheckRequiredEvent(): void {
-    void verifySession();
+    if (typeof httpStatus === 'number' && httpStatus !== 401) return;
+    if (errorCode === 'invalid_credentials') return;
+
+    // The login page and startup rehydration handle their own 401s.
+    if (status.value !== 'authenticated' && status.value !== 'guest') return;
+
+    expireSession(status.value === 'guest' ? 'guest_unavailable' : 'expired');
   }
 
   if (typeof window !== 'undefined') {
-    window.addEventListener('auth:unauthorized', handleUnauthorizedEvent);
-    window.addEventListener('auth:session-check-required', handleSessionCheckRequiredEvent);
+    window.addEventListener('auth:session-expired', handleSessionExpiredEvent);
   }
 
   return {
@@ -481,6 +529,8 @@ export const useUserStore = defineStore('user', () => {
     token,
     user,
     lastAuthError,
+    sessionEndReason,
+    lastUsername,
     isAuthenticated,
     isAuthReady,
     isAdmin,
@@ -492,6 +542,7 @@ export const useUserStore = defineStore('user', () => {
     setAuthenticatedUser,
     setAnonymous,
     clearStaleSession,
+    expireSession,
     markAuthError,
     doLogin,
     completeOIDCLogin,

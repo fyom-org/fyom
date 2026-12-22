@@ -121,6 +121,7 @@ type App struct {
 	system           *ui.Signal[*client.SystemStatus]
 	authMode         *ui.Signal[string] // "login" or "register"
 	authNotice       *ui.Signal[string] // shown on the login form after registration
+	authExpired      *ui.Signal[string] // i18n key for an expired-session login notice
 	authUser         *ui.Signal[string] // username to prefill on the login form
 	oidc             *ui.Signal[*client.OIDCConfig]
 
@@ -148,6 +149,7 @@ func NewApp(api API, store TokenStore) *App {
 		system:        ui.NewSignal[*client.SystemStatus](nil),
 		authMode:      ui.NewSignal("login"),
 		authNotice:    ui.NewSignal(""),
+		authExpired:   ui.NewSignal(""),
 		authUser:      ui.NewSignal(""),
 		oidc:          ui.NewSignal[*client.OIDCConfig](nil),
 		oidcWaiting:   ui.NewSignal(false),
@@ -269,6 +271,7 @@ func (a *App) start() {
 		sys, sysErr := a.api.SystemStatus(ctx)
 		var me *client.User
 		var bootErr error
+		var expired bool
 		if sysErr != nil && a.lan {
 			bootErr = sysErr
 		}
@@ -283,6 +286,7 @@ func (a *App) start() {
 			} else {
 				a.api.Logout()
 				a.store.Clear(a.tokenKey)
+				expired = isUnauthorized(err)
 			}
 		}
 		if me == nil && bootErr == nil && a.apiTokenEmpty() {
@@ -299,6 +303,9 @@ func (a *App) start() {
 		post(func() {
 			if bootErr != nil {
 				a.connErr.Set(a.connErrorText(bootErr))
+			}
+			if expired {
+				a.authExpired.Set("auth.sessionExpiredNotice")
 			}
 			if sysErr == nil {
 				a.system.Set(sys)
@@ -349,6 +356,7 @@ func (a *App) onLogin(data *client.LoginData) {
 		a.store.Set(a.tokenKey, tok)
 	}
 	a.authNotice.Set("")
+	a.authExpired.Set("")
 	if data.User != nil {
 		a.user.Set(data.User)
 		if data.User.PreferredLanguage != "" {
@@ -367,7 +375,47 @@ func (a *App) logout() {
 	}
 	a.user.Set(nil)
 	a.authMode.Set("login")
+	a.authNotice.Set("")
+	a.authExpired.Set("")
 }
+
+// expireSession ends a running session after the server rejected it.
+func (a *App) expireSession() {
+	key := "auth.sessionExpiredNotice"
+	if u := a.user.Peek(); u != nil {
+		if u.Role == "guest" {
+			key = "auth.guestSessionEndedNotice"
+		} else if u.Username != "" {
+			a.authUser.Set(u.Username)
+		}
+	}
+	a.api.Logout()
+	a.store.Clear(a.tokenKey)
+	a.user.Set(nil)
+	a.authMode.Set("login")
+	a.authNotice.Set("")
+	a.authExpired.Set(key)
+}
+
+// expireOnUnauthorized ends the session when a signed-in API call is
+// rejected with 401. Credential validation errors (e.g. a wrong current
+// password on change-password) are not session expiry.
+func (a *App) expireOnUnauthorized(err error) bool {
+	if err == nil || a.user.Peek() == nil {
+		return false
+	}
+	var apiErr *client.APIError
+	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusUnauthorized {
+		return false
+	}
+	if apiErr.Code == "invalid_credentials" {
+		return false
+	}
+	a.expireSession()
+	return true
+}
+
+var errSessionExpired = errors.New("session expired")
 
 // mutate runs work on a goroutine and delivers its error on the UI
 // thread via done.
@@ -375,7 +423,15 @@ func (a *App) mutate(work func() error, done func(error)) {
 	post := ui.Current().Post
 	go func() {
 		err := work()
-		post(func() { done(err) })
+		post(func() {
+			if a.expireOnUnauthorized(err) {
+				// Keep callers on the error path (no success side
+				// effects) while suppressing stale inline errors.
+				done(errSessionExpired)
+				return
+			}
+			done(err)
+		})
 	}()
 }
 

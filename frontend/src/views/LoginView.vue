@@ -14,6 +14,10 @@
         {{ registeredMessage }}
       </div>
 
+      <div v-if="sessionExpiredNotice" class="error-banner" role="alert">
+        {{ sessionExpiredNotice }}
+      </div>
+
       <form class="login-form" novalidate @submit.prevent="handleLogin">
         <div class="field">
           <label for="username">{{ $t('auth.username') }}</label>
@@ -128,7 +132,7 @@ const systemStore = useSystemStore();
 const usernameInput = ref<HTMLInputElement | null>(null);
 const passwordInput = ref<HTMLInputElement | null>(null);
 
-const username = ref('');
+const username = ref(store.lastUsername);
 const password = ref('');
 const loading = ref(false);
 const guestLoading = ref(false);
@@ -149,6 +153,16 @@ const canSubmit = computed(() => {
 
 const registeredMessage = computed(() => {
   return route.query.registered === '1' ? t('auth.accountCreated') : '';
+});
+
+const sessionExpiredNotice = computed(() => {
+  if (store.sessionEndReason === 'guest_unavailable') {
+    return t('auth.guestSessionEndedNotice');
+  }
+  if (store.sessionEndReason === 'expired') {
+    return t('auth.sessionExpiredNotice');
+  }
+  return '';
 });
 
 onMounted(async () => {
@@ -183,7 +197,11 @@ onMounted(async () => {
     })
     .catch(() => undefined);
 
-  usernameInput.value?.focus();
+  if (username.value) {
+    passwordInput.value?.focus();
+  } else {
+    usernameInput.value?.focus();
+  }
 });
 
 async function handleLogin(): Promise<void> {

@@ -39,8 +39,10 @@ var catalogs = map[string]map[string]string{
 		"auth.registerTitle": "Create your account", "auth.confirmPassword": "Confirm password",
 		"auth.register": "Create account", "auth.registering": "Creating…",
 		"auth.haveAccount": "Already have an account?", "auth.signIn": "Sign in",
-		"auth.accountCreated": "Account created successfully. Please sign in.",
-		"auth.oidcSignInWith": "Continue with {name}", "auth.oidcWaiting": "Waiting for the browser to finish sign-in…",
+		"auth.accountCreated":          "Account created successfully. Please sign in.",
+		"auth.sessionExpiredNotice":    "Your session has expired. Please sign in again.",
+		"auth.guestSessionEndedNotice": "Guest browsing is no longer available. Please sign in again or continue as guest.",
+		"auth.oidcSignInWith":          "Continue with {name}", "auth.oidcWaiting": "Waiting for the browser to finish sign-in…",
 		"auth.oidcFailed": "SSO sign-in failed. Please try again.", "auth.oidcTimeout": "SSO sign-in timed out. Please try again.",
 		"auth.continueAsGuest":  "Continue as guest",
 		"auth.usernameRequired": "Username is required.",
@@ -195,8 +197,10 @@ var catalogs = map[string]map[string]string{
 		"auth.registerTitle": "创建你的账号", "auth.confirmPassword": "确认密码",
 		"auth.register": "创建账号", "auth.registering": "创建中…",
 		"auth.haveAccount": "已经有账号了？", "auth.signIn": "登录",
-		"auth.accountCreated": "账号创建成功，请登录。",
-		"auth.oidcSignInWith": "使用 {name} 继续", "auth.oidcWaiting": "等待浏览器完成登录…",
+		"auth.accountCreated":          "账号创建成功，请登录。",
+		"auth.sessionExpiredNotice":    "会话已过期，请重新登录。",
+		"auth.guestSessionEndedNotice": "访客会话已结束，请重新登录或继续以访客身份浏览。",
+		"auth.oidcSignInWith":          "使用 {name} 继续", "auth.oidcWaiting": "等待浏览器完成登录…",
 		"auth.oidcFailed": "SSO 登录失败，请重试。", "auth.oidcTimeout": "SSO 登录超时，请重试。",
 		"auth.continueAsGuest":  "以访客身份浏览",
 		"auth.usernameRequired": "请输入用户名。",
@@ -351,8 +355,10 @@ var catalogs = map[string]map[string]string{
 		"auth.registerTitle": "アカウントを作成", "auth.confirmPassword": "パスワードの確認",
 		"auth.register": "作成", "auth.registering": "作成中…",
 		"auth.haveAccount": "すでにアカウントをお持ちですか？", "auth.signIn": "サインイン",
-		"auth.accountCreated": "アカウントが作成されました。サインインしてください。",
-		"auth.oidcSignInWith": "{name} で続ける", "auth.oidcWaiting": "ブラウザでのサインインを待っています…",
+		"auth.accountCreated":          "アカウントが作成されました。サインインしてください。",
+		"auth.sessionExpiredNotice":    "セッションの有効期限が切れました。再度サインインしてください。",
+		"auth.guestSessionEndedNotice": "ゲスト閲覧は利用できなくなりました。再度サインインするか、ゲストとして続行してください。",
+		"auth.oidcSignInWith":          "{name} で続ける", "auth.oidcWaiting": "ブラウザでのサインインを待っています…",
 		"auth.oidcFailed": "SSO サインインに失敗しました。もう一度お試しください。", "auth.oidcTimeout": "SSO サインインがタイムアウトしました。もう一度お試しください。",
 		"auth.continueAsGuest":  "ゲストとして閲覧",
 		"auth.usernameRequired": "ユーザー名を入力してください。",
@@ -527,7 +533,7 @@ func translate(lang, key string, args ...any) string {
 // errText renders an error for display: API errors map through their
 // stable error_code, everything else falls back to a generic message.
 func (a *App) errText(err error) string {
-	if err == nil {
+	if err == nil || errors.Is(err, errSessionExpired) {
 		return ""
 	}
 	var apiErr *client.APIError

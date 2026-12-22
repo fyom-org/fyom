@@ -438,10 +438,10 @@ async function loadPermissionsData(): Promise<void> {
   try {
     const [permissionResponse, libraryResponse] = await Promise.all([
       authRequest.get<ApiEnvelope<PermissionEntry[]>>('/admin/permissions', {
-        authFailureMode: 'forbidden',
+        authFailureMode: 'soft',
       }),
       authRequest.get<ApiEnvelope<Library[]>>('/admin/libraries', {
-        authFailureMode: 'forbidden',
+        authFailureMode: 'soft',
       }),
     ]);
 
@@ -504,7 +504,7 @@ async function togglePermission(user: MatrixUser, library: Library): Promise<voi
 
 async function updatePermission(payload: PermissionUpdatePayload): Promise<void> {
   await authRequest.put<ApiEnvelope<null>>('/admin/permissions', payload, {
-    authFailureMode: 'forbidden',
+    authFailureMode: 'soft',
   });
 }
 
@@ -564,7 +564,7 @@ async function applyBulkUpdates(updates: PermissionUpdatePayload[]): Promise<voi
 
   try {
     await authRequest.put<ApiEnvelope<null>>('/admin/permissions/batch', { updates }, {
-      authFailureMode: 'forbidden',
+      authFailureMode: 'soft',
     });
     statusMessage.value = t('admin.permissions.bulkUpdated', { count: updates.length });
   } catch (unknownError) {

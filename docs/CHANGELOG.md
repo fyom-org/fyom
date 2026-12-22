@@ -8,6 +8,14 @@ do not promise stability.
 
 ## [Unreleased]
 
+### Changed
+- Running sessions: a 401 on a foreground request now ends the session
+  once and returns to the sign-in page with an expired-session notice,
+  preserving the current page as the post-login destination and
+  prefilling the username (web and native desktop/mobile). Background
+  progress and polling requests stay silent, and 403 or wrong-password
+  responses do not end the session.
+
 ## [v26.12.21-alpha-13] - 2026-12-21
 
 ### Added

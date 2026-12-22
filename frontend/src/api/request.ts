@@ -5,48 +5,19 @@ import { getCurrentLocale } from '@/composables/useLocale';
 export type AuthFailureMode =
   /**
    * Default behavior.
-   * Reject the request error and let the caller decide what to do.
-   * Does not clear token and does not dispatch global auth events.
+   * Reject the request error so the caller can show its own error, while a
+   * 401 still signals global session expiration.
    */
   | 'soft'
 
   /**
-   * For optional/background requests.
-   * Intended for progress, polling, recommendations, telemetry, etc.
-   * Never dispatches global auth events.
+   * For optional/background requests (progress, polling, telemetry, ...).
+   * A 401 never signals session expiration.
    */
-  | 'silent'
-
-  /**
-   * For explicit auth-critical requests only.
-   * A 401 response dispatches auth:unauthorized.
-   * A 403 response is still treated as a permission/business error and does
-   * not dispatch any global auth event.
-   */
-  | 'redirect'
-
-  /**
-   * For permission-sensitive requests.
-   * Intended for admin endpoints where the page should display "forbidden".
-   * Never dispatches global auth events.
-   */
-  | 'forbidden'
-
-  /**
-   * For requests that want to ask the auth store to verify /auth/me.
-   * A 401 response dispatches auth:session-check-required, but does not clear
-   * token and does not redirect by itself.
-   */
-  | 'session-check';
+  | 'silent';
 
 export interface FyomRequestConfig {
   authFailureMode?: AuthFailureMode;
-
-  /**
-   * Backward-compatible escape hatch.
-   * When true, this request never dispatches global auth events.
-   */
-  skipAuthRedirect?: boolean;
 
   // Standard fetch/ofetch passthrough.
   method?: string;
@@ -61,6 +32,7 @@ export interface FyomRequestConfig {
 interface AuthEventDetail {
   status: number;
   mode: AuthFailureMode;
+  errorCode?: string;
   method?: string;
   url?: string;
 }
@@ -170,7 +142,7 @@ async function http<T>(
       statusText: response.statusText,
     };
   } catch (error: unknown) {
-    handleAuthFailure(error, options);
+    handleAuthFailure(error, options, url);
     throw error;
   }
 }
@@ -257,62 +229,36 @@ function createHttpClient(attachAuth: boolean) {
 /**
  * Auth failure policy handler.
  *
- * This is intentionally non-destructive by default.
+ * The request layer never clears the session or navigates. It only emits a
+ * semantic signal when an authenticated request is rejected with 401; the
+ * user store decides whether the session actually ended, and the router
+ * remains the only place that navigates.
  *
  * Important rules:
- * - 403 never clears session.
- * - 403 never dispatches global auth events.
- * - 401 does not clear session by default.
- * - Only explicit authFailureMode: 'redirect' can dispatch auth:unauthorized.
- * - Only explicit authFailureMode: 'session-check' can dispatch
- *   auth:session-check-required.
+ * - 403 means "forbidden", not "logged out": never signals.
+ * - 401 with authFailureMode: 'silent' never signals (background requests).
+ * - Any other 401 dispatches auth:session-expired.
  */
-function handleAuthFailure(error: unknown, config?: FyomRequestConfig): void {
+function handleAuthFailure(error: unknown, config: FyomRequestConfig | undefined, url: string): void {
   const status = getErrorStatus(error);
-
-  if (!status) {
-    return;
-  }
-
-  const mode = resolveAuthFailureMode(config);
-
-  /**
-   * 403 means "forbidden", not "logged out".
-   *
-   * Do not dispatch anything here. Some app-level listeners may treat auth
-   * events as redirect signals, so the safest behavior is complete silence.
-   */
-  if (status === 403) {
-    return;
-  }
 
   if (status !== 401) {
     return;
   }
 
-  if (shouldSuppressAuthEvent(config, mode)) {
+  const mode = resolveAuthFailureMode(config);
+
+  if (mode === 'silent') {
     return;
   }
 
-  if (mode === 'session-check') {
-    dispatchAuthEvent('auth:session-check-required', {
-      status,
-      mode,
-      method: config?.method,
-      url: undefined,
-    });
-
-    return;
-  }
-
-  if (mode === 'redirect') {
-    dispatchAuthEvent('auth:unauthorized', {
-      status,
-      mode,
-      method: config?.method,
-      url: undefined,
-    });
-  }
+  dispatchAuthEvent('auth:session-expired', {
+    status,
+    mode,
+    errorCode: getErrorCode(error),
+    method: config?.method,
+    url,
+  });
 }
 
 function getErrorStatus(error: unknown): number | undefined {
@@ -331,15 +277,36 @@ function getErrorStatus(error: unknown): number | undefined {
   return undefined;
 }
 
-function shouldSuppressAuthEvent(
-  config: FyomRequestConfig | undefined,
-  mode: AuthFailureMode
-): boolean {
-  if (config?.skipAuthRedirect) {
-    return true;
+function getErrorCode(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null) {
+    return undefined;
   }
 
-  return mode === 'soft' || mode === 'silent' || mode === 'forbidden';
+  const candidates: unknown[] = [];
+  if ('data' in error) {
+    candidates.push(error.data);
+  }
+  if ('response' in error && typeof error.response === 'object' && error.response !== null) {
+    if ('data' in error.response) {
+      candidates.push(error.response.data);
+    }
+    if ('_data' in error.response) {
+      candidates.push(error.response._data);
+    }
+  }
+
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'object' || candidate === null || !('error_code' in candidate)) {
+      continue;
+    }
+
+    const code = candidate.error_code;
+    if (typeof code === 'string' && code.trim()) {
+      return code.trim();
+    }
+  }
+
+  return undefined;
 }
 
 function resolveAuthFailureMode(config?: FyomRequestConfig): AuthFailureMode {

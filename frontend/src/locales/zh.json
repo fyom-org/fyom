@@ -91,6 +91,8 @@
     "continueAsGuest": "以访客身份浏览",
     "guestEntering": "进入中…",
     "guestUnavailable": "访客浏览当前不可用。",
+    "sessionExpiredNotice": "会话已过期，请重新登录。",
+    "guestSessionEndedNotice": "访客会话已结束，请重新登录或继续以访客身份浏览。",
     "oidcOr": "或",
     "oidcSignInWith": "使用 {name} 登录",
     "oidcFailed": "单点登录失败，请重试或使用密码登录。",

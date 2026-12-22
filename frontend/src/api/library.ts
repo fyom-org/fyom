@@ -521,7 +521,7 @@ export async function startLibraryImport(input: TriggerImportInput): Promise<Imp
       library_id: input.library_id,
     }),
     {
-      authFailureMode: 'session-check',
+      authFailureMode: 'soft',
     }
   );
 
@@ -612,7 +612,7 @@ export async function refreshLibrary(id: string): Promise<LibraryRefreshConfig> 
       `/library/${encodeURIComponent(id)}/refresh`,
       undefined,
       {
-        authFailureMode: 'session-check',
+        authFailureMode: 'soft',
       }
     )
   );
@@ -624,7 +624,7 @@ export async function getAdminLibraryRefreshConfig(id: string): Promise<LibraryR
       `/admin/libraries/${encodeURIComponent(id)}/refresh`,
       undefined,
       {
-        authFailureMode: 'forbidden',
+        authFailureMode: 'soft',
       }
     )
   );
@@ -839,7 +839,7 @@ export async function setMediaStatus(
         status,
       },
       {
-        authFailureMode: 'session-check',
+        authFailureMode: 'soft',
       }
     )
   );
@@ -958,7 +958,7 @@ export async function getLibrary(id: string): Promise<Library | MediaItem> {
 export async function deleteLibrary(id: string): Promise<unknown> {
   return unwrap(
     authRequest.delete<ApiEnvelope<unknown>>(`/library/${encodeURIComponent(id)}`, {
-      authFailureMode: 'session-check',
+      authFailureMode: 'soft',
     })
   );
 }
@@ -966,7 +966,7 @@ export async function deleteLibrary(id: string): Promise<unknown> {
 export async function createLibrary(data: CreateLibraryInput): Promise<Library> {
   return unwrap(
     authRequest.post<ApiEnvelope<Library>>('/library', data, {
-      authFailureMode: 'session-check',
+      authFailureMode: 'soft',
     })
   );
 }
@@ -974,7 +974,7 @@ export async function createLibrary(data: CreateLibraryInput): Promise<Library> 
 export async function updateLibrary(id: string, data: UpdateLibraryInput): Promise<Library> {
   return unwrap(
     authRequest.put<ApiEnvelope<Library>>(`/library/${encodeURIComponent(id)}`, data, {
-      authFailureMode: 'session-check',
+      authFailureMode: 'soft',
     })
   );
 }
@@ -985,7 +985,7 @@ export async function checkMissingLibrary(id: string): Promise<CheckMissingResul
       `/library/${encodeURIComponent(id)}/check-missing`,
       undefined,
       {
-        authFailureMode: 'session-check',
+        authFailureMode: 'soft',
       }
     )
   );
@@ -994,7 +994,7 @@ export async function checkMissingLibrary(id: string): Promise<CheckMissingResul
 export async function deleteLibraryWithItems(id: string): Promise<unknown> {
   return unwrap(
     authRequest.delete<ApiEnvelope<unknown>>(`/library/${encodeURIComponent(id)}/items`, {
-      authFailureMode: 'session-check',
+      authFailureMode: 'soft',
     })
   );
 }

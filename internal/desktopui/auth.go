@@ -76,6 +76,9 @@ func (a *App) loginView() {
 			if notice := a.authNotice.Get(); notice != "" {
 				ui.Text(notice).Style(successStyle)
 			}
+			if key := a.authExpired.Get(); key != "" {
+				ui.Text(func() string { return a.T(key) }).Style(errorStyle)
+			}
 			ui.TextInput(username).Placeholder(func() string { return a.T("auth.username") }).
 				OnSubmit(submit).Label("Username").Style(tapTarget())
 			ui.TextInput(password).Password(true).Placeholder(func() string { return a.T("auth.password") }).
@@ -113,6 +116,8 @@ func (a *App) loginView() {
 							errText.Set(a.errText(err))
 							return
 						}
+						a.authNotice.Set("")
+						a.authExpired.Set("")
 						a.user.Set(me)
 						a.applyLocale(me, a.system.Peek(), "")
 						a.router.Replace("/")
@@ -196,6 +201,7 @@ func (a *App) registerView() {
 			a.api.Logout()
 			a.authUser.Set(u)
 			a.authNotice.Set(a.T("auth.accountCreated"))
+			a.authExpired.Set("")
 			a.authMode.Set("login")
 		})
 	}

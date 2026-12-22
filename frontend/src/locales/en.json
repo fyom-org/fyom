@@ -91,6 +91,8 @@
     "continueAsGuest": "Continue as guest",
     "guestEntering": "Entering…",
     "guestUnavailable": "Guest browsing is not available right now.",
+    "sessionExpiredNotice": "Your session has expired. Please sign in again.",
+    "guestSessionEndedNotice": "Guest browsing is no longer available. Please sign in again or continue as guest.",
     "oidcOr": "or",
     "oidcSignInWith": "Sign in with {name}",
     "oidcFailed": "Single sign-on failed. Please try again or sign in with your password.",

@@ -17,7 +17,7 @@ vi.mock('@/api/auth', () => ({
   getMe: (...args: unknown[]) => mockGetMe(...args),
 }));
 
-// Capture dispatched auth:unauthorized events
+// Capture dispatched auth:session-expired events
 let unauthorizedHandler: ((event: Event) => void) | null = null;
 const originalAddEventListener = window.addEventListener;
 const originalRemoveEventListener = window.removeEventListener;
@@ -32,10 +32,10 @@ beforeEach(() => {
   // Reset mock
   mockGetMe.mockReset();
 
-  // Stub event listeners so the store's auth:unauthorized handler is captured
+  // Stub event listeners so the store's auth:session-expired handler is captured
   vi.spyOn(window, 'addEventListener').mockImplementation(
     (event: string, handler: any) => {
-      if (event === 'auth:unauthorized') {
+      if (event === 'auth:session-expired') {
         unauthorizedHandler = handler;
       }
       originalAddEventListener.call(window, event, handler);
@@ -43,7 +43,7 @@ beforeEach(() => {
   );
   vi.spyOn(window, 'removeEventListener').mockImplementation(
     (event: string, handler: any) => {
-      if (event === 'auth:unauthorized' && handler === unauthorizedHandler) {
+      if (event === 'auth:session-expired' && handler === unauthorizedHandler) {
         unauthorizedHandler = null;
       }
       originalRemoveEventListener.call(window, event, handler);
@@ -211,9 +211,12 @@ describe('Test 6: unauthorized response on later API call clears stale session',
     await store.rehydrateSession();
     expect(store.status).toBe('authenticated');
 
-    // Simulate request.ts interceptor dispatching auth:unauthorized on 401.
-    // Pass a proper CustomEvent so the handler can read .detail.status.
-    unauthorizedHandler!(new CustomEvent('auth:unauthorized', { detail: { status: 401 } }));
+    // Simulate request.ts dispatching auth:session-expired on 401.
+    unauthorizedHandler!(
+      new CustomEvent('auth:session-expired', {
+        detail: { status: 401, errorCode: 'unauthorized' },
+      })
+    );
 
     expect(store.status).toBe('anonymous');
     expect(store.token).toBeNull();
