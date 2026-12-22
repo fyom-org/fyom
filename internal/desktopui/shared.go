@@ -247,9 +247,73 @@ func (a *App) mediaCell(item client.MediaItem) {
 		ui.Text(m.Title).Style(s.FontSize(13), s.FontWeight(s.Bold), s.MaxLines(1))
 		ui.Text(a.cardMetaLine(&m)).Style(smallMuted)
 		if st := m.UserStatus; st != "" && st != "none" {
-			ui.Text(a.T("status." + st)).Style(smallMuted)
+			mediaStatusBadge(a.T("status."+st), st)
 		}
 	})
+}
+
+// mediaStatusBadge is the compact colored status label used on media
+// cards. Unknown statuses fall back to a neutral badge rather than
+// leaking a raw status key.
+func mediaStatusBadge(label, status string) {
+	bg := s.Palette.Surface
+	fg := s.Palette.TextMuted
+	switch status {
+	case "watching":
+		bg, fg = s.Hex("#6c63ff"), s.RGB(255, 255, 255)
+	case "want_to_watch":
+		bg, fg = s.Hex("#2196f3"), s.RGB(255, 255, 255)
+	case "watched":
+		bg, fg = s.Hex("#4caf50"), s.RGB(255, 255, 255)
+	case "dropped":
+		bg, fg = s.Hex("#ff6b6b"), s.RGB(255, 255, 255)
+	}
+	ui.Box().Style(s.AlignSelf(s.Start), s.Radius(4), s.Padding(2, 6), s.Background(bg)).Children(func() {
+		ui.Text(label).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(fg), s.MaxLines(1))
+	})
+}
+
+// mediaGrid renders the standard library/home poster grid. busy dims
+// the current cards during a filter reload instead of blanking them.
+func (a *App) mediaGrid(items []client.MediaItem, label string, busy bool) {
+	a.mediaGridFill(items, label, busy, false)
+}
+
+// mediaGridFill is mediaGrid for a page that gives the grid its remaining
+// height. In a scrolling page (the dashboard) the grid keeps its natural
+// content height instead of collapsing to a zero-height flex child.
+func (a *App) mediaGridFill(items []client.MediaItem, label string, busy, fill bool) {
+	picked := ui.NewSignal("")
+	grid := ui.GridView(items, func(m client.MediaItem) string { return m.ID }, func(m client.MediaItem, _ ui.ListRow) {
+		a.mediaCell(m)
+	}).CellSize(libraryGridMinWidth, a.mediaGridCellHeight()).
+		Select(picked).ItemLabel(func(m client.MediaItem) string { return m.Title }).
+		OnActivate(func(m client.MediaItem) { a.openMedia(m.ID) }).Label(label)
+	attrs := []s.Attr{s.Gap(libraryGridGap), s.Padding(4), s.Dynamic(func() s.Attr {
+		if busy {
+			return s.Opacity(0.55)
+		}
+		return s.Opacity(1)
+	})}
+	if fill {
+		attrs = append(attrs, s.Grow(1), s.Height(0))
+	}
+	grid.Style(attrs...)
+	a.openOnTap(picked, a.openMedia)
+}
+
+// librarySkeleton fills the grid while the first page loads, preserving
+// the layout that the real cards will occupy.
+func (a *App) librarySkeleton() {
+	placeholders := []string{"s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"}
+	ui.GridView(placeholders, func(id string) string { return id }, func(_ string, _ ui.ListRow) {
+		ui.Column().Style(s.Gap(6), s.MinWidth(0), s.Width(s.Fill)).Children(func() {
+			ui.Box().Style(posterBox, s.Width(s.Fill), s.AspectRatio(2.0/3.0), s.Background(s.Palette.Surface))
+			ui.Box().Style(s.Width(s.Percent(80)), s.Height(12), s.Radius(3), s.Background(s.Palette.Border))
+			ui.Box().Style(s.Width(s.Percent(55)), s.Height(10), s.Radius(3), s.Background(s.Palette.Border))
+		})
+	}).CellSize(libraryGridMinWidth, a.mediaGridCellHeight()).Label("library").
+		Style(s.Grow(1), s.Height(0), s.Gap(libraryGridGap), s.Padding(4))
 }
 
 // progressBar renders position/duration as a thin bar plus clock text.

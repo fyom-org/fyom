@@ -41,12 +41,7 @@ func (a *App) dashboardPage() {
 						}).Style(muted)
 						return
 					}
-					picked := ui.NewSignal("")
-					ui.GridView(list.Items, func(m client.MediaItem) string { return m.ID }, func(m client.MediaItem, _ ui.ListRow) {
-						a.mediaCell(m)
-					}).CellSize(150, 300).Select(picked).ItemLabel(func(m client.MediaItem) string { return m.Title }).
-						OnActivate(func(m client.MediaItem) { a.openMedia(m.ID) }).Label("recent")
-					a.openOnTap(picked, a.openMedia)
+					a.mediaGrid(list.Items, "recent", false)
 				})
 			})
 		})

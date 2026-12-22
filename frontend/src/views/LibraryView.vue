@@ -110,9 +110,9 @@
         @change="resetAndFetch"
       >
         <option value="title_asc">{{ $t('library.titleAZ') }}</option>
-        <option value="title_desc">Title Z-A</option>
+        <option value="title_desc">{{ $t('library.titleDesc') }}</option>
         <option value="year_desc">{{ $t('library.newestFirst') }}</option>
-        <option value="year_asc">Oldest First</option>
+        <option value="year_asc">{{ $t('library.oldestFirst') }}</option>
         <option value="rating_desc">{{ $t('library.topRated') }}</option>
         <option value="created_desc">{{ $t('library.recentlyAdded') }}</option>
       </select>
@@ -156,26 +156,39 @@
       <button type="button" class="retry-btn" @click="retryFetch">{{ $t('library.retry') }}</button>
     </div>
 
-    <div v-if="displayItems.length > 0" class="grid">
-      <MediaCard
-        v-for="media in displayItems"
-        :key="media.id"
-        :item="media"
-        @status-changed="onStatusChanged"
-      />
+    <div v-if="!hasFetched" class="grid skeleton-grid" aria-busy="true" aria-live="polite">
+      <div v-for="n in 12" :key="n" class="skeleton-card" aria-hidden="true">
+        <div class="skeleton-poster"></div>
+        <div class="skeleton-line"></div>
+        <div class="skeleton-line short"></div>
+      </div>
+      <span class="sr-only">{{ $t('library.loadingLibrary') }}</span>
     </div>
 
-    <div v-else-if="loading && !hasFetched" class="loading-state">{{ $t('library.loadingLibrary') }}</div>
+    <template v-else>
+      <div v-if="loading" class="refresh-indicator" role="status">
+        {{ $t('common.loading') }}
+      </div>
 
-    <div
-      v-else-if="displayItems.length === 0 && !loading && hasFetched && !error"
-      class="empty-state"
-    >
-      <p v-if="searchQuery">{{ $t('library.noResultsFor', { query: searchQuery }) }}</p>
-      <p v-else-if="selectedGenre">No items found in "{{ selectedGenre }}".</p>
-      <p v-else-if="activeStatus">No items with this status yet.</p>
-      <p v-else>{{ $t('library.emptyLibrary') }}</p>
-    </div>
+      <div v-if="displayItems.length > 0" class="grid">
+        <MediaCard
+          v-for="media in displayItems"
+          :key="media.id"
+          :item="media"
+          @status-changed="onStatusChanged"
+        />
+      </div>
+
+      <div
+        v-else-if="!loading && hasFetched && !error"
+        class="empty-state"
+      >
+        <p v-if="searchQuery">{{ $t('library.noResultsFor', { query: searchQuery }) }}</p>
+        <p v-else-if="selectedGenre">{{ $t('library.noGenreResults', { genre: selectedGenre }) }}</p>
+        <p v-else-if="activeStatus">{{ $t('library.noStatusResults') }}</p>
+        <p v-else>{{ $t('library.emptyLibrary') }}</p>
+      </div>
+    </template>
 
     <div v-if="canLoadMore" class="load-more-wrap">
       <button type="button" class="load-more-btn" :disabled="loading" @click="fetchPage">
@@ -626,8 +639,16 @@ function onStatusChanged(id: string, newStatus: string) {
 }
 
 .search-wrap {
-  flex: 1 1 220px;
+  flex: 1 1 100%;
   min-width: 180px;
+}
+
+.sort-select {
+  margin-left: auto;
+}
+
+.status-filter-group {
+  flex: 1 1 auto;
 }
 
 .search-input {
@@ -749,7 +770,10 @@ function onStatusChanged(id: string, newStatus: string) {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  max-height: 104px;
+  overflow-y: auto;
   margin-bottom: var(--spacing-sm);
+  padding-right: 4px;
 }
 
 .genre-tag-btn {
@@ -841,12 +865,69 @@ function onStatusChanged(id: string, newStatus: string) {
   gap: var(--spacing-md);
 }
 
-.empty-state,
-.loading-state {
+.empty-state {
   padding: 5rem 1rem;
   color: #666688;
   text-align: center;
   font-size: var(--font-size-md);
+}
+
+.refresh-indicator {
+  margin-bottom: var(--spacing-sm);
+  color: #8888aa;
+  font-size: var(--font-size-sm);
+}
+
+.skeleton-grid {
+  pointer-events: none;
+}
+
+.skeleton-poster,
+.skeleton-line {
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    rgb(42 42 62 / 60%) 0%,
+    rgb(60 60 88 / 90%) 50%,
+    rgb(42 42 62 / 60%) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+.skeleton-poster {
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-md);
+}
+
+.skeleton-line {
+  height: 10px;
+  margin-top: 8px;
+}
+
+.skeleton-line.short {
+  width: 60%;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 .load-more-wrap {
@@ -888,14 +969,25 @@ function onStatusChanged(id: string, newStatus: string) {
 
   .sort-select {
     flex: 1 1 100%;
+    margin-left: 0;
   }
 
   .status-filter-group {
     width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
   }
 
   .status-filter-group .filter-btn {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-poster,
+  .skeleton-line {
+    animation: none;
   }
 }
 

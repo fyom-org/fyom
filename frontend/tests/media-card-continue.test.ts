@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import MediaCard from '@/components/MediaCard.vue';
+import i18n from '@/plugins/i18n';
 
 function makeRouter(): Router {
   return createRouter({
@@ -20,7 +21,7 @@ async function mountCard(item: Record<string, unknown>, landscape = false) {
   await router.isReady();
   return mount(MediaCard, {
     props: { item, landscape },
-    global: { plugins: [router] },
+    global: { plugins: [router, i18n] },
   });
 }
 
@@ -121,5 +122,28 @@ describe('MediaCard continue-watching episode context', () => {
     expect(wrapper.find('.title').text()).toBe('A Movie');
     expect(wrapper.find('.episode-label').exists()).toBe(false);
     expect(wrapper.find('.year').text()).toBe('2024');
+  });
+
+  it('renders a localized status badge', async () => {
+    const wrapper = await mountCard({
+      id: 'm1',
+      type: 'movie',
+      title: 'A Movie',
+      user_status: 'watching',
+    });
+
+    expect(wrapper.find('.status-badge').text()).toBe('Watching');
+    expect(wrapper.find('.status-badge').classes()).toContain('status-watching');
+  });
+
+  it('omits the status badge for unset status', async () => {
+    const wrapper = await mountCard({
+      id: 'm1',
+      type: 'movie',
+      title: 'A Movie',
+      user_status: 'none',
+    });
+
+    expect(wrapper.find('.status-badge').exists()).toBe(false);
   });
 });

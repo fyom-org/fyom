@@ -30,6 +30,9 @@
             <span v-if="item.year" class="year">{{ item.year }}</span>
             <span v-if="item.type" class="type-badge">{{ item.type }}</span>
           </template>
+          <span v-if="statusLabel" :class="['status-badge', `status-${item.user_status}`]">
+            {{ statusLabel }}
+          </span>
         </div>
       </div>
     </div>
@@ -39,8 +42,11 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import { resolveResourceUrl } from '@/lib/runtime/resource';
 import { formatEpisodeCode } from '@/lib/episodeNavigation';
+
+const { t } = useI18n();
 
 const props = defineProps<{
   item: {
@@ -94,6 +100,21 @@ const displayTitle = computed(() =>
 const episodeLabel = computed(() => {
   if (props.item.type !== 'episode' || !props.item.show_title) return '';
   return [formatEpisodeCode(props.item), props.item.title].filter(Boolean).join(' · ');
+});
+
+const statusLabel = computed(() => {
+  switch (props.item.user_status) {
+    case 'watching':
+      return t('library.watching');
+    case 'want_to_watch':
+      return t('library.wantToWatch');
+    case 'watched':
+      return t('library.watched');
+    case 'dropped':
+      return t('library.dropped');
+    default:
+      return '';
+  }
 });
 </script>
 
@@ -256,5 +277,32 @@ const episodeLabel = computed(() => {
   border-radius: 3px;
   text-transform: capitalize;
   color: #777799;
+}
+
+.status-badge {
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.status-watching {
+  background: #6c63ff;
+}
+
+.status-want_to_watch {
+  background: #2196f3;
+}
+
+.status-watched {
+  background: #4caf50;
+}
+
+.status-dropped {
+  background: #ff6b6b;
 }
 </style>

@@ -264,7 +264,11 @@
     "resultCountZero": "no items",
     "resultCountOne": "{n} item",
     "resultCountMany": "{n} items",
-    "playedCount": "{n}x"
+    "playedCount": "{n}x",
+    "titleDesc": "Title Z-A",
+    "oldestFirst": "Oldest First",
+    "noGenreResults": "No items found in \"{genre}\".",
+    "noStatusResults": "No items with this status yet."
   },
   "player": {
     "nativeUnavailable": "Native player unavailable, using browser playback",

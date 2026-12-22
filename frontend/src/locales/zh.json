@@ -264,7 +264,11 @@
     "resultCountZero": "无项目",
     "resultCountOne": "{n} 项",
     "resultCountMany": "{n} 项",
-    "playedCount": "{n} 次"
+    "playedCount": "{n} 次",
+    "titleDesc": "标题 Z-A",
+    "oldestFirst": "最早优先",
+    "noGenreResults": "未找到“{genre}”类型的条目。",
+    "noStatusResults": "暂无此状态的条目。"
   },
   "player": {
     "nativeUnavailable": "原生播放器不可用，使用浏览器播放",

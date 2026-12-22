@@ -264,7 +264,11 @@
     "resultCountZero": "アイテムなし",
     "resultCountOne": "{n} 件",
     "resultCountMany": "{n} 件",
-    "playedCount": "{n} 回"
+    "playedCount": "{n} 回",
+    "titleDesc": "タイトル Z-A",
+    "oldestFirst": "古い順",
+    "noGenreResults": "「{genre}」のアイテムはありません。",
+    "noStatusResults": "このステータスのアイテムはまだありません。"
   },
   "player": {
     "nativeUnavailable": "ネイティブプレーヤーが利用できません。ブラウザ再生を使用します",

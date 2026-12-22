@@ -9,7 +9,36 @@ import (
 	"github.com/fyom-org/fyom/internal/client"
 )
 
-const libraryPageSize = 60
+const (
+	libraryPageSize = 60
+	// Grid cells hold a 2:3 poster, title, metadata and a status badge,
+	// plus the grid's own cell padding. Their height follows the actual
+	// column width, which changes with the window and sidebar.
+	libraryGridMinWidth = 150
+	libraryGridGap      = 10
+)
+
+// mediaGridCellHeight measures the row height a grid cell needs at the
+// current window size. GridView needs a fixed row height, so compute it
+// from the same width its auto-fill columns will use.
+func (a *App) mediaGridCellHeight() float32 {
+	c := ui.Current()
+	if c == nil {
+		return 330
+	}
+	size := c.Size().Get()
+	width := size.Width
+	if !a.compact() {
+		width -= 208 // sidebar
+		width -= 56  // page padding
+	} else {
+		width -= 32 // phone page padding
+	}
+	width -= 8 // grid padding
+	cols := max(1, int((width+libraryGridGap)/(libraryGridMinWidth+libraryGridGap)))
+	cellWidth := (width - libraryGridGap*float32(cols-1)) / float32(cols)
+	return max(260, cellWidth*1.5+70)
+}
 
 type libraryState struct {
 	query  *ui.Signal[string]
@@ -22,6 +51,11 @@ type libraryState struct {
 	busy   *ui.Signal[bool]
 	errTxt *ui.Signal[string]
 	genres *ui.Signal[[]string]
+
+	// reloadPending records a filter change that arrived while a request
+	// was in flight; the next callback reruns the query with the latest
+	// filters instead of silently dropping it.
+	reloadPending bool
 }
 
 func (a *App) libraryPage() {
@@ -51,11 +85,14 @@ func (a *App) libraryPage() {
 			Sort: st.sort.Peek(), Page: page, PageSize: libraryPageSize,
 		}
 	}
-	reload := func() {
+	var reload func()
+	reload = func() {
 		if st.busy.Peek() {
+			st.reloadPending = true
 			return
 		}
 		st.busy.Set(true)
+		st.reloadPending = false
 		p := params(1)
 		var list *client.MediaList
 		a.mutate(func() error {
@@ -63,6 +100,12 @@ func (a *App) libraryPage() {
 			list, err = a.api.ListMedia(context.Background(), p)
 			return err
 		}, func(err error) {
+			if st.reloadPending {
+				st.reloadPending = false
+				st.busy.Set(false)
+				reload()
+				return
+			}
 			st.busy.Set(false)
 			if err != nil {
 				st.errTxt.Set(a.errText(err))
@@ -170,22 +213,19 @@ func (a *App) libraryPage() {
 			}))
 		})
 		ui.Text(st.errTxt).Style(errorStyle)
+		ui.Show(func() bool { return st.busy.Get() && st.page.Get() > 0 }, func() {
+			ui.Text(func() string { return a.T("common.loading") }).Style(smallMuted)
+		})
 		ui.Dynamic(func() {
 			if len(st.items.Get()) == 0 && st.page.Get() == 0 {
-				ui.Text(func() string { return a.T("common.loading") }).Style(muted)
+				a.librarySkeleton()
 				return
 			}
 			if len(st.items.Get()) == 0 {
 				ui.Text(func() string { return a.T("library.empty") }).Style(muted)
 				return
 			}
-			picked := ui.NewSignal("")
-			ui.GridView(st.items, func(m client.MediaItem) string { return m.ID }, func(m client.MediaItem, _ ui.ListRow) {
-				a.mediaCell(m)
-			}).CellSize(150, 300).Select(picked).ItemLabel(func(m client.MediaItem) string { return m.Title }).
-				OnActivate(func(m client.MediaItem) { a.openMedia(m.ID) }).Label("library").
-				Style(s.Grow(1), s.Height(0), s.Gap(10), s.Padding(4))
-			a.openOnTap(picked, a.openMedia)
+			a.mediaGridFill(st.items.Get(), "library", st.busy.Get(), true)
 		})
 		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
 			ui.Button(func() string { return a.T("library.loadMore") }).Label("Load more").
