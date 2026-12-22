@@ -8,9 +8,9 @@
       @mouseenter="onHover"
       @mouseleave="onLeave"
     >
-      <div class="poster-wrap">
-        <img v-if="posterUrl" :src="posterUrl" :alt="item.title" loading="lazy" />
-        <div v-else class="poster-fallback">{{ item.title?.[0] ?? '?' }}</div>
+      <div :class="['poster-wrap', { landscape }]">
+        <img v-if="artworkUrl" :src="artworkUrl" :alt="displayTitle" loading="lazy" />
+        <div v-else class="poster-fallback">{{ displayTitle?.[0] ?? '?' }}</div>
         <span v-if="libraryName" class="library-tag">{{ libraryName }}</span>
         <div v-if="hovered" class="hover-overlay">
           <button class="play-icon" @click.stop="play">▶</button>
@@ -52,18 +52,25 @@ const props = defineProps<{
     position?: number;
     duration?: number;
     user_status?: string;
+    backdrop_url?: string;
     season?: number;
     episode?: number;
     show_title?: string;
   };
   libraryName?: string;
+  landscape?: boolean;
 }>();
 
 const router = useRouter();
 const hovered = ref(false);
 
-// Normalize poster URL for the current runtime.
-const posterUrl = computed(() => resolveResourceUrl(props.item.poster_url));
+// Landscape cards prefer the backdrop and fall back to the poster for
+// movies without one. Poster cards always use the poster.
+const artworkUrl = computed(() =>
+  resolveResourceUrl(
+    props.landscape ? props.item.backdrop_url || props.item.poster_url : props.item.poster_url
+  )
+);
 
 const onHover = () => {
   hovered.value = true;
@@ -109,6 +116,10 @@ const episodeLabel = computed(() => {
   background: var(--color-surface-hover);
   position: relative;
   transition: box-shadow 0.2s ease;
+}
+
+.poster-wrap.landscape {
+  aspect-ratio: 16 / 9;
 }
 
 .poster-wrap img {

@@ -15,8 +15,9 @@ do not promise stability.
   the source picture ratio.
 
 ### Changed
-- Dashboard Continue Watching: the native UI now uses a horizontal,
-  touch-friendly card strip with artwork, progress and remaining time.
+- Dashboard Continue Watching: native and Web cards now use a
+  horizontal, touch-friendly strip with 16:9 artwork, progress and
+  remaining time; movies without a backdrop fall back to their poster.
   Web and native episodes show their parent show title, episode code
   and episode title; the `/library/continue` response now includes
   `show_title`.

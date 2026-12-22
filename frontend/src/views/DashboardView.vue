@@ -36,6 +36,7 @@
           key="continue"
           :title="$t('dashboard.continueWatching')"
           :items="continueWatching"
+          landscape
           @status-changed="onStatusChanged"
         />
 

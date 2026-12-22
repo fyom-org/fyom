@@ -10,12 +10,13 @@
         class="scroll-fade scroll-fade-left"
         aria-hidden="true"
       ></div>
-      <div ref="scrollRef" class="row-scroll">
+      <div ref="scrollRef" :class="['row-scroll', { landscape }]">
         <MediaCard
           v-for="item in items"
           :key="item.id"
           :item="item"
           :library-name="getLibraryName ? getLibraryName(item) : ''"
+          :landscape="landscape"
           @status-changed="(id, status) => $emit('status-changed', id, status)"
         />
       </div>
@@ -36,6 +37,7 @@ defineProps<{
   title: string;
   items: unknown[];
   getLibraryName?: (item: unknown) => string;
+  landscape?: boolean;
 }>();
 
 defineEmits<{
@@ -111,6 +113,16 @@ onBeforeUnmount(() => {
   scroll-snap-align: start;
   flex-shrink: 0;
   width: 160px;
+}
+
+.row-scroll.landscape > * {
+  width: 288px;
+}
+
+@media (max-width: 600px) {
+  .row-scroll.landscape > * {
+    width: 240px;
+  }
 }
 
 /* Phase 11: edge fade indicators. These signal to the user that more
