@@ -55,10 +55,22 @@ func (a *App) metaLine(item *client.MediaItem) string {
 	return a.metaLineMode(item, true)
 }
 
-// cardMetaLine joins year and type only, for Library/Home cards
+// cardMetaLine joins year and singular type only, for Library/Home cards
 // (no duration on cards; detail and player pages keep it via metaLine).
 func (a *App) cardMetaLine(item *client.MediaItem) string {
-	return a.metaLineMode(item, false)
+	parts := []string{}
+	if y := yearText(item); y != "" {
+		parts = append(parts, y)
+	}
+	switch item.Type {
+	case "movie":
+		parts = append(parts, a.T("library.movie"))
+	case "show":
+		parts = append(parts, a.T("library.show"))
+	case "episode":
+		parts = append(parts, a.T("library.episode"))
+	}
+	return strings.Join(parts, " · ")
 }
 
 func (a *App) metaLineMode(item *client.MediaItem, includeDuration bool) string {
@@ -240,14 +252,21 @@ func (a *App) logoView(url, fallback string) {
 // mediaCell is a grid cell: poster, title, meta line, status badge.
 // The column fills the grid cell: its width would otherwise be its
 // widest child's, and posterFill would shrink the poster to the title.
-func (a *App) mediaCell(item client.MediaItem) {
+// compact tightens spacing and type, but keeps the same metadata and
+// status badges as the comfortable Web and native cards.
+func (a *App) mediaCell(item client.MediaItem, compact bool) {
 	m := item
-	ui.Column().Style(s.Gap(6), s.MinWidth(0), s.Width(s.Fill)).Children(func() {
+	gap, titleSize, metaSize, badgePad := float32(6), float32(13), float32(12), float32(2)
+	if compact {
+		gap, titleSize, metaSize, badgePad = 4, 12, 11, 1
+	}
+	metaStyle := s.Of(s.FontSize(metaSize), s.TextColor(s.Palette.TextMuted))
+	ui.Column().Style(s.Gap(gap), s.MinWidth(0), s.Width(s.Fill)).Children(func() {
 		a.posterFill(m.Poster(), 480)
-		ui.Text(m.Title).Style(s.FontSize(13), s.FontWeight(s.Bold), s.MaxLines(1))
-		ui.Text(a.cardMetaLine(&m)).Style(smallMuted)
+		ui.Text(m.Title).Style(s.FontSize(titleSize), s.FontWeight(s.Bold), s.MaxLines(1))
+		ui.Text(a.cardMetaLine(&m)).Style(metaStyle)
 		if st := m.UserStatus; st != "" && st != "none" {
-			mediaStatusBadge(a.T("status."+st), st)
+			mediaStatusBadge(a.T("status."+st), st, badgePad)
 		}
 	})
 }
@@ -255,7 +274,7 @@ func (a *App) mediaCell(item client.MediaItem) {
 // mediaStatusBadge is the compact colored status label used on media
 // cards. Unknown statuses fall back to a neutral badge rather than
 // leaking a raw status key.
-func mediaStatusBadge(label, status string) {
+func mediaStatusBadge(label, status string, verticalPad float32) {
 	bg := s.Palette.Surface
 	fg := s.Palette.TextMuted
 	switch status {
@@ -268,28 +287,35 @@ func mediaStatusBadge(label, status string) {
 	case "dropped":
 		bg, fg = s.Hex("#ff6b6b"), s.RGB(255, 255, 255)
 	}
-	ui.Box().Style(s.AlignSelf(s.Start), s.Radius(4), s.Padding(2, 6), s.Background(bg)).Children(func() {
+	ui.Box().Style(s.AlignSelf(s.Start), s.Radius(4), s.Padding(verticalPad, 6), s.Background(bg)).Children(func() {
 		ui.Text(label).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(fg), s.MaxLines(1))
 	})
 }
 
-// mediaGrid renders the standard library/home poster grid. busy dims
-// the current cards during a filter reload instead of blanking them.
+// mediaGrid renders the standard home poster grid at the comfortable
+// density. busy dims the current cards during a filter reload instead of
+// blanking them.
 func (a *App) mediaGrid(items []client.MediaItem, label string, busy bool) {
-	a.mediaGridFill(items, label, busy, false)
+	a.mediaGridWithMetrics(items, label, busy, false, comfortableLibraryGridMetrics(), false)
 }
 
-// mediaGridFill is mediaGrid for a page that gives the grid its remaining
-// height. In a scrolling page (the dashboard) the grid keeps its natural
-// content height instead of collapsing to a zero-height flex child.
+// mediaGridFill is the library grid, which uses the user's density and
+// takes the page's remaining height. In a scrolling page (the dashboard)
+// mediaGrid keeps its natural content height instead.
 func (a *App) mediaGridFill(items []client.MediaItem, label string, busy, fill bool) {
+	compact := a.libraryDensity.Get() == libraryDensityCompact
+	metrics := a.libraryGridMetrics()
+	a.mediaGridWithMetrics(items, label, busy, fill, metrics, compact)
+}
+
+func (a *App) mediaGridWithMetrics(items []client.MediaItem, label string, busy, fill bool, metrics libraryGridMetrics, compact bool) {
 	picked := ui.NewSignal("")
 	grid := ui.GridView(items, func(m client.MediaItem) string { return m.ID }, func(m client.MediaItem, _ ui.ListRow) {
-		a.mediaCell(m)
-	}).CellSize(libraryGridMinWidth, a.mediaGridCellHeight()).
+		a.mediaCell(m, compact)
+	}).CellSize(metrics.minWidth, a.mediaGridCellHeightFor(metrics)).
 		Select(picked).ItemLabel(func(m client.MediaItem) string { return m.Title }).
 		OnActivate(func(m client.MediaItem) { a.openMedia(m.ID) }).Label(label)
-	attrs := []s.Attr{s.Gap(libraryGridGap), s.Padding(4), s.Dynamic(func() s.Attr {
+	attrs := []s.Attr{s.Gap(metrics.gap), s.Padding(4), s.Dynamic(func() s.Attr {
 		if busy {
 			return s.Opacity(0.55)
 		}
@@ -305,6 +331,7 @@ func (a *App) mediaGridFill(items []client.MediaItem, label string, busy, fill b
 // librarySkeleton fills the grid while the first page loads, preserving
 // the layout that the real cards will occupy.
 func (a *App) librarySkeleton() {
+	metrics := a.libraryGridMetrics()
 	placeholders := []string{"s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"}
 	ui.GridView(placeholders, func(id string) string { return id }, func(_ string, _ ui.ListRow) {
 		ui.Column().Style(s.Gap(6), s.MinWidth(0), s.Width(s.Fill)).Children(func() {
@@ -312,8 +339,8 @@ func (a *App) librarySkeleton() {
 			ui.Box().Style(s.Width(s.Percent(80)), s.Height(12), s.Radius(3), s.Background(s.Palette.Border))
 			ui.Box().Style(s.Width(s.Percent(55)), s.Height(10), s.Radius(3), s.Background(s.Palette.Border))
 		})
-	}).CellSize(libraryGridMinWidth, a.mediaGridCellHeight()).Label("library").
-		Style(s.Grow(1), s.Height(0), s.Gap(libraryGridGap), s.Padding(4))
+	}).CellSize(metrics.minWidth, a.mediaGridCellHeightFor(metrics)).Label("library").
+		Style(s.Grow(1), s.Height(0), s.Gap(metrics.gap), s.Padding(4))
 }
 
 // progressBar renders position/duration as a thin bar plus clock text.

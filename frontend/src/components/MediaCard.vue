@@ -1,7 +1,7 @@
 <template>
   <router-link v-slot="{ navigate }" :to="`/media/${item.id}`" custom>
     <div
-      class="media-card"
+      :class="['media-card', { compact }]"
       role="link"
       tabindex="0"
       @click="navigate"
@@ -28,7 +28,7 @@
           <span v-if="episodeLabel" class="episode-label">{{ episodeLabel }}</span>
           <template v-else>
             <span v-if="item.year" class="year">{{ item.year }}</span>
-            <span v-if="item.type" class="type-badge">{{ item.type }}</span>
+            <span v-if="item.type" class="type-badge">{{ typeLabel }}</span>
           </template>
           <span v-if="statusLabel" :class="['status-badge', `status-${item.user_status}`]">
             {{ statusLabel }}
@@ -65,6 +65,7 @@ const props = defineProps<{
   };
   libraryName?: string;
   landscape?: boolean;
+  compact?: boolean;
 }>();
 
 const router = useRouter();
@@ -100,6 +101,19 @@ const displayTitle = computed(() =>
 const episodeLabel = computed(() => {
   if (props.item.type !== 'episode' || !props.item.show_title) return '';
   return [formatEpisodeCode(props.item), props.item.title].filter(Boolean).join(' · ');
+});
+
+const typeLabel = computed(() => {
+  switch (props.item.type) {
+    case 'movie':
+      return t('library.movie');
+    case 'show':
+      return t('library.show');
+    case 'episode':
+      return t('library.episode');
+    default:
+      return props.item.type || '';
+  }
 });
 
 const statusLabel = computed(() => {
@@ -304,5 +318,32 @@ const statusLabel = computed(() => {
 
 .status-dropped {
   background: #ff6b6b;
+}
+
+.media-card.compact .info {
+  margin-top: 4px;
+}
+
+.media-card.compact .title {
+  font-size: 12px;
+}
+
+.media-card.compact .meta-row {
+  gap: 4px;
+}
+
+.media-card.compact .year,
+.media-card.compact .episode-label,
+.media-card.compact .type-badge {
+  font-size: 11px;
+}
+
+.media-card.compact .type-badge {
+  padding: 1px 4px;
+}
+
+.media-card.compact .status-badge {
+  padding: 1px 5px;
+  font-size: 11px;
 }
 </style>

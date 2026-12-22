@@ -39,9 +39,9 @@ function makeRouter(): Router {
   });
 }
 
-async function mountView() {
+async function mountView(path = '/library') {
   const router = makeRouter();
-  router.push('/library');
+  router.push(path);
   await router.isReady();
   const wrapper = mount(LibraryView, { global: { plugins: [createPinia(), i18n, router] } });
   await flushPromises();
@@ -51,6 +51,7 @@ async function mountView() {
 
 beforeEach(() => {
   setActivePinia(createPinia());
+  window.localStorage.removeItem('fyom-library-density');
   mockGet.mockReset();
   mockApiRequest.mockReset();
   mockApiRequest.mockResolvedValue(envelope([{ id: 'lib-1', name: 'Movies', type: 'movie' }]));
@@ -134,6 +135,7 @@ describe('LibraryView presentation', () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain('Watching 1');
+    expect(wrapper.find('.search-wrap').exists()).toBe(false);
     expect(wrapper.find('.load-more-btn').exists()).toBe(true);
     expect(mockGet).toHaveBeenCalledWith(
       '/library/by-status',
@@ -149,6 +151,70 @@ describe('LibraryView presentation', () => {
       '/library/by-status',
       expect.objectContaining({ query: expect.objectContaining({ status: 'watching', page: 2 }) })
     );
+    wrapper.unmount();
+  });
+
+  it('scopes status filtering to the library in the route', async () => {
+    mockGet.mockImplementation((url: string, options?: { query?: Record<string, unknown> }) => {
+      if (url === '/library/genres') return Promise.resolve(envelope({ genres: [] }));
+      if (url === '/library/by-status') {
+        return Promise.resolve(
+          envelope({
+            items: [],
+            total: 0,
+            page: Number(options?.query?.page ?? 1),
+            limit: 20,
+          })
+        );
+      }
+      return Promise.reject(new Error(`unexpected GET ${url}`));
+    });
+
+    const wrapper = await mountView('/library/lib-1');
+    const statusButtons = wrapper.findAll('.status-filter-group .filter-btn');
+    await statusButtons[1].trigger('click');
+    await flushPromises();
+    await flushPromises();
+
+    expect(mockGet).toHaveBeenCalledWith(
+      '/library/by-status',
+      expect.objectContaining({
+        query: expect.objectContaining({
+          status: 'watching',
+          page: 1,
+          library_id: 'lib-1',
+        }),
+      })
+    );
+    wrapper.unmount();
+  });
+
+  it('persists density and applies compact card sizing', async () => {
+    const wrapper = await mountView();
+    const buttons = wrapper.findAll('.density-btn');
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].attributes('aria-pressed')).toBe('true');
+    expect(wrapper.find('.grid').classes()).toContain('density-comfortable');
+
+    await buttons[1].trigger('click');
+    expect(window.localStorage.getItem('fyom-library-density')).toBe('compact');
+    expect(buttons[1].attributes('aria-pressed')).toBe('true');
+    expect(wrapper.find('.grid').classes()).toContain('density-compact');
+    expect(wrapper.find('.media-card').classes()).toContain('compact');
+    wrapper.unmount();
+
+    const restored = await mountView();
+    expect(restored.findAll('.density-btn')[1].attributes('aria-pressed')).toBe('true');
+    expect(restored.find('.grid').classes()).toContain('density-compact');
+    expect(restored.find('.media-card').classes()).toContain('compact');
+    restored.unmount();
+  });
+
+  it('falls back to comfortable for an invalid stored density', async () => {
+    window.localStorage.setItem('fyom-library-density', 'dense');
+    const wrapper = await mountView();
+    expect(wrapper.find('.grid').classes()).toContain('density-comfortable');
+    expect(wrapper.find('.media-card').classes()).not.toContain('compact');
     wrapper.unmount();
   });
 

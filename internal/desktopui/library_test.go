@@ -20,6 +20,7 @@ type libraryPageAPI struct {
 	lastStatus     string
 	lastLibrary    string
 	lastStatusPage int
+	lastQuery      string
 	block          chan struct{}
 }
 
@@ -37,6 +38,7 @@ func (f *libraryPageAPI) ListByStatus(_ context.Context, status string, page, _ 
 
 func (f *libraryPageAPI) ListMedia(_ context.Context, p client.ListParams) (*client.MediaList, error) {
 	f.lastLibrary = p.LibraryID
+	f.lastQuery = p.Query
 	// Dashboard's recently-added row also uses ListMedia, with a
 	// different page size. Count only the library page's requests.
 	if p.PageSize == libraryPageSize {
@@ -64,17 +66,19 @@ func TestLibraryGridCardsAndStatusBadge(t *testing.T) {
 	waitForText(t, tt, "Film One")
 	waitForText(t, tt, "Watching")
 	waitForText(t, tt, "Want to watch")
-	waitForText(t, tt, "2024 · Movies")
+	waitForText(t, tt, "2024 · Movie")
 }
 
 func TestLibraryGridCellHeightFitsContent(t *testing.T) {
 	for _, tc := range []struct {
-		name  string
-		width float32
-		phone bool
+		name    string
+		width   float32
+		density string
 	}{
-		{"desktop", 1000, false},
-		{"phone", 390, true},
+		{"desktop comfortable", 1000, libraryDensityComfortable},
+		{"desktop compact", 1000, libraryDensityCompact},
+		{"phone comfortable", 390, libraryDensityComfortable},
+		{"phone compact", 390, libraryDensityCompact},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fake := &libraryPageAPI{
@@ -86,6 +90,9 @@ func TestLibraryGridCellHeightFitsContent(t *testing.T) {
 				total: 2,
 			}
 			app := NewApp(fake, &MemoryTokenStore{})
+			app.SetPreferencesStore(&MemoryPreferencesStore{
+				Prefs: LibraryPreferences{LibraryDensity: tc.density},
+			})
 			tt := ui.NewTester(app.View, tc.width, 900)
 			loginAs(t, tt, "alice", "secret")
 			app.router.Push("/library")
@@ -195,5 +202,185 @@ func TestLibrarySelectorShownOnlyWithMultipleLibraries(t *testing.T) {
 				t.Fatalf("library selector presence = %v, want %v; texts=%q", hasAllLibraries, tc.want, tt.Texts())
 			}
 		})
+	}
+}
+
+func TestLibraryDensitySwitchUpdatesAndPersists(t *testing.T) {
+	store := &MemoryPreferencesStore{}
+	fake := &libraryPageAPI{
+		fakeAPI: &fakeAPI{},
+		items:   []client.MediaItem{{ID: "m1", Type: "movie", Title: "Film One", Year: new(2024)}},
+		total:   1,
+	}
+	app := NewApp(fake, &MemoryTokenStore{})
+	app.SetPreferencesStore(store)
+	tt := ui.NewTester(app.View, 1000, 760)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/library")
+	waitFor(t, tt, "library request", func() bool { return fake.libraryCalls >= 1 })
+	waitForText(t, tt, "1 items")
+	settle(tt, 30)
+
+	if app.LibraryDensity() != libraryDensityComfortable {
+		t.Fatalf("default density = %q, want comfortable", app.LibraryDensity())
+	}
+	if !tt.Checked("Comfortable") {
+		t.Fatalf("comfortable is not selected; texts=%q", tt.Texts())
+	}
+
+	clickWithScroll(t, tt, "Compact")
+	waitFor(t, tt, "compact density", func() bool { return app.LibraryDensity() == libraryDensityCompact })
+	if !tt.Checked("Compact") {
+		t.Fatalf("compact is not selected; texts=%q", tt.Texts())
+	}
+	if store.Load().LibraryDensity != libraryDensityCompact {
+		t.Fatalf("saved density = %q, want compact", store.Load().LibraryDensity)
+	}
+}
+
+func TestLibraryDensityRestoredFromPreferences(t *testing.T) {
+	store := &MemoryPreferencesStore{Prefs: LibraryPreferences{LibraryDensity: libraryDensityCompact}}
+	app := NewApp(&libraryPageAPI{
+		fakeAPI: &fakeAPI{},
+		items:   []client.MediaItem{{ID: "m1", Type: "movie", Title: "Film One"}},
+		total:   1,
+	}, &MemoryTokenStore{})
+	app.SetPreferencesStore(store)
+	tt := ui.NewTester(app.View, 1000, 760)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/library")
+	waitForText(t, tt, "Compact")
+	if !tt.Checked("Compact") {
+		t.Fatalf("restored compact density is not selected; texts=%q", tt.Texts())
+	}
+}
+
+func TestLibraryStatusModeHidesCatalogControlsAndClearsSearch(t *testing.T) {
+	fake := &libraryPageAPI{
+		fakeAPI:     &fakeAPI{},
+		items:       []client.MediaItem{{ID: "m1", Type: "movie", Title: "Film One"}},
+		statusItems: []client.MediaItem{{ID: "m1", Type: "movie", Title: "Watching Film", UserStatus: "watching"}},
+		total:       1,
+	}
+	app := NewApp(fake, &MemoryTokenStore{})
+	tt := ui.NewTester(app.View, 1000, 760)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/library")
+	waitForText(t, tt, "Film One")
+	settle(tt, 20)
+
+	if !tt.HasText("Search") || !tt.HasText("Type") || !tt.HasText("Genre") || !tt.HasText("Sort") {
+		t.Fatalf("catalog controls missing before status filter; texts=%q", tt.Texts())
+	}
+
+	// Put the catalog into a filtered state, then switch to status mode.
+	if err := tt.Focus("Search"); err != nil {
+		t.Fatalf("focus search: %v; texts=%q", err, tt.Texts())
+	}
+	tt.Type("Film")
+	for range 50 {
+		tt.Frame()
+		time.Sleep(10 * time.Millisecond)
+	}
+	clickWithScroll(t, tt, "Status")
+	waitForText(t, tt, "Watching")
+	if err := tt.Click("Watching"); err != nil {
+		t.Fatalf("choose status: %v", err)
+	}
+	waitFor(t, tt, "status request", func() bool { return fake.statusCalls >= 1 })
+	waitForText(t, tt, "Watching Film")
+	settle(tt, 20)
+
+	if tt.HasText("Search") || tt.HasText("Type") || tt.HasText("Genre") || tt.HasText("Sort") {
+		t.Errorf("catalog controls still visible in status mode; texts=%q", tt.Texts())
+	}
+	if fake.lastStatus != "watching" {
+		t.Errorf("status = %q, want watching", fake.lastStatus)
+	}
+
+	// Returning to the catalog must not restore the now-hidden query.
+	clickWithScroll(t, tt, "Status")
+	waitForText(t, tt, "All")
+	if err := tt.Click("All"); err != nil {
+		t.Fatalf("clear status: %v; texts=%q", err, tt.Texts())
+	}
+	waitFor(t, tt, "catalog request after status", func() bool { return fake.libraryCalls >= 2 })
+	settle(tt, 20)
+	if fake.lastQuery != "" {
+		t.Errorf("catalog query after status = %q, want cleared", fake.lastQuery)
+	}
+}
+
+func TestLibraryGridCompactUsesMoreColumnsAndKeepsStatus(t *testing.T) {
+	newApp := func() (*App, *libraryPageAPI) {
+		fake := &libraryPageAPI{
+			fakeAPI: &fakeAPI{},
+			items: []client.MediaItem{
+				{ID: "m1", Type: "movie", Title: "Film One", Year: new(2024), UserStatus: "watching"},
+				{ID: "m2", Type: "movie", Title: "Film Two", Year: new(2023)},
+				{ID: "m3", Type: "movie", Title: "Film Three", Year: new(2022)},
+				{ID: "m4", Type: "movie", Title: "Film Four", Year: new(2021)},
+				{ID: "m5", Type: "movie", Title: "Film Five", Year: new(2020)},
+				{ID: "m6", Type: "movie", Title: "Film Six", Year: new(2019)},
+				{ID: "m7", Type: "movie", Title: "Film Seven", Year: new(2018)},
+				{ID: "m8", Type: "movie", Title: "Film Eight", Year: new(2017)},
+			},
+			total: 8,
+		}
+		return NewApp(fake, &MemoryTokenStore{}), fake
+	}
+	visibleCards := func(tt *ui.Tester) int {
+		n := 0
+		for _, label := range []string{
+			"Film One", "Film Two", "Film Three", "Film Four",
+			"Film Five", "Film Six", "Film Seven", "Film Eight",
+		} {
+			if _, ok := tt.Find(label); ok {
+				n++
+			}
+		}
+		return n
+	}
+
+	comfortable, comfortableAPI := newApp()
+	ttComfortable := ui.NewTester(comfortable.View, 1000, 760)
+	loginAs(t, ttComfortable, "alice", "secret")
+	comfortable.router.Push("/library")
+	waitFor(t, ttComfortable, "comfortable library request", func() bool { return comfortableAPI.libraryCalls >= 1 })
+	waitForText(t, ttComfortable, "8 items")
+	settle(ttComfortable, 30)
+	comfortableCards := visibleCards(ttComfortable)
+
+	compact, compactAPI := newApp()
+	compact.SetPreferencesStore(&MemoryPreferencesStore{
+		Prefs: LibraryPreferences{LibraryDensity: libraryDensityCompact},
+	})
+	ttCompact := ui.NewTester(compact.View, 1000, 760)
+	loginAs(t, ttCompact, "alice", "secret")
+	compact.router.Push("/library")
+	waitFor(t, ttCompact, "compact library request", func() bool { return compactAPI.libraryCalls >= 1 })
+	waitForText(t, ttCompact, "8 items")
+	waitForText(t, ttCompact, "Watching")
+	settle(ttCompact, 30)
+	compactCards := visibleCards(ttCompact)
+	if compactCards < comfortableCards {
+		t.Errorf("compact cards = %d, comfortable cards = %d; compact should not show fewer", compactCards, comfortableCards)
+	}
+	comfortableFifth, ok := ttComfortable.Find("Film Five")
+	if !ok {
+		t.Fatalf("comfortable fifth card not found; texts=%q", ttComfortable.Texts())
+	}
+	compactFifth, ok := ttCompact.Find("Film Five")
+	if !ok {
+		t.Fatalf("compact fifth card not found; texts=%q", ttCompact.Texts())
+	}
+	if compactFifth.Y >= comfortableFifth.Y {
+		t.Errorf("compact fifth card y=%v, comfortable y=%v; compact should fit more columns", compactFifth.Y, comfortableFifth.Y)
+	}
+	if !ttCompact.HasText("2024 · Movie") {
+		t.Errorf("compact card lost metadata; texts=%q", ttCompact.Texts())
+	}
+	if !ttCompact.HasText("Watching") {
+		t.Errorf("compact card lost status badge; texts=%q", ttCompact.Texts())
 	}
 }

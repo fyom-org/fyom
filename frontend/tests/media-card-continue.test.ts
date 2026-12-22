@@ -55,7 +55,7 @@ describe('MediaCard continue-watching episode context', () => {
 
     expect(wrapper.find('.title').text()).toBe('The Second Episode');
     expect(wrapper.find('.episode-label').exists()).toBe(false);
-    expect(wrapper.find('.type-badge').text()).toBe('episode');
+    expect(wrapper.find('.type-badge').text()).toBe('Episode');
   });
 
   it('uses a 16:9 backdrop for landscape cards', async () => {

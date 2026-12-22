@@ -80,6 +80,7 @@ var _ API = (*client.Client)(nil)
 type App struct {
 	api    API
 	store  TokenStore
+	prefs  PreferencesStore
 	router *ui.Router
 	// onPlayerOpen, when set, is told of each embedded player as it
 	// opens (tests observe the live mpv instance through it).
@@ -117,6 +118,7 @@ type App struct {
 	oidcCloseOnce    *sync.Once
 	oidcTimeoutStop  func()
 	locale           *ui.Signal[string]
+	libraryDensity   *ui.Signal[string]
 	user             *ui.Signal[*client.User]
 	booted           *ui.Signal[bool]
 	system           *ui.Signal[*client.SystemStatus]
@@ -138,25 +140,28 @@ func NewApp(api API, store TokenStore) *App {
 	if store == nil {
 		store = &MemoryTokenStore{}
 	}
+	prefs := &MemoryPreferencesStore{}
 	return &App{
-		api:           api,
-		store:         store,
-		tokenKey:      LocalServerID,
-		router:        ui.NewRouter("/"),
-		images:        newImageCache(),
-		locale:        ui.NewSignal("en"),
-		user:          ui.NewSignal[*client.User](nil),
-		booted:        ui.NewSignal(false),
-		system:        ui.NewSignal[*client.SystemStatus](nil),
-		authMode:      ui.NewSignal("login"),
-		authNotice:    ui.NewSignal(""),
-		authExpired:   ui.NewSignal(""),
-		authUser:      ui.NewSignal(""),
-		oidc:          ui.NewSignal[*client.OIDCConfig](nil),
-		oidcWaiting:   ui.NewSignal(false),
-		fullscreenSig: ui.NewSignal(false),
-		connErr:       ui.NewSignal(""),
-		screen:        defaultScreenOps(),
+		api:            api,
+		store:          store,
+		prefs:          prefs,
+		tokenKey:       LocalServerID,
+		router:         ui.NewRouter("/"),
+		images:         newImageCache(),
+		locale:         ui.NewSignal("en"),
+		libraryDensity: ui.NewSignal(normalizeLibraryDensity(prefs.Load().LibraryDensity)),
+		user:           ui.NewSignal[*client.User](nil),
+		booted:         ui.NewSignal(false),
+		system:         ui.NewSignal[*client.SystemStatus](nil),
+		authMode:       ui.NewSignal("login"),
+		authNotice:     ui.NewSignal(""),
+		authExpired:    ui.NewSignal(""),
+		authUser:       ui.NewSignal(""),
+		oidc:           ui.NewSignal[*client.OIDCConfig](nil),
+		oidcWaiting:    ui.NewSignal(false),
+		fullscreenSig:  ui.NewSignal(false),
+		connErr:        ui.NewSignal(""),
+		screen:         defaultScreenOps(),
 		writeClipboard: func(text string) error {
 			mygo.Clipboard.WriteText(text)
 			return nil
@@ -165,6 +170,40 @@ func NewApp(api API, store TokenStore) *App {
 			return mygo.Share(mygo.ShareOptions{URL: address})
 		},
 	}
+}
+
+// SetPreferencesStore selects where native UI preferences are read and
+// saved. A nil store restores in-memory defaults.
+func (a *App) SetPreferencesStore(store PreferencesStore) {
+	if store == nil {
+		store = &MemoryPreferencesStore{}
+	}
+	a.prefs = store
+	a.libraryDensity.Set(normalizeLibraryDensity(store.Load().LibraryDensity))
+}
+
+// LibraryDensity returns the persisted media-grid density.
+func (a *App) LibraryDensity() string { return a.libraryDensity.Peek() }
+
+// setLibraryDensity updates the grid and saves the preference. Invalid
+// values fall back to comfortable. Save failures keep the in-session
+// choice; the next successful save persists it.
+func (a *App) setLibraryDensity(density string) {
+	density = normalizeLibraryDensity(density)
+	if a.libraryDensity.Peek() == density {
+		return
+	}
+	a.libraryDensity.Set(density)
+	a.saveLibraryDensity(density)
+}
+
+func (a *App) saveLibraryDensity(density string) {
+	if a.prefs == nil {
+		return
+	}
+	prefs := a.prefs.Load()
+	prefs.LibraryDensity = density
+	_ = a.prefs.Save(prefs)
 }
 
 // NewRemoteApp builds the native app for a saved LAN server: the API

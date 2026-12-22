@@ -14,14 +14,42 @@ const (
 	// Grid cells hold a 2:3 poster, title, metadata and a status badge,
 	// plus the grid's own cell padding. Their height follows the actual
 	// column width, which changes with the window and sidebar.
-	libraryGridMinWidth = 150
-	libraryGridGap      = 10
+	libraryGridMinWidth         = 150
+	libraryGridGap              = 10
+	libraryGridCompactMinWidth  = 100
+	libraryGridCompactGap       = 8
+	libraryGridCompactMinHeight = 200
 )
 
-// mediaGridCellHeight measures the row height a grid cell needs at the
-// current window size. GridView needs a fixed row height, so compute it
-// from the same width its auto-fill columns will use.
-func (a *App) mediaGridCellHeight() float32 {
+type libraryGridMetrics struct {
+	minWidth  float32
+	gap       float32
+	minHeight float32
+}
+
+func comfortableLibraryGridMetrics() libraryGridMetrics {
+	return libraryGridMetrics{
+		minWidth:  libraryGridMinWidth,
+		gap:       libraryGridGap,
+		minHeight: 260,
+	}
+}
+
+// libraryGridMetrics returns the current density's cell sizing.
+func (a *App) libraryGridMetrics() libraryGridMetrics {
+	if a.libraryDensity.Get() == libraryDensityCompact {
+		return libraryGridMetrics{
+			minWidth:  libraryGridCompactMinWidth,
+			gap:       libraryGridCompactGap,
+			minHeight: libraryGridCompactMinHeight,
+		}
+	}
+	return comfortableLibraryGridMetrics()
+}
+
+// mediaGridCellHeightFor measures a fixed-height grid row from the same
+// width its auto-fill columns will use.
+func (a *App) mediaGridCellHeightFor(metrics libraryGridMetrics) float32 {
 	c := ui.Current()
 	if c == nil {
 		return 330
@@ -35,9 +63,9 @@ func (a *App) mediaGridCellHeight() float32 {
 		width -= 32 // phone page padding
 	}
 	width -= 8 // grid padding
-	cols := max(1, int((width+libraryGridGap)/(libraryGridMinWidth+libraryGridGap)))
-	cellWidth := (width - libraryGridGap*float32(cols-1)) / float32(cols)
-	return max(260, cellWidth*1.5+70)
+	cols := max(1, int((width+metrics.gap)/(metrics.minWidth+metrics.gap)))
+	cellWidth := (width - metrics.gap*float32(cols-1)) / float32(cols)
+	return max(metrics.minHeight, cellWidth*1.5+70)
 }
 
 type libraryState struct {
@@ -78,6 +106,16 @@ func (a *App) libraryPage() {
 		libraries: ui.NewSignalFunc[[]client.Library](nil, nil),
 	}
 	ctx := ui.Current()
+	densityIndex := func(density string) int {
+		if density == libraryDensityCompact {
+			return 1
+		}
+		return 0
+	}
+	densityIx := ui.NewSignal(densityIndex(a.libraryDensity.Get()))
+	ui.Watch(a.libraryDensity.Get, func(density, _ string) {
+		densityIx.Set(densityIndex(density))
+	})
 	params := func(page int) client.ListParams {
 		typ := ""
 		switch st.typeIx.Peek() {
@@ -177,7 +215,17 @@ func (a *App) libraryPage() {
 	})
 	reload()
 	ui.Watch(st.typeIx.Get, func(_, _ int) { reload() })
-	ui.Watch(st.status.Get, func(_, _ string) { reload() })
+	ui.Watch(st.status.Get, func(status, _ string) {
+		// /by-status has no query or genre parameter; clear the hidden
+		// catalog filters so they do not reappear when status is cleared.
+		if status != "" && st.query.Peek() != "" {
+			st.query.Set("")
+		}
+		if st.genre.Peek() != "" {
+			st.genre.Set("")
+		}
+		reload()
+	})
 	ui.Watch(st.genre.Get, func(_, _ string) { reload() })
 	ui.Watch(st.sort.Get, func(_, _ string) { reload() })
 	ui.Watch(st.library.Get, func(_, _ string) { reload() })
@@ -198,12 +246,14 @@ func (a *App) libraryPage() {
 			}).Style(smallMuted)
 		})
 		ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
-			ui.SearchField(st.query).Placeholder(func() string { return a.T("library.search") }).Label("Search").Style(s.Width(func() s.Length {
-				if a.compact() {
-					return s.Fill
-				}
-				return 280
-			}))
+			ui.Show(func() bool { return st.status.Get() == "" }, func() {
+				ui.SearchField(st.query).Placeholder(func() string { return a.T("library.search") }).Label("Search").Style(s.Width(func() s.Length {
+					if a.compact() {
+						return s.Fill
+					}
+					return 280
+				}))
+			})
 			ui.Show(func() bool { return len(st.libraries.Get()) > 1 }, func() {
 				ids := []string{""}
 				for _, lib := range st.libraries.Get() {
@@ -269,6 +319,19 @@ func (a *App) libraryPage() {
 					}
 					return 170
 				}))
+			})
+		})
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Spacer()
+			ui.Text(func() string { return a.T("library.density") }).Style(smallMuted)
+			ui.Segmented(densityIx,
+				a.T("library.densityComfortable"), a.T("library.densityCompact")).
+				Label(a.T("library.density")).OnChange(func() {
+				if densityIx.Peek() == 1 {
+					a.setLibraryDensity(libraryDensityCompact)
+					return
+				}
+				a.setLibraryDensity(libraryDensityComfortable)
 			})
 		})
 		ui.Text(st.errTxt).Style(errorStyle)

@@ -107,8 +107,9 @@ func runLANDesktop() error {
 			dataDir = "."
 		}
 		lan := desktopui.NewLAN(desktopui.LANOptions{
-			Servers: desktopui.NewFileServerStore(dataDir),
-			Tokens:  desktopui.NewSecretsTokenStoreIn(dataDir),
+			Servers:     desktopui.NewFileServerStore(dataDir),
+			Tokens:      desktopui.NewSecretsTokenStoreIn(dataDir),
+			Preferences: desktopui.NewUserPreferencesStore(),
 		})
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:     "fyom",
@@ -156,6 +157,7 @@ func runLANDesktop() error {
 
 func runNativeDesktop(rt *app.DesktopRuntime) error {
 	nativeApp := desktopui.NewApp(client.NewInProcess(rt.HTTPHandler()), desktopui.NewSecretsTokenStore())
+	nativeApp.SetPreferencesStore(desktopui.NewUserPreferencesStore())
 	nativeApp.SetPlaybackResolver(rt)
 	mygo.App.WhenReady(func() {
 		setAppIcon()

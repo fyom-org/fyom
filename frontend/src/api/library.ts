@@ -850,13 +850,15 @@ export async function setMediaStatus(
 export async function getMediaByStatus(
   status: MediaStatus | string,
   limit = 20,
-  page?: number
+  page?: number,
+  libraryId?: string
 ): Promise<MediaListResponse> {
   const response = await authRequest.get<ApiEnvelope<MediaListResponse>>('/library/by-status', {
     query: stripUndefined({
       status,
       limit,
       page,
+      library_id: libraryId,
     }),
     authFailureMode: 'soft',
   });

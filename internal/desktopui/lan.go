@@ -15,6 +15,9 @@ import (
 type LANOptions struct {
 	Servers ServerStore
 	Tokens  TokenStore
+	// Preferences persists native UI preferences across apps and server
+	// switches; nil keeps them in memory.
+	Preferences PreferencesStore
 	// NewApp builds the app for a server (tests substitute fakes);
 	// nil builds a remote client for server.URL.
 	NewApp func(Server) *App
@@ -27,10 +30,11 @@ type LANOptions struct {
 // server list before a first connection, and lets the user add, edit,
 // remove and switch servers while the app runs.
 type LAN struct {
-	servers ServerStore
-	tokens  TokenStore
-	newApp  func(Server) *App
-	check   func(Server) error
+	servers     ServerStore
+	tokens      TokenStore
+	preferences PreferencesStore
+	newApp      func(Server) *App
+	check       func(Server) error
 
 	active   *ui.Signal[*App]
 	managing *ui.Signal[bool]
@@ -60,6 +64,7 @@ func NewLAN(opts LANOptions) *LAN {
 	l := &LAN{
 		servers:       opts.Servers,
 		tokens:        opts.Tokens,
+		preferences:   opts.Preferences,
 		newApp:        opts.NewApp,
 		check:         opts.Check,
 		active:        ui.NewSignal[*App](nil),
@@ -81,6 +86,9 @@ func NewLAN(opts LANOptions) *LAN {
 	}
 	if l.tokens == nil {
 		l.tokens = &MemoryTokenStore{}
+	}
+	if l.preferences == nil {
+		l.preferences = &MemoryPreferencesStore{}
 	}
 	if l.newApp == nil {
 		l.newApp = l.defaultApp
@@ -167,6 +175,7 @@ func (l *LAN) boot() {
 // connect builds the app for a server and makes it current.
 func (l *LAN) connect(server Server) {
 	app := l.newApp(server)
+	app.SetPreferencesStore(l.preferences)
 	app.SetManageServersHook(func() { l.managing.Set(true) })
 	if win := l.window(); win != nil {
 		app.BindWindow(win)
