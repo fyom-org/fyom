@@ -17,6 +17,7 @@ type libraryPageAPI struct {
 	libraries      []client.Library
 	total          int
 	libraryCalls   int
+	librariesCalls int
 	statusCalls    int
 	lastStatus     string
 	lastLibrary    string
@@ -26,6 +27,7 @@ type libraryPageAPI struct {
 }
 
 func (f *libraryPageAPI) Libraries(context.Context) ([]client.Library, error) {
+	f.librariesCalls++
 	return f.libraries, nil
 }
 
@@ -74,6 +76,83 @@ func TestStatusColorsMatchSharedWebPalette(t *testing.T) {
 	}
 }
 
+// libraryCardAndLabels resolves a library card and the given labels in
+// one accessibility-tree snapshot. The library grid has the accessible
+// label "library", which distinguishes it from the dashboard grids that
+// remain mounted during a route transition. Using one snapshot also
+// prevents mixing card bounds from one frame with labels from another.
+func libraryCardAndLabels(tt *ui.Tester, title string, labels ...string) (ui.Rect, []ui.Rect, bool) {
+	tree := tt.Access()
+	parentOf := func(n int) int {
+		if n < 0 || n >= len(tree.Nodes) {
+			return -1
+		}
+		return tree.Nodes[n].Parent
+	}
+	isLibraryDescendant := func(n int) bool {
+		for p := parentOf(n); p >= 0; p = parentOf(p) {
+			node := tree.Nodes[p]
+			if node.Role == ui.RoleList && node.Label == "library" {
+				return true
+			}
+		}
+		return false
+	}
+	nodeRect := func(n int) ui.Rect {
+		b := tree.Nodes[n].Bounds
+		return ui.Rect{X: float32(b.X), Y: float32(b.Y), W: float32(b.W), H: float32(b.H)}
+	}
+	card := ui.Rect{}
+	cardOK := false
+	for i, n := range tree.Nodes {
+		if n.Role == ui.RoleListItem && n.Label == title && isLibraryDescendant(i) {
+			card, cardOK = nodeRect(i), true
+			break
+		}
+	}
+	if !cardOK {
+		return ui.Rect{}, nil, false
+	}
+	found := make([]ui.Rect, 0, len(labels))
+	for _, label := range labels {
+		labelOK := false
+		for i, n := range tree.Nodes {
+			if n.Label != label || !isLibraryDescendant(i) {
+				continue
+			}
+			r := nodeRect(i)
+			if r.X >= card.X && r.X+r.W <= card.X+card.W &&
+				r.Y >= card.Y && r.Y+r.H <= card.Y+card.H {
+				found = append(found, r)
+				labelOK = true
+				break
+			}
+		}
+		if !labelOK {
+			return ui.Rect{}, nil, false
+		}
+	}
+	return card, found, true
+}
+
+func waitForCardParts(t *testing.T, tt *ui.Tester, cardText, statusText, metaText string) (ui.Rect, ui.Rect, ui.Rect) {
+	t.Helper()
+	var card ui.Rect
+	for range 200 {
+		var labels []ui.Rect
+		var ok bool
+		card, labels, ok = libraryCardAndLabels(tt, cardText, statusText, metaText)
+		if ok {
+			return card, labels[0], labels[1]
+		}
+		tt.Frame()
+		time.Sleep(2 * time.Millisecond)
+	}
+	t.Fatalf("library card %q with labels %q/%q not found; texts=%q",
+		cardText, statusText, metaText, tt.Texts())
+	return ui.Rect{}, ui.Rect{}, ui.Rect{}
+}
+
 func TestLibraryGridCardsAndStatusBadge(t *testing.T) {
 	fake := &libraryPageAPI{
 		fakeAPI: &fakeAPI{},
@@ -118,29 +197,17 @@ func TestLibraryGridCellHeightFitsContent(t *testing.T) {
 				Prefs: LibraryPreferences{LibraryDensity: tc.density},
 			})
 			tt := ui.NewTester(app.View, tc.width, 900)
+			t.Cleanup(tt.Close)
 			loginAs(t, tt, "alice", "secret")
 			app.router.Push("/library")
-			waitForText(t, tt, "Film One")
-			waitForText(t, tt, "2024 · Movie")
-			settle(tt, 30)
+			waitForText(t, tt, "2 items")
+			card, status, meta := waitForCardParts(t, tt, "Film One", "Watching", "2024 · Movie")
 
-			card, ok := tt.Find("Film One")
-			if !ok {
-				t.Fatalf("card not found; texts=%q", tt.Texts())
-			}
-			status, ok := tt.Find("Watching")
-			if !ok {
-				t.Fatalf("status not found; texts=%q", tt.Texts())
-			}
 			if status.Y+status.H > card.Y+card.H {
 				t.Errorf("status badge %v exceeds card %v", status, card)
 			}
 			if status.X < card.X || status.X+status.W > card.X+card.W {
 				t.Errorf("status badge %v exceeds card width %v", status, card)
-			}
-			meta, ok := tt.Find("2024 · Movie")
-			if !ok {
-				t.Fatalf("metadata not found; texts=%q", tt.Texts())
 			}
 			if status.Y < meta.Y+meta.H {
 				t.Errorf("status badge %v overlaps metadata %v", status, meta)
@@ -170,19 +237,11 @@ func TestLibraryCompactCardKeepsStatusPill(t *testing.T) {
 				Prefs: LibraryPreferences{LibraryDensity: tc.density},
 			})
 			tt := ui.NewTester(app.View, tc.width, 900)
+			t.Cleanup(tt.Close)
 			loginAs(t, tt, "alice", "secret")
 			app.router.Push("/library")
-			waitForText(t, tt, "Film One")
-			settle(tt, 30)
-
-			card, ok := tt.Find("Film One")
-			if !ok {
-				t.Fatalf("card not found; texts=%q", tt.Texts())
-			}
-			status, ok := tt.Find("Want to watch")
-			if !ok {
-				t.Fatalf("status not found; texts=%q", tt.Texts())
-			}
+			waitForText(t, tt, "1 items")
+			card, status, _ := waitForCardParts(t, tt, "Film One", "Want to watch", "2024 · Movie")
 			if status.X < card.X || status.X+status.W > card.X+card.W {
 				t.Errorf("status badge %v exceeds card width %v", status, card)
 			}
@@ -214,6 +273,7 @@ func TestLibraryLocalizedStatusPillsFitCompactPhone(t *testing.T) {
 				Prefs: LibraryPreferences{LibraryDensity: libraryDensityCompact},
 			})
 			tt := ui.NewTester(app.View, 390, 844)
+			t.Cleanup(tt.Close)
 			loginAs(t, tt, "alice", "secret")
 			app.locale.Set(tc.locale)
 			app.router.Push("/library")
@@ -225,18 +285,10 @@ func TestLibraryLocalizedStatusPillsFitCompactPhone(t *testing.T) {
 			for range 200 {
 				missing := ""
 				for i, label := range tc.labels {
-					card, ok := tt.Find("Film " + string(rune('A'+i)))
+					_, _, ok := libraryCardAndLabels(tt, "Film "+string(rune('A'+i)), label)
 					if !ok {
-						missing = "card for " + label
+						missing = "card/status for " + label
 						break
-					}
-					status, ok := tt.Find(label)
-					if !ok {
-						missing = "status " + label
-						break
-					}
-					if status.X < card.X || status.X+status.W > card.X+card.W {
-						t.Errorf("status %q %v exceeds card width %v", label, status, card)
 					}
 				}
 				if missing == "" {
@@ -330,10 +382,14 @@ func TestLibrarySelectorShownOnlyWithMultipleLibraries(t *testing.T) {
 			}
 			app := NewApp(fake, &MemoryTokenStore{})
 			tt := ui.NewTester(app.View, 1000, 760)
+			t.Cleanup(tt.Close)
 			loginAs(t, tt, "alice", "secret")
 			app.router.Push("/library")
-			waitForText(t, tt, "Film One")
-			settle(tt, 20)
+			waitForText(t, tt, "1 items")
+			waitFor(t, tt, "library metadata", func() bool {
+				_, visible := tt.Find("All libraries")
+				return fake.librariesCalls >= 1 && visible == tc.want
+			})
 			_, hasAllLibraries := tt.Find("All libraries")
 			if hasAllLibraries != tc.want {
 				t.Fatalf("library selector presence = %v, want %v; texts=%q", hasAllLibraries, tc.want, tt.Texts())
