@@ -293,6 +293,8 @@
     "mute": "ミュート切替",
     "volume": "音量",
     "speed": "再生速度",
+    "aspectRatio": "アスペクト比",
+    "aspectAuto": "自動",
     "audioTracks": "音声トラック",
     "subtitles": "字幕",
     "externalPlay": "外部プレーヤーで再生",

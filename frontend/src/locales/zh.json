@@ -293,6 +293,8 @@
     "mute": "静音 / 取消静音",
     "volume": "音量",
     "speed": "播放速度",
+    "aspectRatio": "画面比例",
+    "aspectAuto": "自动",
     "audioTracks": "音轨",
     "subtitles": "字幕",
     "externalPlay": "使用外部播放器播放",

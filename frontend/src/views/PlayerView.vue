@@ -67,6 +67,7 @@
       :aria-label="$t('player.browserPlayback')"
     >
       <div
+        ref="stageEl"
         class="stage"
         :class="{ 'controls-hidden': !controlsVisible }"
         tabindex="0"
@@ -76,13 +77,18 @@
           :key="canvasKey"
           ref="canvasEl"
           class="video-canvas"
+          :style="videoCanvasStyle"
+        ></canvas>
+        <div
+          ref="stageInputEl"
+          class="stage-input"
           @click="onStageClick"
           @dblclick="onStageDoubleClick"
           @pointerdown="onCanvasPointerDown"
           @pointermove="onCanvasPointerMove"
           @pointerup="onCanvasPointerUp"
           @pointercancel="onCanvasPointerUp"
-        ></canvas>
+        ></div>
 
         <div
           v-if="brightness < 1"
@@ -358,6 +364,20 @@
                 </select>
               </label>
 
+              <label class="pill-control" :title="$t('player.aspectRatio')">
+                <span class="sr-only">{{ $t('player.aspectRatio') }}</span>
+                <select
+                  class="pill-select"
+                  :value="aspectRatio"
+                  :disabled="!ready || busy"
+                  @change="setAspectRatioFromInput"
+                >
+                  <option v-for="choice in ASPECT_RATIO_CHOICES" :key="choice.value" :value="choice.value">
+                    {{ choice.value === 'auto' ? $t('player.aspectAuto') : choice.value }}
+                  </option>
+                </select>
+              </label>
+
               <label
                 v-if="audioTracks.length > 1"
                 class="pill-control"
@@ -469,6 +489,11 @@ import {
 } from '@/lib/player/externalSubtitle';
 import { pickDefaultAudioTrack } from '@/lib/player/audioTrack';
 import {
+  ASPECT_RATIO_CHOICES,
+  aspectRatioValue,
+  canvasScaleForAspect,
+} from '@/lib/player/aspectRatio';
+import {
   buildProgressPayload,
   progressBucket,
   resumePosition,
@@ -529,7 +554,11 @@ const mediaInfo = ref<MediaInfo | null>(null);
 const externalSubtitles = ref<ExternalSubtitle[]>([]);
 const selectedExternalIndex = ref<number | null>(null);
 const playerShellEl = ref<HTMLElement | null>(null);
+const stageEl = ref<HTMLElement | null>(null);
+const stageInputEl = ref<HTMLElement | null>(null);
 const rate = ref(1);
+const aspectRatio = ref('auto');
+const stageAspect = ref(16 / 9);
 const isFullscreen = ref(false);
 const mediaTitle = ref('');
 const streamUrl = ref('');
@@ -635,6 +664,28 @@ const progressPercent = computed(() => {
 const bufferedPercent = computed(() => {
   if (!duration.value || duration.value <= 0) return 0;
   return Math.min(100, Math.max(0, (bufferedUntil.value / duration.value) * 100));
+});
+
+const sourceAspect = computed(() => {
+  const info = mediaInfo.value;
+  if (!info) return 0;
+  const track =
+    info.tracks.find((item) => item.type === 'video' && item.id === info.videoTrack) ??
+    info.tracks.find((item) => item.type === 'video');
+  if (!track || track.width <= 0 || track.height <= 0) return 0;
+  return track.width / track.height;
+});
+
+const videoCanvasStyle = computed(() => {
+  const targetAspect = aspectRatioValue(aspectRatio.value);
+  if (targetAspect === null || !sourceAspect.value) return {};
+  const { scaleX, scaleY } = canvasScaleForAspect(
+    sourceAspect.value,
+    targetAspect,
+    stageAspect.value
+  );
+  if (Math.abs(scaleX - 1) < 0.0001 && Math.abs(scaleY - 1) < 0.0001) return {};
+  return { transform: `scale(${scaleX.toFixed(6)}, ${scaleY.toFixed(6)})` };
 });
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -990,16 +1041,17 @@ function scheduleGestureIndicatorHide(): void {
 function onCanvasPointerDown(event: PointerEvent): void {
   // The touch drags as a finger's gesture; a mouse only holds, as its
   // drags belong to the seek bar.
+  const surface = stageInputEl.value;
   if (
     (event.pointerType !== 'touch' && event.pointerType !== 'mouse') ||
     gestureStart ||
-    !canvasEl.value
+    !surface
   )
     return;
   if (event.pointerType === 'mouse' && event.button !== 0) return;
   // Clear any stale suppression (e.g. a cancelled gesture fired no click).
   suppressNextClick = false;
-  const rect = canvasEl.value.getBoundingClientRect();
+  const rect = surface.getBoundingClientRect();
   gestureStart = {
     id: event.pointerId,
     touch: event.pointerType === 'touch',
@@ -1013,9 +1065,9 @@ function onCanvasPointerDown(event: PointerEvent): void {
   };
   gestureMode = 'pending';
   try {
-    canvasEl.value.setPointerCapture(event.pointerId);
+    surface.setPointerCapture(event.pointerId);
   } catch {
-    // Capture is best-effort; moves outside the canvas just end the gesture.
+    // Capture is best-effort; moves outside the surface just end the gesture.
   }
   clearTimeout(gestureTimer);
   gestureTimer = window.setTimeout(() => {
@@ -1457,6 +1509,15 @@ function onFullscreenChange(): void {
   if (wasFullscreen && !isFullscreen.value) unlockOrientation();
 }
 
+function updateStageAspect(): void {
+  const stage = stageEl.value;
+  if (!stage) return;
+  const rect = stage.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    stageAspect.value = rect.width / rect.height;
+  }
+}
+
 async function applyPlaybackRate(nextRate: number): Promise<void> {
   if (!browserPlayer || !Number.isFinite(nextRate)) return;
   try {
@@ -1470,6 +1531,11 @@ async function applyPlaybackRate(nextRate: number): Promise<void> {
 async function setRateFromInput(event: Event): Promise<void> {
   const target = event.target as HTMLSelectElement;
   await applyPlaybackRate(Number(target.value));
+}
+
+function setAspectRatioFromInput(event: Event): void {
+  const target = event.target as HTMLSelectElement;
+  aspectRatio.value = target.value;
 }
 
 async function seekToChapter(event: Event): Promise<void> {
@@ -1534,12 +1600,19 @@ function formatExternalSubtitleLabel(sub: ExternalSubtitle): string {
   return parts.length > 0 ? parts.join(' · ') : sub.file_name;
 }
 
+let stageResizeObserver: ResizeObserver | undefined;
+
 onMounted(async () => {
   document.addEventListener('fullscreenchange', onFullscreenChange);
   window.addEventListener('pagehide', onPageHideFlush);
   window.addEventListener('keydown', onPlayerKeydown);
   window.addEventListener('keyup', onPlayerKeyUp);
   window.addEventListener('blur', endKeyHoldSpeed);
+  updateStageAspect();
+  if (stageEl.value && typeof ResizeObserver !== 'undefined') {
+    stageResizeObserver = new ResizeObserver(updateStageAspect);
+    stageResizeObserver.observe(stageEl.value);
+  }
   const missing = [...probePlaybackCapability().missing];
   if (missing.length === 0) {
     const workerWebGL2 = await probeWebGL2InWorker();
@@ -1571,6 +1644,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onPlayerKeydown);
   window.removeEventListener('keyup', onPlayerKeyUp);
   window.removeEventListener('blur', endKeyHoldSpeed);
+  stageResizeObserver?.disconnect();
+  stageResizeObserver = undefined;
   clearTimeout(gestureTimer);
   clearTimeout(keyHoldTimer);
   void destroyBrowserPlayer(false);
@@ -1710,9 +1785,17 @@ onBeforeUnmount(() => {
   display: block;
   width: 100%;
   height: 100%;
+  transform-origin: center center;
   /* Without this the browser claims vertical drags as scrolls and cancels
      the pointer stream after a few px, so brightness/volume swipes only
      nudge the value per stroke instead of following the finger. */
+  touch-action: none;
+}
+
+.stage-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   touch-action: none;
 }
 

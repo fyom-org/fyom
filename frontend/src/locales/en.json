@@ -293,6 +293,8 @@
     "mute": "Mute / Unmute",
     "volume": "Volume",
     "speed": "Playback speed",
+    "aspectRatio": "Aspect ratio",
+    "aspectAuto": "Auto",
     "audioTracks": "Audio tracks",
     "subtitles": "Subtitles",
     "externalPlay": "Play with external player",
