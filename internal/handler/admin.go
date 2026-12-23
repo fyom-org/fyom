@@ -277,66 +277,90 @@ func (h *AdminHandler) ListMedia(w http.ResponseWriter, r *http.Request) {
 
 	grouped := mediaType != "episode"
 
-	var whereClauses []string
-	var whereArgs []any
+	// buildWhere assembles the root-row predicate. Admin search treats a
+	// show as a match when one of its episodes matches; the whole OR must
+	// stay parenthesized because the other filters are ANDed with it.
+	buildWhere := func(useFTS bool) (string, []any) {
+		var whereClauses []string
+		var whereArgs []any
 
-	if grouped {
-		// Roots only: episodes with an existing parent show ride along
-		// nested under that show instead of consuming page slots.
-		whereClauses = append(whereClauses, "(type IN ('movie', 'show') OR NOT EXISTS (SELECT 1 FROM media_items p WHERE p.id = media_items.parent_id AND p.type = 'show'))")
-	}
-	if q != "" {
-		pattern := "%" + escapeLikePattern(q) + "%"
-		clause := "(title LIKE ? ESCAPE '\\' OR sort_title LIKE ? ESCAPE '\\'"
-		whereArgs = append(whereArgs, pattern, pattern)
-		if grouped && mediaType != "movie" {
-			// A show also matches when any of its episodes matches.
-			clause += " OR EXISTS (SELECT 1 FROM media_items ep WHERE ep.parent_id = media_items.id AND ep.type = 'episode' AND (ep.title LIKE ? ESCAPE '\\' OR ep.sort_title LIKE ? ESCAPE '\\')"
-			whereArgs = append(whereArgs, pattern, pattern)
-			if libraryID != "" {
-				clause += " AND ep.library_id = ?"
-				whereArgs = append(whereArgs, libraryID)
-			}
-			clause += ")"
+		if grouped {
+			// Roots only: episodes with an existing parent show ride along
+			// nested under that show instead of consuming page slots.
+			whereClauses = append(whereClauses, "(type IN ('movie', 'show') OR NOT EXISTS (SELECT 1 FROM media_items p WHERE p.id = media_items.parent_id AND p.type = 'show'))")
 		}
-		whereClauses = append(whereClauses, clause+")")
-	}
-	if mediaType != "" {
-		whereClauses = append(whereClauses, "type = ?")
-		whereArgs = append(whereArgs, mediaType)
-	}
-	if libraryID != "" {
-		whereClauses = append(whereClauses, "library_id = ?")
-		whereArgs = append(whereArgs, libraryID)
+		if q != "" {
+			pattern := "%" + escapeLikePattern(q) + "%"
+			clause, args := repository.MediaTitleSearchPredicate("media_items", q, pattern, true, useFTS)
+			if grouped && mediaType != "movie" {
+				episodeClause, episodeArgs := repository.MediaTitleSearchPredicate("ep", q, pattern, true, useFTS)
+				clause += " OR EXISTS (SELECT 1 FROM media_items ep WHERE ep.parent_id = media_items.id AND ep.type = 'episode' AND " + episodeClause
+				args = append(args, episodeArgs...)
+				if libraryID != "" {
+					clause += " AND ep.library_id = ?"
+					args = append(args, libraryID)
+				}
+				clause += ")"
+				clause = "(" + clause + ")"
+			}
+			whereClauses = append(whereClauses, clause)
+			whereArgs = append(whereArgs, args...)
+		}
+		if mediaType != "" {
+			whereClauses = append(whereClauses, "type = ?")
+			whereArgs = append(whereArgs, mediaType)
+		}
+		if libraryID != "" {
+			whereClauses = append(whereClauses, "library_id = ?")
+			whereArgs = append(whereArgs, libraryID)
+		}
+
+		if len(whereClauses) == 0 {
+			return "", nil
+		}
+		return " WHERE " + strings.Join(whereClauses, " AND "), whereArgs
 	}
 
-	where := ""
-	if len(whereClauses) > 0 {
-		where = " WHERE " + strings.Join(whereClauses, " AND ")
+	// A read may find the FTS index missing or corrupt. Retry through the
+	// original LIKE-only predicate; the final LIKE check makes both paths
+	// return the same rows.
+	load := func(useFTS bool) ([]model.MediaItem, int, error) {
+		where, whereArgs := buildWhere(useFTS)
+
+		var total int
+		countQuery := "SELECT COUNT(*) FROM media_items" + where
+		if err := h.db.QueryRowContext(r.Context(), countQuery, whereArgs...).Scan(&total); err != nil {
+			return nil, 0, err
+		}
+
+		offset := (page - 1) * limit
+		dataQuery := "SELECT " + repository.MediaColumns + " FROM media_items" + where + " ORDER BY " + orderBy + " LIMIT ? OFFSET ?"
+		dataArgs := append(whereArgs, limit, offset)
+
+		rows, err := h.db.QueryContext(r.Context(), dataQuery, dataArgs...)
+		if err != nil {
+			return nil, 0, err
+		}
+
+		items, err := repository.ScanMediaItemRows(rows)
+		if cerr := rows.Close(); cerr != nil {
+			slog.Warn("failed to close rows", "error", cerr)
+		}
+		if err != nil {
+			return nil, 0, err
+		}
+		return items, total, nil
 	}
 
-	var total int
-	countQuery := "SELECT COUNT(*) FROM media_items" + where
-	if err := h.db.QueryRowContext(r.Context(), countQuery, whereArgs...).Scan(&total); err != nil {
-		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
-		return
-	}
-
-	offset := (page - 1) * limit
-	dataQuery := "SELECT " + repository.MediaColumns + " FROM media_items" + where + " ORDER BY " + orderBy + " LIMIT ? OFFSET ?"
-	dataArgs := append(whereArgs, limit, offset)
-
-	rows, err := h.db.QueryContext(r.Context(), dataQuery, dataArgs...)
+	useFTS, err := h.mediaRepo.ShouldUseMediaSearchFTS(r.Context(), q)
 	if err != nil {
 		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
 		return
 	}
 
-	items, err := repository.ScanMediaItemRows(rows)
-	// Close before follow-up queries: the pool may hold a single
-	// connection, which the open rows would otherwise block.
-	if cerr := rows.Close(); cerr != nil {
-		slog.Warn("failed to close rows", "error", cerr)
+	items, total, err := load(useFTS)
+	if err != nil && useFTS && repository.CanUseMediaSearchFTS(q) && repository.IsMediaSearchFTSError(err) {
+		items, total, err = load(false)
 	}
 	if err != nil {
 		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
