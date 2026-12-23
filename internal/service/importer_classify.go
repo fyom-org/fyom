@@ -405,6 +405,7 @@ func (imp *Importer) classifyEpisodeDir(ctx context.Context, node *FSNode, walkC
 // classifyEpisodeFile creates an episode candidate from a video file node.
 func (imp *Importer) classifyEpisodeFile(ctx context.Context, node *FSNode, walkCtx *WalkContext, _ *ClassificationResult) *ImportCandidate {
 	season, episode := extractEpisodeInfo(node.Name)
+	hasEpisodeIdentity := episodePattern.MatchString(node.Name) || altEpisodePattern.MatchString(node.Name)
 
 	if season == 0 && walkCtx.SeasonNumber != nil {
 		season = *walkCtx.SeasonNumber
@@ -420,15 +421,18 @@ func (imp *Importer) classifyEpisodeFile(ctx context.Context, node *FSNode, walk
 	}
 
 	candidate := ImportCandidate{
-		ID:            uuid.New().String(),
-		LibraryID:     imp.libraryID,
-		Kind:          ImportEntityEpisode,
-		PrimaryPath:   node.Path,
-		NFOPath:       nfoPath,
-		ShowID:        walkCtx.ShowID,
-		SeasonNumber:  repository.IntPtr(season),
-		EpisodeNumber: repository.IntPtr(episode),
-		Confidence:    80,
+		ID:                 uuid.New().String(),
+		LibraryID:          imp.libraryID,
+		Kind:               ImportEntityEpisode,
+		PrimaryPath:        node.Path,
+		NFOPath:            nfoPath,
+		ShowID:             walkCtx.ShowID,
+		SeasonNumber:       repository.IntPtr(season),
+		EpisodeNumber:      repository.IntPtr(episode),
+		SeasonRootPath:     walkCtx.SeasonRootPath,
+		MultiEpisode:       isMultiEpisodeFile(node.Name),
+		HasEpisodeIdentity: hasEpisodeIdentity,
+		Confidence:         80,
 		Evidence: []ImportEvidence{
 			{Rule: "episode_file", Weight: 80, Message: "video file with episode pattern"},
 		},

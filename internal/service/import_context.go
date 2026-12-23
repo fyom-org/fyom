@@ -95,6 +95,18 @@ type ImportCandidate struct {
 	SeasonNumber  *int
 	EpisodeNumber *int
 
+	// SeasonRootPath is the season directory an episode was found in.
+	// Version grouping is scoped to the same season directory, matching
+	// Jellyfin's "same season folder" rule.
+	SeasonRootPath string
+	// MultiEpisode marks files such as S01E01E02 that must not be
+	// grouped as a single-episode version.
+	MultiEpisode bool
+	// HasEpisodeIdentity is true when the filename itself carries the
+	// SxxEyy / 1x01 token. Version grouping requires this explicit
+	// identity so unrelated files sharing a season folder do not merge.
+	HasEpisodeIdentity bool
+
 	Confidence int
 	Evidence   []ImportEvidence
 
@@ -106,12 +118,14 @@ type ImportCandidate struct {
 	EpisodeNFO *model.NFOEpisode
 }
 
-// CandidateVersion is one video file belonging to a movie candidate
-// (Jellyfin-style multiple versions in a single movie folder).
+// CandidateVersion is one video file belonging to a grouped movie or
+// episode candidate (Jellyfin-style multiple versions). Episode versions
+// may carry their own parsed NFO so per-version metadata survives.
 type CandidateVersion struct {
-	Path    string
-	Label   string
-	NFOPath string
+	Path       string
+	Label      string
+	NFOPath    string
+	EpisodeNFO *model.NFOEpisode
 }
 
 // FSNode represents a node in the filesystem snapshot tree.

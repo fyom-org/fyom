@@ -106,6 +106,11 @@ func (imp *Importer) ImportLibrary(ctx context.Context, libraryID string) (*mode
 	// Stage 3: Parse metadata by candidate type
 	imp.parseCandidateMetadata(ctx, classResult.Candidates)
 
+	// Stage 3b: group same-episode files into multi-version candidates.
+	// Runs after metadata parsing so NFO season/episode overrides and
+	// per-version NFO payloads are available.
+	classResult.Candidates = groupEpisodeVersions(classResult.Candidates)
+
 	// Stage 4: Reconcile candidates into DB writes
 	reconResult, err := imp.reconcileCandidates(ctx, classResult.Candidates, nil)
 
@@ -251,6 +256,10 @@ func (imp *Importer) runImport(ctx context.Context, jobID, sourcePath string) {
 	// Stage 3: Parse metadata by candidate type
 	_ = imp.jobRepo.UpdateProgress(dbCtx, jobID, total, 0, "running", ImportStageParsing)
 	imp.parseCandidateMetadata(ctx, classResult.Candidates)
+
+	// Stage 3b: group same-episode files into multi-version candidates.
+	classResult.Candidates = groupEpisodeVersions(classResult.Candidates)
+	total = len(classResult.Candidates)
 
 	if ctx.Err() != nil {
 		markCancelled(0)

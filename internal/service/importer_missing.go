@@ -69,6 +69,15 @@ func (imp *Importer) reconcileMissing(ctx context.Context, candidates []ImportCa
 			return len(missingIDs), 0, err
 		}
 	}
+	if len(missingIDs) > 0 || len(restoredIDs) > 0 {
+		// If a group's default file disappeared, keep the logical
+		// episode/movie visible and move its watch state to an available
+		// sibling. Restored rows are marked first so a returning sibling
+		// can be selected immediately.
+		if _, err := imp.mediaRepo.PromoteAvailableVersionDefaults(ctx, imp.libraryID); err != nil {
+			return 0, 0, err
+		}
+	}
 	return len(missingIDs), len(restoredIDs), nil
 }
 

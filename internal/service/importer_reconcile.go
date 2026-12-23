@@ -377,14 +377,33 @@ func (imp *Importer) reconcileMovie(ctx context.Context, c *ImportCandidate) (*R
 		movieItem.MetadataSource = metadataSource
 	}
 
-	if len(c.Versions) > 1 {
-		movieItem.VersionGroupID = movieID
-		movieItem.VersionIsDefault = true
+	// Find the group before deciding whether this is a grouped movie.
+	// A movie that used to have several versions must keep its group id
+	// even when only one file remains; otherwise a rescan would drop the
+	// association and lose the logical identity / watch-state transfer.
+	existingGroupID, _ := imp.mediaRepo.FindVersionGroupByRoot(ctx, imp.libraryID, c.RootPath, "movie")
+	grouped := len(c.Versions) > 1 || existingGroupID != ""
+	previousDefaultID := ""
+	if grouped {
+		groupID := existingGroupID
+		if groupID == "" {
+			// Keep the historical movie group identity (default row id)
+			// for new groups; existing groups retain theirs even when
+			// the default file changes.
+			groupID = movieID
+		}
+		movieItem.VersionGroupID = groupID
+		previousDefaultID, _ = imp.mediaRepo.FindVersionGroupDefaultID(ctx, groupID)
+		movieItem.VersionIsDefault = existingID != "" && previousDefaultID == movieID
 		for _, v := range c.Versions {
 			if v.Path == videoPath {
 				movieItem.VersionLabel = v.Label
 			}
 		}
+	} else {
+		movieItem.VersionGroupID = ""
+		movieItem.VersionIsDefault = false
+		movieItem.VersionLabel = ""
 	}
 
 	if logoPath := FindLogoPath(c.RootPath); logoPath != "" {
@@ -400,7 +419,7 @@ func (imp *Importer) reconcileMovie(ctx context.Context, c *ImportCandidate) (*R
 		videoPaths = []string{videoPath}
 	}
 	sig := imp.computeImportSignature(ctx, c.NFOPath, videoPaths, []string{posterPath, backdropPath, movieItem.LogoPath})
-	if existingID != "" {
+	if existingID != "" && !grouped {
 		storedSig, _ := imp.mediaRepo.GetImportSignature(ctx, existingID)
 		if signatureUnchanged(storedSig, sig) {
 			return &ResolvedItem{
@@ -425,8 +444,8 @@ func (imp *Importer) reconcileMovie(ctx context.Context, c *ImportCandidate) (*R
 		}
 	}
 
-	if len(c.Versions) > 1 {
-		if err := imp.persistMovieVersions(ctx, c, movieItem); err != nil {
+	if grouped {
+		if err := imp.persistMovieVersions(ctx, c, movieItem, previousDefaultID); err != nil {
 			return nil, err
 		}
 	}
@@ -450,15 +469,33 @@ func (imp *Importer) reconcileEpisode(ctx context.Context, c *ImportCandidate) (
 	videoPath := c.PrimaryPath
 	baseNameNoExt := trimExt(baseName(videoPath))
 
+	// Grouping identity comes from the explicit filename token; NFO
+	// season/episode values below only affect display metadata.
 	season, episode := extractEpisodeInfo(baseName(videoPath))
+	groupSeason, groupEpisode := season, episode
+	if c.HasEpisodeIdentity && c.SeasonNumber != nil && c.EpisodeNumber != nil {
+		groupSeason, groupEpisode = *c.SeasonNumber, *c.EpisodeNumber
+	}
 
-	// Resolve the actual show DB ID from the show root path
+	// Resolve the actual show DB ID from the show root path. The
+	// resolved ID is used in the version-group key, so it must not
+	// depend on NFO season presence.
 	showID := c.ShowID
-	if c.ShowID != "" && c.SeasonNumber != nil {
-		existingShowID, _ := imp.mediaRepo.FindByRootPath(ctx, imp.libraryID, imp.getShowRootPath(c), "show")
+	showRoot := ""
+	if c.ShowID != "" {
+		showRoot = imp.getShowRootPath(c)
+		existingShowID, _ := imp.mediaRepo.FindByRootPath(ctx, imp.libraryID, showRoot, "show")
 		if existingShowID != "" {
 			showID = existingShowID
 		}
+	}
+	// The show DB ID is stable across scans. If the show row cannot be
+	// resolved (e.g. an unusual layout), fall back to the show root path
+	// instead of the per-scan candidate UUID, which would give the group
+	// a new identity on every import.
+	showIdentity := showID
+	if showRoot != "" {
+		showIdentity = showRoot
 	}
 
 	epTitle := baseNameNoExt
@@ -496,6 +533,9 @@ func (imp *Importer) reconcileEpisode(ctx context.Context, c *ImportCandidate) (
 	}
 	if nfoEpisode > 0 {
 		episode = nfoEpisode
+	}
+	if !c.HasEpisodeIdentity {
+		groupSeason, groupEpisode = season, episode
 	}
 
 	var thumbPath string
@@ -543,8 +583,47 @@ func (imp *Importer) reconcileEpisode(ctx context.Context, c *ImportCandidate) (
 		}
 	}
 
-	sig := imp.computeImportSignature(ctx, c.NFOPath, []string{videoPath}, []string{thumbPath})
-	if existingID != "" {
+	// The group identity is deterministic (library + DB show + season
+	// directory + season/episode), so it is stable across scans and does
+	// not depend on which file is currently the default. A grouped
+	// episode keeps the group even when only one file remains.
+	grouped := len(c.Versions) > 1
+	groupID := ""
+	if c.HasEpisodeIdentity {
+		groupID = episodeVersionGroupID(imp.libraryID, showIdentity, c.SeasonRootPath, groupSeason, groupEpisode)
+	}
+	if !grouped && groupID != "" && !c.MultiEpisode && c.HasEpisodeIdentity {
+		// A lone file must rejoin a pre-existing group (e.g. the only
+		// surviving version, or a replacement after the old default
+		// disappeared) instead of becoming a new standalone row. A
+		// multi-episode file or a file without filename identity must
+		// never be pulled into a group.
+		grouped, _ = imp.mediaRepo.VersionGroupExists(ctx, groupID)
+	}
+	previousDefaultID := ""
+	if grouped {
+		epItem.VersionGroupID = groupID
+		previousDefaultID, _ = imp.mediaRepo.FindVersionGroupDefaultID(ctx, groupID)
+		epItem.VersionIsDefault = existingID != "" && previousDefaultID == epID
+		if len(c.Versions) == 0 {
+			epItem.VersionLabel = episodeVersionLabel(videoPath)
+		}
+		for _, v := range c.Versions {
+			if v.Path == videoPath {
+				epItem.VersionLabel = v.Label
+			}
+		}
+	}
+
+	videoPaths := []string{videoPath}
+	if len(c.Versions) > 0 {
+		videoPaths = videoPaths[:0]
+		for _, v := range c.Versions {
+			videoPaths = append(videoPaths, v.Path)
+		}
+	}
+	sig := imp.computeImportSignature(ctx, c.NFOPath, videoPaths, []string{thumbPath})
+	if existingID != "" && !grouped {
 		storedSig, _ := imp.mediaRepo.GetImportSignature(ctx, existingID)
 		if signatureUnchanged(storedSig, sig) {
 			return &ResolvedItem{
@@ -564,6 +643,12 @@ func (imp *Importer) reconcileEpisode(ctx context.Context, c *ImportCandidate) (
 		}
 	} else {
 		if err := imp.mediaRepo.Create(ctx, epItem); err != nil {
+			return nil, err
+		}
+	}
+
+	if grouped {
+		if err := imp.persistEpisodeVersions(ctx, c, epItem, previousDefaultID); err != nil {
 			return nil, err
 		}
 	}
