@@ -217,6 +217,69 @@ func TestMigration_PrePhase8ToLatest(t *testing.T) {
 	assert.False(t, userColumns["password_change_required"], "password_change_required column should be dropped")
 }
 
+// TestMigration_MediaSearchFTSBackfillsExistingRows verifies that an
+// existing database receives the FTS tables, backfills current media,
+// and maintains them through the triggers added by migration 0030.
+func TestMigration_MediaSearchFTSBackfillsExistingRows(t *testing.T) {
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "fyom.db")
+	db, err := Open(dbPath, 5, 2, 60)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	sqlDB, err := sql.Open("sqlite", sqliteDSN(dbPath))
+	require.NoError(t, err)
+	defer func() { _ = sqlDB.Close() }()
+
+	// Drop the new objects, seed rows, then rewind schema_migrations so
+	// Open() applies 0030 through the normal migration runner.
+	for _, stmt := range []string{
+		`DROP TRIGGER IF EXISTS media_items_fts_ai`,
+		`DROP TRIGGER IF EXISTS media_items_fts_ad`,
+		`DROP TRIGGER IF EXISTS media_items_fts_au`,
+		`DROP TABLE IF EXISTS media_items_fts`,
+		`DROP TABLE IF EXISTS media_search_documents`,
+		`DELETE FROM schema_migrations WHERE version = 30`,
+		`INSERT INTO media_items (id, type, title, sort_title, file_path, provider_id, library_id, status)
+		 VALUES ('old-1', 'movie', 'Old Movie', 'Old Movie', '/old/1.mkv', 'local', 'lib', 'available')`,
+		`INSERT INTO media_items (id, type, title, sort_title, file_path, provider_id, library_id, status)
+		 VALUES ('old-2', 'show', 'Another Show', 'Another Show', '/old/2.mkv', 'local', 'lib', 'available')`,
+	} {
+		_, err = sqlDB.Exec(stmt)
+		require.NoError(t, err)
+	}
+	require.NoError(t, sqlDB.Close())
+
+	db, err = Open(dbPath, 5, 2, 60)
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	var migrationVersion int
+	require.NoError(t, db.QueryRow(
+		`SELECT version FROM schema_migrations WHERE version = 30`).Scan(&migrationVersion))
+	require.Equal(t, 30, migrationVersion)
+
+	for _, table := range []string{"media_items_fts", "media_search_documents"} {
+		var name string
+		require.NoError(t, db.QueryRow(
+			`SELECT name FROM sqlite_master WHERE type='table' AND name=?`, table).Scan(&name))
+		require.Equal(t, table, name)
+	}
+
+	var docCount, ftsCount int
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM media_search_documents`).Scan(&docCount))
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM media_items_fts`).Scan(&ftsCount))
+	require.Equal(t, 2, docCount)
+	require.Equal(t, 2, ftsCount)
+
+	repo := NewMediaRepository(db)
+	items, total, err := repo.ListPaged(context.Background(), 1, 20, MediaListFilter{Query: "old movie"})
+	require.NoError(t, err)
+	require.Equal(t, 1, total)
+	require.Len(t, items, 1)
+	require.Equal(t, "old-1", items[0].ID)
+}
+
 // padInt zero-pads an integer to 4 digits for migration filename matching.
 func padInt(n int) string {
 	return fmt.Sprintf("%04d", n)

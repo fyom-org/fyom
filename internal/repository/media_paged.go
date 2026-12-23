@@ -78,8 +78,10 @@ func arrayMembershipClause(col, val string) (string, []interface{}) {
 
 // buildMediaListWhere assembles the WHERE clause shared by ListPaged and
 // DistinctGenres. includeGenre=false drops only the genre clause, so facet
-// queries keep listing every genre the other filters still allow.
-func buildMediaListWhere(filter MediaListFilter, includeGenre bool) (string, []interface{}) {
+// queries keep listing every genre the other filters still allow. useFTS
+// controls the title-search candidate index; the final LIKE predicate is
+// always present.
+func buildMediaListWhere(filter MediaListFilter, includeGenre, useFTS bool) (string, []interface{}) {
 	var whereClauses []string
 	var whereArgs []interface{}
 
@@ -100,8 +102,9 @@ func buildMediaListWhere(filter MediaListFilter, includeGenre bool) (string, []i
 
 	if filter.Query != "" {
 		pattern := "%" + filter.Query + "%"
-		whereClauses = append(whereClauses, "(media_items.title LIKE ? OR media_items.sort_title LIKE ?)")
-		whereArgs = append(whereArgs, pattern, pattern)
+		clause, args := MediaTitleSearchPredicate("media_items", filter.Query, pattern, false, useFTS)
+		whereClauses = append(whereClauses, clause)
+		whereArgs = append(whereArgs, args...)
 	}
 
 	if filter.AllowedLibraryIDs != nil {
@@ -181,9 +184,26 @@ func buildMediaListWhere(filter MediaListFilter, includeGenre bool) (string, []i
 }
 
 // ListPaged returns a paginated, filtered, and sorted list of media items
-// and the total count matching the filters.
+// and the total count matching the filters. A read may find the FTS index
+// missing or corrupt; in that case the original LIKE-only path is used.
 func (r *MediaRepository) ListPaged(ctx context.Context, page, limit int, filter MediaListFilter) ([]model.MediaItem, int, error) {
-	where, whereArgs := buildMediaListWhere(filter, true)
+	useFTS, err := r.ShouldUseMediaSearchFTS(ctx, filter.Query)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	items, total, err := r.listPaged(ctx, page, limit, filter, useFTS)
+	if err != nil && useFTS && CanUseMediaSearchFTS(filter.Query) && IsMediaSearchFTSError(err) {
+		return r.listPaged(ctx, page, limit, filter, false)
+	}
+	return items, total, err
+}
+
+// listPaged runs the listing with or without the FTS candidate index. A
+// failed FTS lookup is retried through the original LIKE path by
+// ListPaged, so a missing/corrupt index cannot break search.
+func (r *MediaRepository) listPaged(ctx context.Context, page, limit int, filter MediaListFilter, useFTS bool) ([]model.MediaItem, int, error) {
+	where, whereArgs := buildMediaListWhere(filter, true, useFTS)
 
 	orderBy := "CASE WHEN sort_title IS NULL OR sort_title = '' THEN title ELSE sort_title END ASC, title ASC"
 	switch filter.Sort {
@@ -231,9 +251,23 @@ func (r *MediaRepository) ListPaged(ctx context.Context, page, limit int, filter
 // the items matching filter (with the genre filter itself ignored, so a
 // selected genre does not collapse the facet list to just itself). Values
 // are trimmed, empty and non-text elements are skipped, and case variants
-// of the same genre merge into one entry.
+// of the same genre merge into one entry. Like ListPaged, it falls back
+// to the original LIKE-only path if the FTS index is unavailable.
 func (r *MediaRepository) DistinctGenres(ctx context.Context, filter MediaListFilter) ([]string, error) {
-	where, whereArgs := buildMediaListWhere(filter, false)
+	useFTS, err := r.ShouldUseMediaSearchFTS(ctx, filter.Query)
+	if err != nil {
+		return nil, err
+	}
+
+	genres, err := r.distinctGenres(ctx, filter, useFTS)
+	if err != nil && useFTS && CanUseMediaSearchFTS(filter.Query) && IsMediaSearchFTSError(err) {
+		return r.distinctGenres(ctx, filter, false)
+	}
+	return genres, err
+}
+
+func (r *MediaRepository) distinctGenres(ctx context.Context, filter MediaListFilter, useFTS bool) ([]string, error) {
+	where, whereArgs := buildMediaListWhere(filter, false, useFTS)
 
 	facetClause := "typeof(je.value) = 'text' AND trim(je.value) != ''"
 	if where == "" {
