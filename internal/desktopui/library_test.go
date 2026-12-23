@@ -77,62 +77,53 @@ func TestStatusColorsMatchSharedWebPalette(t *testing.T) {
 }
 
 // libraryCardAndLabels resolves a library card and the given labels in
-// one accessibility-tree snapshot. The library grid has the accessible
-// label "library", which distinguishes it from the dashboard grids that
-// remain mounted during a route transition. Using one snapshot also
-// prevents mixing card bounds from one frame with labels from another.
+// one accessibility snapshot. The library grid has the accessible label
+// "library", which distinguishes it from the dashboard grids that remain
+// mounted during a route transition. Using one snapshot also prevents
+// mixing card bounds from one frame with labels from another.
+//
+// The public AccessInfo has no parent links. AccessAll returns the tree
+// in reading order, so a list item's descendants are the nodes between it
+// and the next list item or list. UnclippedBounds keeps the layout box of
+// nodes scrolled outside the viewport; Bounds would be empty for those.
 func libraryCardAndLabels(tt *ui.Tester, title string, labels ...string) (ui.Rect, []ui.Rect, bool) {
-	tree := tt.Access()
-	parentOf := func(n int) int {
-		if n < 0 || n >= len(tree.Nodes) {
-			return -1
+	all := tt.AccessAll()
+	inside := func(r, outer ui.Rect) bool {
+		return r.X >= outer.X && r.X+r.W <= outer.X+outer.W &&
+			r.Y >= outer.Y && r.Y+r.H <= outer.Y+outer.H
+	}
+	for i, a := range all {
+		if a.Role != ui.RoleList || a.Name != "library" {
+			continue
 		}
-		return tree.Nodes[n].Parent
-	}
-	isLibraryDescendant := func(n int) bool {
-		for p := parentOf(n); p >= 0; p = parentOf(p) {
-			node := tree.Nodes[p]
-			if node.Role == ui.RoleList && node.Label == "library" {
-				return true
-			}
-		}
-		return false
-	}
-	nodeRect := func(n int) ui.Rect {
-		b := tree.Nodes[n].Bounds
-		return ui.Rect{X: float32(b.X), Y: float32(b.Y), W: float32(b.W), H: float32(b.H)}
-	}
-	card := ui.Rect{}
-	cardOK := false
-	for i, n := range tree.Nodes {
-		if n.Role == ui.RoleListItem && n.Label == title && isLibraryDescendant(i) {
-			card, cardOK = nodeRect(i), true
-			break
-		}
-	}
-	if !cardOK {
-		return ui.Rect{}, nil, false
-	}
-	found := make([]ui.Rect, 0, len(labels))
-	for _, label := range labels {
-		labelOK := false
-		for i, n := range tree.Nodes {
-			if n.Label != label || !isLibraryDescendant(i) {
-				continue
-			}
-			r := nodeRect(i)
-			if r.X >= card.X && r.X+r.W <= card.X+card.W &&
-				r.Y >= card.Y && r.Y+r.H <= card.Y+card.H {
-				found = append(found, r)
-				labelOK = true
+		for j := i + 1; j < len(all); j++ {
+			item := all[j]
+			if item.Role == ui.RoleList {
 				break
 			}
-		}
-		if !labelOK {
-			return ui.Rect{}, nil, false
+			if item.Role != ui.RoleListItem || item.Name != title {
+				continue
+			}
+			card := item.UnclippedBounds
+			end := j + 1
+			for end < len(all) && all[end].Role != ui.RoleList && all[end].Role != ui.RoleListItem {
+				end++
+			}
+			found := make([]ui.Rect, 0, len(labels))
+			for _, label := range labels {
+				for _, n := range all[j+1 : end] {
+					if n.Name == label && inside(n.UnclippedBounds, card) {
+						found = append(found, n.UnclippedBounds)
+						break
+					}
+				}
+			}
+			if len(found) == len(labels) {
+				return card, found, true
+			}
 		}
 	}
-	return card, found, true
+	return ui.Rect{}, nil, false
 }
 
 func waitForCardParts(t *testing.T, tt *ui.Tester, cardText, statusText, metaText string) (ui.Rect, ui.Rect, ui.Rect) {

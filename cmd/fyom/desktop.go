@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/protocol"
 	"github.com/egoist/mygo/ui"
 	web "github.com/fyom-org/fyom/frontend"
 	"github.com/fyom-org/fyom/internal/app"
@@ -231,7 +232,7 @@ func runDesktopWithRuntime(_ context.Context, rt *app.DesktopRuntime) error {
 	// Handling the "mygo" scheme replaces MyGo's frontend serving, so the
 	// Vue app and its relative /api/v1/* fetches stay same-origin at
 	// mygo://localhost/ (http://mygo.localhost/ on Windows).
-	if err := mygo.Protocol.Handle("mygo", handler); err != nil {
+	if err := protocol.Handle("mygo", handler); err != nil {
 		return fmt.Errorf("register mygo protocol: %w", err)
 	}
 
