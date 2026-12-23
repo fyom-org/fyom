@@ -782,7 +782,7 @@ func (r *MediaRepository) Count(ctx context.Context) (int, error) {
 // GetEpisodesByShowID returns all episodes for a given show, sorted by season and episode.
 func (r *MediaRepository) GetEpisodesByShowID(ctx context.Context, showID string) ([]model.MediaItem, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT id, type, title, season, episode, duration, overview, poster_path, backdrop_path, provider_id, library_id, status
-        FROM media_items WHERE parent_id = ? AND type = 'episode' AND (version_group_id IS NULL OR version_group_id = '' OR version_is_default = 1)
+        FROM media_items WHERE parent_id = ? AND type = 'episode' AND `+VisibleVersionPredicateDefaultFirst("media_items")+`
         ORDER BY season ASC, episode ASC`, showID)
 	if err != nil {
 		return nil, err

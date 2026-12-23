@@ -171,9 +171,12 @@ func (r *LibraryRepository) DeleteWithItems(ctx context.Context, libraryID strin
 	return tx.Commit()
 }
 
-// ItemCountsByType returns counts of movies, shows, and episodes in a library.
+// ItemCountsByType returns counts of movies, shows, and logical episodes
+// in a library. Episode versions share one logical episode, so only the
+// representative version of each group is counted.
 func (r *LibraryRepository) ItemCountsByType(ctx context.Context, id string) (movies, shows, episodes int, err error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT type, COUNT(*) FROM media_items WHERE library_id = ? GROUP BY type", id)
+	rows, err := r.db.QueryContext(ctx, `SELECT type, COUNT(*) FROM media_items
+		WHERE library_id = ? AND (type != 'episode' OR `+VisibleVersionPredicate("media_items")+`) GROUP BY type`, id)
 	if err != nil {
 		return 0, 0, 0, err
 	}
@@ -203,9 +206,11 @@ type MediaPathCheck struct {
 	FilePath string
 }
 
-// GetLocalItemPaths returns id + file_path for all non-episode items in a library.
+// GetLocalItemPaths returns id + file_path for all items in a library.
+// Episodes are included so a disappearing default version can be
+// promoted/marked missing by the admin check.
 func (r *LibraryRepository) GetLocalItemPaths(ctx context.Context, libraryID string) ([]MediaPathCheck, error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, file_path FROM media_items WHERE library_id = ? AND type != 'episode'", libraryID)
+	rows, err := r.db.QueryContext(ctx, "SELECT id, file_path FROM media_items WHERE library_id = ?", libraryID)
 	if err != nil {
 		return nil, err
 	}

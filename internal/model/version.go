@@ -53,10 +53,14 @@ func CompareVersionLabels(a, b string) int {
 	return strings.Compare(strings.ToLower(a), strings.ToLower(b))
 }
 
-// SortMediaVersions sorts version rows into presentation order (default
-// version first).
+// SortMediaVersions sorts version rows into presentation order: the
+// default version first, then descending resolution / alphabetical by
+// label, then file path as a stable tie-breaker.
 func SortMediaVersions(items []MediaItem) {
 	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].VersionIsDefault != items[j].VersionIsDefault {
+			return items[i].VersionIsDefault
+		}
 		if cmp := CompareVersionLabels(items[i].VersionLabel, items[j].VersionLabel); cmp != 0 {
 			return cmp == -1
 		}

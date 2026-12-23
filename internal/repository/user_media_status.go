@@ -60,9 +60,10 @@ func (r *UserMediaStatusRepository) GetStatus(ctx context.Context, userID, media
 }
 
 // showEpisodeAggCTE aggregates per-show episode counts for one user.
-// Only available, default-version episodes aired up to today count
-// toward the denominator; empty aired (legacy rows) counts as aired.
-const showEpisodeAggCTE = `WITH agg AS (
+// Only available, representative-version episodes aired up to today
+// count toward the denominator; empty aired (legacy rows) counts as
+// aired.
+var showEpisodeAggCTE = `WITH agg AS (
 	SELECT e.parent_id AS show_id,
 		COUNT(*) AS total,
 		SUM(CASE WHEN es.status = 'watched' THEN 1 ELSE 0 END) AS watched_cnt,
@@ -71,7 +72,7 @@ const showEpisodeAggCTE = `WITH agg AS (
 	FROM media_items e
 	LEFT JOIN user_media_status es ON es.media_item_id = e.id AND es.user_id = ?
 	WHERE e.type = 'episode' AND e.status = 'available'
-		AND (e.version_group_id IS NULL OR e.version_group_id = '' OR e.version_is_default = 1)
+		AND ` + VisibleVersionPredicate("e") + `
 		AND (e.aired IS NULL OR e.aired = '' OR substr(e.aired, 1, 10) <= date('now'))
 	GROUP BY e.parent_id
 )`
@@ -102,7 +103,7 @@ func (r *UserMediaStatusRepository) GetItemsByStatus(ctx context.Context, userID
 	from := `FROM media_items m
 	LEFT JOIN user_media_status s ON s.media_item_id = m.id AND s.user_id = ?
 	LEFT JOIN agg a ON a.show_id = m.id`
-	where := "(" + showEffectiveStatusCase + ") = ? AND m.status = 'available' AND (m.version_group_id IS NULL OR m.version_group_id = '' OR m.version_is_default = 1)"
+	where := "(" + showEffectiveStatusCase + ") = ? AND m.status = 'available' AND " + VisibleVersionPredicate("m")
 	args := []interface{}{userID, userID, status}
 	if allowedLibraryIDs != nil {
 		placeholders := make([]string, len(allowedLibraryIDs))
