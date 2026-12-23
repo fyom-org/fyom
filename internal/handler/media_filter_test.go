@@ -83,6 +83,31 @@ func TestMediaList_JSONFiltersAreServerSideAndLibraryScoped(t *testing.T) {
 	}
 }
 
+func TestMediaList_SearchQueryStaysLibraryScoped(t *testing.T) {
+	f := setupMediaAccessRouter(t)
+
+	cases := []struct {
+		name  string
+		query string
+		token string
+		want  []string
+	}{
+		{"normal_user_common_term", "q=movie", f.normalToken, []string{f.mediaAllowed}},
+		{"admin_common_term", "q=movie", f.adminToken, []string{f.mediaAllowed, f.mediaDenied}},
+		{"normal_user_denied_title", "q=Denied", f.normalToken, []string{}},
+		{"admin_denied_title", "q=Denied", f.adminToken, []string{f.mediaDenied}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := doReq(t, f.router, http.MethodGet, "/api/v1/library?"+tc.query, tc.token, "")
+			require.Equal(t, http.StatusOK, rec.Code, "body=%s", rec.Body.String())
+			ids, total := listResponseIDs(t, rec.Body.Bytes())
+			assert.Equal(t, len(tc.want), total)
+			assert.ElementsMatch(t, tc.want, ids)
+		})
+	}
+}
+
 func TestMediaList_InvalidUniqueIDReturns400(t *testing.T) {
 	f := setupMediaAccessRouter(t)
 
