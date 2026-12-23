@@ -908,7 +908,9 @@ func (a *App) playerPage(id string) {
 								if item == nil || item.Type != "episode" || showID == "" {
 									return
 								}
-								curID := item.ID
+								// Episodes are listed by their default version,
+								// so anchor next-episode lookup on that row.
+								curID := defaultVersionID(item)
 								a.mutate(func() error {
 									eps, err := a.api.Episodes(context.Background(), showID)
 									nextEps = eps

@@ -11,6 +11,17 @@ export interface EpisodeRef {
   episode?: number | null;
 }
 
+export interface VersionRef {
+  id: string;
+  is_default?: boolean;
+}
+
+// Episodes are listed by their default version ID. Anchor prev/next
+// navigation on that row even while a non-default version is selected.
+export function defaultVersionID(itemID: string, versions?: readonly VersionRef[]): string {
+  return versions?.find((version) => version.is_default)?.id || itemID;
+}
+
 export interface AdjacentEpisodes<T> {
   prev?: T;
   next?: T;

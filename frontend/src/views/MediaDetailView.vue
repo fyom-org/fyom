@@ -405,6 +405,7 @@ import {
 import type { ExternalPlayerInfo, MediaRatingItem } from '@/api/library';
 import EpisodeList from '@/components/EpisodeList.vue';
 import {
+  defaultVersionID,
   findAdjacentEpisodes,
   formatEpisodeCode,
   resolveSeriesPlayTarget,
@@ -901,7 +902,9 @@ const episodeCode = computed(() => (item.value ? formatEpisodeCode(item.value) :
 const adjacentEpisodes = computed(() => {
   const media = item.value;
   if (!media || media.type !== 'episode') return {};
-  return findAdjacentEpisodes(siblingEpisodes.value, media.id);
+  // getEpisodes lists the default version of each group, so anchor the
+  // lookup on that row even while a non-default version is selected.
+  return findAdjacentEpisodes(siblingEpisodes.value, defaultVersionID(media.id, media.versions));
 });
 const prevEpisode = computed(() => adjacentEpisodes.value.prev);
 const nextEpisode = computed(() => adjacentEpisodes.value.next);

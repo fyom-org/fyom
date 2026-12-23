@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
+  defaultVersionID,
   findAdjacentEpisodes,
   formatEpisodeCode,
   resolveSeriesPlayTarget,
@@ -14,6 +15,24 @@ import {
 function ep(id: string, season?: number | null, episode?: number | null) {
   return { id, season, episode };
 }
+
+describe('defaultVersionID', () => {
+  it('anchors navigation on the default version', () => {
+    const versions = [
+      { id: 'v-1080p' },
+      { id: 'v-2160p', is_default: true },
+      { id: 'v-720p' },
+    ];
+    expect(defaultVersionID('v-1080p', versions)).toBe('v-2160p');
+    expect(defaultVersionID('v-2160p', versions)).toBe('v-2160p');
+  });
+
+  it('falls back to the item id without versions or a default', () => {
+    expect(defaultVersionID('ep-1', undefined)).toBe('ep-1');
+    expect(defaultVersionID('ep-1', [])).toBe('ep-1');
+    expect(defaultVersionID('ep-1', [{ id: 'v-1' }])).toBe('ep-1');
+  });
+});
 
 describe('findAdjacentEpisodes', () => {
   const eps = [ep('s1e1', 1, 1), ep('s1e2', 1, 2), ep('s2e1', 2, 1)];

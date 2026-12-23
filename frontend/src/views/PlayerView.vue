@@ -481,7 +481,7 @@ import {
   playExternalMedia,
 } from '@/api/library';
 import type { ExternalSubtitle, MediaItem } from '@/api/library';
-import { findAdjacentEpisodes } from '@/lib/episodeNavigation';
+import { defaultVersionID, findAdjacentEpisodes } from '@/lib/episodeNavigation';
 import { absoluteResourceUrl, resolveResourceUrl } from '@/lib/runtime/resource';
 import {
   pickDefaultEmbeddedSubtitle,
@@ -564,8 +564,11 @@ const mediaTitle = ref('');
 const streamUrl = ref('');
 const streamFileName = ref('');
 const siblingEpisodes = ref<MediaItem[]>([]);
+// Episodes are listed by their default version ID. When a non-default
+// version is playing, anchor prev/next navigation on the default row.
+const defaultEpisodeId = ref('');
 const adjacentEpisodes = computed(() => {
-  const id = mediaId.value;
+  const id = defaultEpisodeId.value || mediaId.value;
   if (!id || siblingEpisodes.value.length === 0) return {};
   return findAdjacentEpisodes(siblingEpisodes.value, id);
 });
@@ -768,11 +771,14 @@ async function initializeBrowserPlayback(autoplay = false): Promise<void> {
   statusMessage.value = t('player.loadingPlayer');
   rate.value = 1;
   progressItemId = id;
+  defaultEpisodeId.value = '';
   resetProgressTracking();
 
   try {
     const item = await getMediaDetail(id);
     mediaTitle.value = typeof item.title === 'string' ? item.title : '';
+    const versions = item['versions'] as Array<{ id: string; is_default?: boolean }> | undefined;
+    defaultEpisodeId.value = defaultVersionID(id, versions);
     const rawStreamUrl = item['stream_url'] as string | undefined;
     streamUrl.value = rawStreamUrl ?? '';
     streamFileName.value = (item['file_name'] as string | undefined) ?? '';
