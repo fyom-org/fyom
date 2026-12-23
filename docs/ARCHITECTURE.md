@@ -220,11 +220,15 @@ tables:
   JSON strings in SQLite and filtered server-side via `json_each()`
   membership queries (see "Architecture Note — JSON Storage & the Query
   Debt" in `docs/history/roadmap-2026-12.md`).
-  Multiple versions of one movie in a folder (Jellyfin-style naming)
-  are grouped via `version_group_id`/`version_label`/`version_is_default`
-  (migration 0023); only the default version is list-visible, detail
+  Multiple versions of one movie in a folder and of one episode in a
+  season folder (Jellyfin-style naming) are grouped via
+  `version_group_id`/`version_label`/`version_is_default` (migrations
+  0023 and 0031); only the default version is list-visible, detail
   responses carry every version for source selection, and progress/
-  status are canonicalized to the default version.
+  status are canonicalized to the default version. Episode groups use a
+  deterministic group id (show root + season folder + filename
+  SxxEyy); multi-episode files and files without filename episode
+  identity are never grouped.
 - `libraries` + `library_permissions` — DB-managed libraries and
   per-library access control.
 - `providers` — storage providers (`local` seeded; S3 etc. via admin API).

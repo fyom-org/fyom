@@ -25,8 +25,9 @@ gap for first-run users, and make the catalog cheap to extend.
 
 ## Catalog & Playback
 
-- [ ] Episode multiple versions (movies only today; Jellyfin groups
-      same-episode files in a season folder the same way)
+- [x] Movie and episode multiple versions (Jellyfin-style grouping
+      within one movie folder / same season folder; one logical item
+      with selectable versions)
 - [ ] In-player version switching (selection happens on the detail page today)
 - [ ] Collection / franchise grouping (from `set_name` field; set/collection
       metadata is displayed on the detail page; collection browse/grouping
