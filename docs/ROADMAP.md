@@ -31,7 +31,8 @@ gap for first-run users, and make the catalog cheap to extend.
 - [ ] Collection / franchise grouping (from `set_name` field; set/collection
       metadata is displayed on the detail page; collection browse/grouping
       not implemented)
-- [ ] FTS5 full-text search (SQLite virtual table for sub-second search)
+- [x] FTS5 full-text search (SQLite virtual table for title/sort-title
+      search, with trigram candidates and LIKE-compatible fallback)
 - [ ] Deduplication detection (same movie in multiple libraries)
 - [ ] Global search across local, object storage, and federated providers
 - [ ] Local network discovery (find other fyom nodes on LAN via mDNS)
