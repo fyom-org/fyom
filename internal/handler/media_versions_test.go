@@ -118,3 +118,47 @@ func TestMediaVersions_ProgressAndStatusCanonicalizeToDefault(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &statusResp))
 	assert.Equal(t, "watching", statusResp.Data.Status)
 }
+
+func TestMediaVersions_EpisodeDetailListsVersions(t *testing.T) {
+	f := setupMediaAccessRouter(t)
+	ctx := context.Background()
+
+	_, err := f.db.ExecContext(ctx, `INSERT INTO media_items (id, type, title, file_path, parent_id, season, episode, duration,
+		overview, poster_path, backdrop_path, provider_id, library_id, status,
+		version_group_id, version_label, version_is_default)
+		VALUES
+		('ep-allowed-2160p', 'episode', 'Allowed Episode', '/tmp/ep-2160p.mkv', 'show-allowed', 1, 1, 0,
+		'', '', '', 'local', 'lib-allowed', 'available', 'ep-group', '2160p', 1),
+		('ep-allowed-1080p', 'episode', 'Allowed Episode', '/tmp/ep-1080p.mkv', 'show-allowed', 1, 1, 0,
+		'', '', '', 'local', 'lib-allowed', 'available', 'ep-group', '1080p', 0)`)
+	require.NoError(t, err)
+
+	// Non-default member resolves the whole group.
+	rec := doReq(t, f.router, http.MethodGet, "/api/v1/library/ep-allowed-1080p", f.adminToken, "")
+	require.Equal(t, http.StatusOK, rec.Code, "body=%s", rec.Body.String())
+	versions := detailVersions(t, rec.Body.Bytes())
+	require.Len(t, versions, 2)
+	assert.Equal(t, "ep-allowed-2160p", versions[0].ID)
+	assert.True(t, versions[0].IsDefault)
+	assert.Equal(t, "ep-allowed-1080p", versions[1].ID)
+	assert.False(t, versions[1].IsDefault)
+	assert.NotEmpty(t, versions[1].StreamURL)
+
+	// The episode list returns one row per logical episode. The fixture
+	// already has ep-allowed (S01E01), so the seeded versions must share
+	// its identity for the grouping to be exercised: only the seeded
+	// default remains visible for our group.
+	rec = doReq(t, f.router, http.MethodGet, "/api/v1/library/show-allowed/episodes", f.adminToken, "")
+	require.Equal(t, http.StatusOK, rec.Code, "body=%s", rec.Body.String())
+	var episodesResp struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &episodesResp))
+	episodeIDs := make([]string, len(episodesResp.Data))
+	for i := range episodesResp.Data {
+		episodeIDs[i] = episodesResp.Data[i].ID
+	}
+	assert.ElementsMatch(t, []string{"ep-allowed", "ep-allowed-2160p"}, episodeIDs)
+}

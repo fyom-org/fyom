@@ -15,6 +15,7 @@ import (
 // AdminLibraryHandler handles library CRUD for admins.
 type AdminLibraryHandler struct {
 	repo         *repository.LibraryRepository
+	mediaRepo    *repository.MediaRepository
 	providerRepo *repository.ProviderRepository
 	libPermRepo  *repository.LibraryPermissionRepository
 }
@@ -22,6 +23,12 @@ type AdminLibraryHandler struct {
 // NewAdminLibraryHandler creates a new AdminLibraryHandler.
 func NewAdminLibraryHandler(repo *repository.LibraryRepository, providerRepo *repository.ProviderRepository, libPermRepo *repository.LibraryPermissionRepository) *AdminLibraryHandler {
 	return &AdminLibraryHandler{repo: repo, providerRepo: providerRepo, libPermRepo: libPermRepo}
+}
+
+// SetMediaRepository wires the media repository used for
+// version-group maintenance during missing-file checks.
+func (h *AdminLibraryHandler) SetMediaRepository(repo *repository.MediaRepository) {
+	h.mediaRepo = repo
 }
 
 // libraryWithCounts extends Library with item count fields for the API response.
@@ -267,16 +274,24 @@ func (h *AdminLibraryHandler) CheckMissing(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	if len(missingIDs) > 0 {
-		if err := h.repo.MarkMissing(r.Context(), missingIDs); err != nil {
-			response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
-			return
-		}
+	if err := h.repo.MarkMissing(r.Context(), missingIDs); err != nil {
+		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
+		return
 	}
-
+	// Restore availability before promoting so a returning sibling can
+	// be selected as the new default.
 	if err := h.repo.MarkAvailableByLibrary(r.Context(), id, missingIDs); err != nil {
 		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
 		return
+	}
+	// If a group's default file disappeared, keep the logical
+	// episode/movie visible and move its watch state to an available
+	// sibling.
+	if h.mediaRepo != nil {
+		if _, err := h.mediaRepo.PromoteAvailableVersionDefaults(r.Context(), id); err != nil {
+			response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
+			return
+		}
 	}
 
 	response.Success(w, map[string]interface{}{

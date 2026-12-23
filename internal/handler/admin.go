@@ -315,6 +315,11 @@ func (h *AdminHandler) ListMedia(w http.ResponseWriter, r *http.Request) {
 			whereArgs = append(whereArgs, libraryID)
 		}
 
+		// Episode versions share one logical episode; show one row per
+		// group in flat episode mode. Movie version rows keep their
+		// existing admin behavior.
+		whereClauses = append(whereClauses, "(type != 'episode' OR "+repository.VisibleVersionPredicate("media_items")+")")
+
 		if len(whereClauses) == 0 {
 			return "", nil
 		}
@@ -424,7 +429,7 @@ func (h *AdminHandler) attachAdminEpisodes(r *http.Request, result []adminMediaI
 		args[i] = id
 	}
 
-	epQuery := "SELECT " + repository.MediaColumns + " FROM media_items WHERE type = 'episode' AND parent_id IN (" + strings.Join(placeholders, ",") + ")"
+	epQuery := "SELECT " + repository.MediaColumns + " FROM media_items WHERE type = 'episode' AND parent_id IN (" + strings.Join(placeholders, ",") + ") AND " + repository.VisibleVersionPredicate("media_items")
 	if libraryID != "" {
 		epQuery += " AND library_id = ?"
 		args = append(args, libraryID)

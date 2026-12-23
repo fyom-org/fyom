@@ -160,6 +160,7 @@ func New(
 	adminHandler := handler.NewAdminHandler(adminRepo, mediaRepo, settingRepo, libPermRepo, userRepo, db)
 	adminUserHandler := handler.NewAdminUserHandler(userRepo, libPermRepo)
 	adminLibHandler := handler.NewAdminLibraryHandler(libRepo, providerRepo, libPermRepo)
+	adminLibHandler.SetMediaRepository(mediaRepo)
 	repairHandler := handler.NewRepairHandler(db, mediaRepo, libRepo, providerRepo)
 	diagHandler := handler.NewDiagHandler(db, FrontendAssetHash(web.Dist))
 

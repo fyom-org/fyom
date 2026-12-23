@@ -654,10 +654,25 @@ func (h *MediaHandler) canonicalVersionID(ctx context.Context, item *model.Media
 		h.logger.Error("failed to resolve version group", "group_id", item.VersionGroupID, "err", err)
 		return item.ID
 	}
+	defaultID := ""
 	for i := range members {
 		if members[i].VersionIsDefault {
+			defaultID = members[i].ID
+			if members[i].Status == "available" {
+				return members[i].ID
+			}
+		}
+	}
+	// The default file may be missing while a sibling is playable.
+	// Keep progress/status on the same representative row that
+	// listings expose.
+	for i := range members {
+		if members[i].Status == "available" {
 			return members[i].ID
 		}
+	}
+	if defaultID != "" {
+		return defaultID
 	}
 	return item.ID
 }
