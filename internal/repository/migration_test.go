@@ -284,3 +284,58 @@ func TestMigration_MediaSearchFTSBackfillsExistingRows(t *testing.T) {
 func padInt(n int) string {
 	return fmt.Sprintf("%04d", n)
 }
+
+// TestMigration_StableVersionGroups verifies that migration 0031
+// normalizes duplicate defaults and enforces one default per group while
+// leaving standalone rows untouched.
+func TestMigration_StableVersionGroups(t *testing.T) {
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "fyom.db")
+	db, err := Open(dbPath, 5, 2, 60)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	sqlDB, err := sql.Open("sqlite", sqliteDSN(dbPath))
+	require.NoError(t, err)
+
+	for _, stmt := range []string{
+		`DROP INDEX IF EXISTS idx_media_episode_version_group`,
+		`DROP INDEX IF EXISTS idx_media_version_group_default`,
+		`DELETE FROM schema_migrations WHERE version = 31`,
+		`INSERT INTO media_items (id, type, title, file_path, provider_id, library_id, status, version_group_id, version_is_default)
+		 VALUES
+		 ('g1-a', 'episode', 'E1 A', '/e/a.mkv', 'local', 'lib', 'available', 'g1', 1),
+		 ('g1-b', 'episode', 'E1 B', '/e/b.mkv', 'local', 'lib', 'available', 'g1', 1),
+		 ('g2-a', 'episode', 'E2 A', '/e/c.mkv', 'local', 'lib', 'available', 'g2', 0),
+		 ('solo', 'episode', 'E3', '/e/d.mkv', 'local', 'lib', 'available', NULL, 0)`,
+	} {
+		_, err = sqlDB.Exec(stmt)
+		require.NoError(t, err)
+	}
+	require.NoError(t, sqlDB.Close())
+
+	db, err = Open(dbPath, 5, 2, 60)
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	var version int
+	require.NoError(t, db.QueryRow(`SELECT version FROM schema_migrations WHERE version = 31`).Scan(&version))
+	require.Equal(t, 31, version)
+
+	// Duplicate defaults were normalized deterministically (lowest rowid
+	// wins), and the unique partial index now rejects a second default.
+	var defaults int
+	require.NoError(t, db.QueryRow(
+		`SELECT COUNT(*) FROM media_items WHERE version_group_id = 'g1' AND version_is_default = 1`).Scan(&defaults))
+	require.Equal(t, 1, defaults)
+	require.NoError(t, db.QueryRow(
+		`SELECT COUNT(*) FROM media_items WHERE version_group_id = 'g2' AND version_is_default = 1`).Scan(&defaults))
+	require.Equal(t, 0, defaults)
+	require.NoError(t, db.QueryRow(
+		`SELECT COUNT(*) FROM media_items WHERE id = 'solo' AND version_group_id IS NULL`).Scan(&defaults))
+	require.Equal(t, 1, defaults)
+
+	_, err = db.Exec(`INSERT INTO media_items (id, type, title, file_path, provider_id, library_id, status, version_group_id, version_is_default)
+		VALUES ('g1-c', 'episode', 'E1 C', '/e/e.mkv', 'local', 'lib', 'available', 'g1', 1)`)
+	require.Error(t, err, "the partial unique index must reject a second default")
+}
