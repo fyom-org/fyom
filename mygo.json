@@ -3,7 +3,7 @@
   "slug": "fyom",
   "identifier": "org.fyom.fyom",
   "version": "0.1.0",
-  "main": "./cmd/fyom",
+  "main": "./cmd/fyom-mobile",
   "icon": "build/appicon.png",
   "ios": {
     "minimumSystemVersion": "17.0",

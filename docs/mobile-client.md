@@ -8,12 +8,13 @@ unchanged.
 
 ## Background (What)
 
-`task mobile:android` and `task mobile:ios` build the same Go program
-for phones with the fork's libmpv runtimes, and the native UI adapts to
-phone sizes (top bar, bottom tabs, bottom-sheet player controls). What
-those packages should *be* was still open. Today they inherit the
-desktop shape: the process starts its own in-process runtime with an
-empty SQLite database, and the admin pages offer "create library".
+`task mobile:android` and `task mobile:ios` build the client-only
+`cmd/fyom-mobile` entry point for phones with the fork's libmpv
+runtimes, and the native UI adapts to phone sizes (top bar, bottom
+tabs, bottom-sheet player controls). What
+those packages should *be* was still open. At the time they inherited
+the desktop shape: the process started its own in-process runtime with
+an empty SQLite database, and the admin pages offered "create library".
 
 That last part does not work well on a phone:
 
@@ -93,6 +94,9 @@ start it and do not offer library creation.
   test builds are not imported; resetting app data is acceptable.
 - **Asset naming and release flow are unchanged.** The packages are
   still unsigned test artifacts built by `build-desktop.yaml`.
+- **Client-only packages.** Mobile builds use `cmd/fyom-mobile` and do
+  not import the embedded server runtime or web frontend, so the Go
+  package carries neither SQLite/AWS server code nor `frontend/dist`.
 - **Admin scope is explicit.** Every admin page is read-only on mobile:
   settings, permissions, providers, media, missing items and library
   maintenance show the server's state and disable their controls. The

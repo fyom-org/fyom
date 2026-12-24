@@ -8,7 +8,12 @@ do not promise stability.
 
 ## [Unreleased]
 
-### Added
+ ### Added
+- Mobile: Android and iOS packages now build from the client-only
+  `cmd/fyom-mobile` entry point, keeping the server runtime, SQLite/AWS
+  dependencies and embedded web frontend out of the packages. Mobile
+  builds no longer require `frontend/dist`, and a dependency-graph check
+  guards the boundary in CI.
 - Desktop (native UI): the desktop shell now combines the embedded
   standalone runtime with the mobile-style saved-server client. "This
   device" is a built-in, non-removable server and the default first-run

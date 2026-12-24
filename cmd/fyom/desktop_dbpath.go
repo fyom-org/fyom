@@ -1,5 +1,3 @@
-//go:build !android && !ios
-
 package main
 
 // defaultDesktopDBPath leaves the choice to app.NewDesktopRuntime, which

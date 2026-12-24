@@ -69,8 +69,9 @@ and device QA remain.
       Network.framework Bonjour; native builds and device QA pending
 - [ ] Mobile — QR pairing
 - [ ] Mobile — verify S3 pre-signed playback on a device
-- [ ] Mobile — ship a client-only build without the embedded server and
-      web frontend to shrink the package
+- [x] Mobile — ship a client-only build without the embedded server and
+      web frontend (`cmd/fyom-mobile`); release artifact size comparison
+      pending the Android/iOS build environment
 
 ## Ecosystem: Federation & Remote Nodes
 

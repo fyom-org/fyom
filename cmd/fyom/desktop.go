@@ -1,4 +1,4 @@
-//go:build (desktop || android || ios) && !server
+//go:build desktop && !server
 
 package main
 
@@ -9,7 +9,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"runtime"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -80,73 +79,6 @@ func nativeUIRequested() bool {
 		return false
 	}
 	return true
-}
-
-// phoneBuild reports whether this binary targets a phone.
-func phoneBuild() bool { return runtime.GOOS == "android" || runtime.GOOS == "ios" }
-
-// lanClientRequested reports whether this binary is a phone client.
-// Phones never start the embedded runtime; desktops always keep it
-// available as the built-in "this device" server.
-func lanClientRequested() bool { return phoneBuild() }
-
-// runLANDesktop runs the phone-native UI as a client of saved remote
-// fyom servers (phones have no standalone runtime).
-func runLANDesktop() error {
-	mygo.App.WhenReady(func() {
-		setAppIcon()
-		dataDir, err := mygo.App.Path(mygo.PathUserData)
-		if err != nil {
-			log.Printf("resolve user data directory: %v", err)
-			dataDir = "."
-		}
-		lan := desktopui.NewLAN(desktopui.LANOptions{
-			Servers:     desktopui.NewFileServerStore(dataDir),
-			Tokens:      desktopui.NewSecretsTokenStoreIn(dataDir),
-			Preferences: desktopui.NewUserPreferencesStore(),
-		})
-		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:     "fyom",
-			Width:     1280,
-			Height:    800,
-			MinWidth:  360,
-			MinHeight: 480,
-			StateKey:  "fyom-main",
-			Content:   ui.View(lan.View),
-		})
-		lan.BindWindow(win)
-		if phoneBuild() {
-			return
-		}
-		win.OnClose(func(e *mygo.CloseEvent) {
-			e.PreventDefault()
-			win.Hide()
-		})
-		tray, err := mygo.NewTray(mygo.TrayOptions{
-			Icon:    trayIcon,
-			ToolTip: "fyom",
-			Menu: mygo.NewMenu([]*mygo.MenuItem{
-				{Label: "Show / Open fyom", Click: func(*mygo.MenuItem, *mygo.Window) {
-					win.Show()
-					win.Focus()
-				}},
-				mygo.Separator(),
-				{Label: "Quit", Click: func(*mygo.MenuItem, *mygo.Window) {
-					mygo.App.Quit()
-				}},
-			}),
-		})
-		if err != nil {
-			log.Printf("create tray: %v", err)
-			return
-		}
-		_ = tray
-	})
-	log.Print("fyom desktop started (LAN client)")
-	if err := mygo.App.Run(); err != nil {
-		return fmt.Errorf("run mygo desktop app: %w", err)
-	}
-	return nil
 }
 
 func runNativeDesktop(rt *app.DesktopRuntime) error {

@@ -456,16 +456,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 26
-
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
@@ -476,9 +466,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-
-      - name: Setup Task
-        uses: go-task/setup-task@v1
 
       - name: Install Android SDK packages
         shell: bash
@@ -503,10 +490,6 @@ jobs:
 
           echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$sdk_root/ndk/27.2.12479018" >> "$GITHUB_ENV"
-
-      - name: Build frontend
-        shell: bash
-        run: task build:frontend:dist
 
       - name: Record build time
         id: build-time
@@ -597,27 +580,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 26
-
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-
-      - name: Setup Task
-        uses: go-task/setup-task@v1
-
-      - name: Build frontend
-        shell: bash
-        run: task build:frontend:dist
 
       - name: Record build time
         id: build-time

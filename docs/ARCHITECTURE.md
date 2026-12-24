@@ -44,7 +44,8 @@ The server never transcodes and never proxies media traffic.
 
 ## 3. Runtime Modes
 
-Entry point: `cmd/fyom/main.go`. Flags only: `--mode` (`serve` |
+Entry point: `cmd/fyom/main.go` for server/desktop and
+`cmd/fyom-mobile/main.go` for the client-only mobile build. Flags only: `--mode` (`serve` |
 `desktop` | `repair` | `backup`, default `serve`), `--db-path`,
 `--log-level`, `--log-format`, repair-only `--apply` / `--library-id`,
 and backup-only `--backup-path` (required). There is **no** `serve`
@@ -54,7 +55,7 @@ subcommand, no `--config` flag, and no `--no-ui` flag.
 |------|---------|----------|
 | Server (default) | `./dist/fyom [--mode serve]` | Chi router + embedded SPA on `server.host:server.port` (`0.0.0.0:27402` by default); library auto-refresh scheduler; graceful shutdown on SIGINT/SIGTERM |
 | Desktop | `./dist/fyom --mode desktop` | MyGo native-UI window by default (1280×800, close-to-tray, tray Show/Quit; `internal/desktopui`, consumer and admin pages, talking to the same in-process Chi router through `internal/client`; playback via the embedded libmpv player (`arixbit/mygo-player`) with external-player fallback). `FYOM_DESKTOP_UI=web` selects the Vue-in-WebView shell instead: `internal/desktop.NewHandler` routes `/api/v1/*` to the in-process Chi router and everything else to embedded assets; playback runs in-page via Liberika with a user-operated external-player fallback (desktop only) |
-| Mobile (Android/iOS) | `task mobile:android` · `task mobile:ios` | Client of fyom servers on the same network: the same Go program with the fork's libmpv runtime, connecting through `internal/client`'s remote transport to one of several saved servers, with a session per server and no local library (see [mobile-client.md](mobile-client.md)). Packages are debug-signed/unsigned test artifacts, not store uploads |
+-| Mobile (Android/iOS) | `task mobile:android` · `task mobile:ios` | Client of fyom servers on the same network: the client-only `cmd/fyom-mobile` entry with the fork's libmpv runtime, connecting through `internal/client`'s remote transport to one of several saved servers, with a session per server and no local library. It does not import the embedded server or web frontend (see [mobile-client.md](mobile-client.md)). Packages are debug-signed/unsigned test artifacts, not store uploads |
 | Repair (one-shot) | `./dist/fyom --mode repair [--apply] [--library-id ID] [--db-path …]` | Legacy-corruption repair/backfill (`internal/service.RepairService`), **dry-run by default**; `--apply` writes fixes (path normalization, double-nested path correction verified against the filesystem, NFO sidecar backfill, duplicate-show merging with episode repointing and user-state merge, orphan-episode reassignment, title/unique-id refresh from the NFO on disk). Container-like rows are report-only. Same operation via `POST /api/v1/admin/repair`. Idempotent; re-running after apply reports zero fixable items |
 | Backup (one-shot) | `./dist/fyom --mode backup --backup-path PATH [--db-path …]` | Consistent SQLite snapshot (`VACUUM INTO`, `internal/app/backup.go`), safe while the server runs; the destination must not already exist |
 
@@ -244,6 +245,7 @@ tables:
 ```
 fyom/
 ├── cmd/fyom/            # main.go (--mode dispatch), desktop.go (MyGo shell)
+├── cmd/fyom-mobile/     # client-only Android/iOS entry (no server or frontend)
 ├── internal/
 │   ├── app/             # Runtime orchestration: serve Run, DesktopRuntime
 │   ├── config/          # Server config loading (koanf)

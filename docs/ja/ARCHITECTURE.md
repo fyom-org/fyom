@@ -45,7 +45,7 @@ fyom は**メディアカタログ兼リソースディスパッチャ**であ�
 
 ## 3. 実行モード
 
-エントリポイント: `cmd/fyom/main.go`。フラグのみ: `--mode`（`serve` |
+エントリポイント: サーバー/デスクトップは `cmd/fyom/main.go`、クライアント専用モバイルビルドは `cmd/fyom-mobile/main.go`。フラグのみ: `--mode`（`serve` |
 `desktop` | `repair` | `backup`、デフォルトは `serve`）、`--db-path`、
 `--log-level`、`--log-format`、repair 専用の `--apply` / `--library-id`、
 backup 専用の `--backup-path`（必須）。`serve` サブコマンドは**存在
@@ -55,7 +55,7 @@ backup 専用の `--backup-path`（必須）。`serve` サブコマンドは**�
 |------|---------|----------|
 | サーバー（デフォルト） | `./dist/fyom [--mode serve]` | Chi ルーター + 埋め込み SPA を `server.host:server.port`（デフォルト `0.0.0.0:27402`）で提供。ライブラリの自動更新スケジューラー、SIGINT/SIGTERM によるグレースフルシャットダウン |
 | デスクトップ | `./dist/fyom --mode desktop` | デフォルトで MyGo ネイティブ UI ウィンドウ（1280×800、閉じるとトレイへ、トレイメニューは表示/終了。`internal/desktopui` にコンシューマー向けページと管理者向けページがあり、`internal/client` 経由で同じプロセス内 Chi ルーターと通信。再生は組み込み libmpv プレーヤー（`arixbit/mygo-player`）によるもので、外部プレーヤーへのフォールバックあり）。`FYOM_DESKTOP_UI=web` を指定すると、代わりに WebView 内 Vue のシェルが選択されます: `internal/desktop.NewHandler` は `/api/v1/*` をプロセス内 Chi ルーターへ、それ以外を埋め込みアセットへルーティングし、再生は Liberika によりページ内で実行され、ユーザーが操作する外部プレーヤーへのフォールバック（デスクトップのみ）が提供されます |
-| モバイル（Android/iOS） | `task mobile:android` · `task mobile:ios` | 同じネットワーク上の fyom サーバーのクライアント：同じ Go プログラムとフォークの libmpv ランタイムを使い、`internal/client` のリモートトランスポートで保存済みの複数サーバーの一つへ接続する。セッションはサーバーごとで、ローカルにライブラリを作らない（[mobile-client.md](mobile-client.md) を参照）。パッケージはデバッグ署名/未署名のテスト成果物で、ストア提出用ではない |
+| モバイル（Android/iOS） | `task mobile:android` · `task mobile:ios` | 同じネットワーク上の fyom サーバーのクライアント：クライアント専用 `cmd/fyom-mobile` とフォークの libmpv ランタイムを使い、`internal/client` のリモートトランスポートで保存済みの複数サーバーの一つへ接続する。セッションはサーバーごとで、ローカルにライブラリを作らない。内蔵サーバーと Web フロントエンドはインポートしない（[mobile-client.md](mobile-client.md) を参照）。パッケージはデバッグ署名/未署名のテスト成果物で、ストア提出用ではない |
 | 修復（一回限り） | `./dist/fyom --mode repair [--apply] [--library-id ID] [--db-path …]` | レガシーの破損データの修復/バックフィル（`internal/service.RepairService`）。**デフォルトはドライラン**で、`--apply` を指定すると修正を書き込みます（パスの正規化、ファイルシステムと照合した二重ネストパスの修正、NFO サイドカーのバックフィル、エピソードの再割り当てとユーザー状態の統合を伴う重複番組のマージ、孤立エピソードの再割り当て、ディスク上の NFO からのタイトル/一意 ID の更新）。コンテナー類の行は報告のみです。同じ操作は `POST /api/v1/admin/repair` でも実行できます。冪等であり、適用後に再実行すると修正可能な項目はゼロと報告されます |
 | バックアップ（一回限り） | `./dist/fyom --mode backup --backup-path PATH [--db-path …]` | 一貫性のある SQLite スナップショット（`VACUUM INTO`、`internal/app/backup.go`）。サーバー実行中も安全です。出力先はまだ存在していてはいけません |
 
@@ -242,6 +242,7 @@ ID を注入し（無効な間は理由 `guest_disabled` 付きの 401。不正�
 ```
 fyom/
 ├── cmd/fyom/            # main.go (--mode dispatch), desktop.go (MyGo shell)
+├── cmd/fyom-mobile/     # クライアント専用 Android/iOS エントリ（サーバー・フロントエンドなし）
 ├── internal/
 │   ├── app/             # Runtime orchestration: serve Run, DesktopRuntime
 │   ├── config/          # Server config loading (koanf)
