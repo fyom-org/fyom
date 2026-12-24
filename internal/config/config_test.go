@@ -24,6 +24,8 @@ func TestLoad_Defaults(t *testing.T) {
 	require.Equal(t, 24, cfg.Auth.PresignExpiry)
 	require.Equal(t, "info", cfg.Log.Level)
 	require.Equal(t, "json", cfg.Log.Format)
+	require.True(t, cfg.Discovery.Enabled)
+	require.Equal(t, "", cfg.Discovery.Name)
 }
 
 func TestLoad_FromFile(t *testing.T) {
@@ -67,6 +69,8 @@ func TestLoad_EnvOverride(t *testing.T) {
 	t.Setenv("FYOM_AUTH_TOKEN_EXPIRY_HOURS", "48")
 	t.Setenv("FYOM_AUTH_PRESIGN_EXPIRY_HOURS", "72")
 	t.Setenv("FYOM_DATABASE_MAX_OPEN_CONNS", "7")
+	t.Setenv("FYOM_DISCOVERY_ENABLED", "false")
+	t.Setenv("FYOM_DISCOVERY_NAME", "Cinema")
 
 	cfg, err := Load("")
 	require.NoError(t, err)
@@ -77,6 +81,8 @@ func TestLoad_EnvOverride(t *testing.T) {
 	require.Equal(t, 48, cfg.Auth.TokenExpiry)
 	require.Equal(t, 72, cfg.Auth.PresignExpiry)
 	require.Equal(t, 7, cfg.Database.MaxOpenConns)
+	require.False(t, cfg.Discovery.Enabled)
+	require.Equal(t, "Cinema", cfg.Discovery.Name)
 }
 
 func TestLoad_ExplicitPath(t *testing.T) {

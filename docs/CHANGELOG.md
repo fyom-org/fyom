@@ -9,6 +9,11 @@ do not promise stability.
 ## [Unreleased]
 
 ### Added
+- LAN discovery (server): `serve` mode advertises `_fyom._tcp` over mDNS
+  after binding its listener, with a persistent random node id and a
+  configurable display name. `discovery.enabled` / `FYOM_DISCOVERY_ENABLED`
+  controls the announcement; desktop mode never advertises, and the node
+  id is not an authentication credential.
 - Player (web and native): a picture aspect ratio selector offers Auto,
   16:9, 4:3, 1:1 and 21:9. It lives in the web player's control bar and
   in the native player's settings panel and phone sheet; Auto restores

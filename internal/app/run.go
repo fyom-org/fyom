@@ -9,6 +9,7 @@ import (
 	"runtime"
 
 	"github.com/fyom-org/fyom/internal/config"
+	"github.com/fyom-org/fyom/internal/discovery"
 	"github.com/fyom-org/fyom/internal/repository"
 	fyomserver "github.com/fyom-org/fyom/internal/server"
 	"github.com/fyom-org/fyom/internal/version"
@@ -120,11 +121,34 @@ func Run(opts RunOptions) error {
 	// Create and run server. First run has zero users by design:
 	// the first account is created via /auth/register (and becomes
 	// admin), so no bootstrap admin is generated here.
-	srv := fyomserver.New(cfg, log, db, version.Version, version.Commit, version.BuildTime, runtime.Version())
-	addr := cfg.Server.Address()
-	slog.Info("server listening", "addr", addr)
+	serverOpts := discoveryOptions(cfg, db)
+	srv := fyomserver.New(cfg, log, db, version.Version, version.Commit, version.BuildTime, runtime.Version(), serverOpts...)
 
 	return srv.Run()
+}
+
+// discoveryOptions builds the serve-mode advertiser. Desktop runtime
+// does not call this path, so it never advertises or opens a LAN
+// listener. Failures to create an identity disable discovery without
+// preventing the server from starting.
+func discoveryOptions(cfg *config.Config, db *repository.DB) []fyomserver.Option {
+	if cfg == nil || !cfg.Discovery.Enabled || !discovery.AdvertisableHost(cfg.Server.Host) {
+		return nil
+	}
+	id, err := discovery.EnsureNodeID(context.Background(), repository.NewNodeIdentityRepository(db))
+	if err != nil {
+		slog.Warn("LAN discovery disabled: cannot persist node identity", "error", err)
+		return nil
+	}
+	hostname, _ := os.Hostname()
+	return []fyomserver.Option{
+		fyomserver.WithDiscovery(discovery.NewMDNSAdvertiser(), discovery.Node{
+			ID:   id,
+			Name: discovery.DisplayName(cfg.Discovery.Name, hostname),
+			Port: cfg.Server.Port,
+			Host: cfg.Server.Host,
+		}),
+	}
 }
 
 // resolveDefaultDBPath picks the implicit database location: next to the

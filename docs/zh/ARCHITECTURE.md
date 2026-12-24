@@ -263,6 +263,7 @@ database: { db_path: "./data/fyom.db", max_open_conns: 25, max_idle_conns: 5,
 auth:     { jwt_secret: "",   # empty = resolved at startup, see below
             token_expiry_hours: 24, presign_expiry_hours: 24 }
 log:      { level: "info", format: "json" }
+discovery: { enabled: true, name: "" }  # 仅 serve 模式；名称为空时使用主机名
 ```
 
 - 优先级在代码中实现（权威定义见 `config.Load` 的文档注释）：内置默认值
@@ -286,6 +287,11 @@ log:      { level: "info", format: "json" }
   该值永远不会被写入日志。
 - 库与存储提供方**不在** YAML 中；它们通过
   `/api/v1/admin/libraries` 与 `/api/v1/admin/providers` 由数据库管理。
+- **局域网发现**：`discovery.enabled` 为 true 时，serve 模式会在 TCP
+  监听器成功绑定后通过 mDNS 广播 `_fyom._tcp`。TXT 记录包含协议版本、
+  持久化的随机节点 ID（迁移 0032）和显示名称（`discovery.name`，为空时
+  使用主机名）。桌面运行时在进程内运行，从不广播。设置
+  `FYOM_DISCOVERY_ENABLED=false` 可关闭广播；回环和点对点接口会被跳过。
 
 
 ### OIDC 单点登录——`auth.oidc`
@@ -405,7 +411,8 @@ fyom 不内置 TLS，也没有令牌吊销列表；部署加固由运维者负�
 - **暴露面**：桌面应用不绑定任何 TCP 端口（进程内处理器），因此其信任边界是
   本地操作系统用户。serve 模式绑定配置的主机与端口（默认来自 `configs/fyom.yaml` 的
   0.0.0.0:27402）：应将局域网暴露视为仅限可信网络，且绝不要将明文 HTTP 实例
-  暴露到公共互联网。
+  暴露到公共互联网。serve 模式默认还会通过 mDNS 广播名称和端口；发现到的节点
+  只是候选地址，不是可信身份，客户端仍要执行正常的可达性检查和登录。
 - **TLS 与反向代理**：在 serve 模式前方的反向代理（例如 Caddy 或 nginx）处终止
   HTTPS。这对页内播放同样是必需的，因为后者需要安全上下文（localhost 或
   HTTPS）。保留 Authorization 头，禁用 `/api/` 的代理缓存，并允许 Range 请求

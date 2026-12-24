@@ -4,8 +4,10 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -18,6 +20,7 @@ import (
 
 	web "github.com/fyom-org/fyom/frontend"
 	"github.com/fyom-org/fyom/internal/config"
+	"github.com/fyom-org/fyom/internal/discovery"
 	"github.com/fyom-org/fyom/internal/handler"
 	"github.com/fyom-org/fyom/internal/middleware"
 	"github.com/fyom-org/fyom/internal/playback"
@@ -42,6 +45,9 @@ type Server struct {
 	importWG           sync.WaitGroup
 	shutdownOnce       sync.Once
 	shutdownCh         chan struct{}
+
+	discovery     discovery.Advertiser
+	discoveryNode discovery.Node
 }
 
 // Router returns the underlying Chi router for use in-process (e.g. desktop mode).
@@ -54,6 +60,8 @@ type Option func(*serverOptions)
 
 type serverOptions struct {
 	externalPlayback *playback.Config
+	discovery        discovery.Advertiser
+	discoveryNode    discovery.Node
 }
 
 // WithExternalPlayback enables the external-player endpoints. Only
@@ -61,6 +69,16 @@ type serverOptions struct {
 // path can start a player process on a server host.
 func WithExternalPlayback(cfg playback.Config) Option {
 	return func(o *serverOptions) { o.externalPlayback = &cfg }
+}
+
+// WithDiscovery enables LAN service advertisement for a server that
+// actually listens on a reachable interface. Only serve mode passes
+// this option; the in-process desktop runtime never advertises.
+func WithDiscovery(advertiser discovery.Advertiser, node discovery.Node) Option {
+	return func(o *serverOptions) {
+		o.discovery = advertiser
+		o.discoveryNode = node
+	}
 }
 
 // New creates a new Server with the given configuration and dependencies.
@@ -205,6 +223,8 @@ func New(
 		mediaRepo:          mediaRepo,
 		refreshCoordinator: refreshCoordinator,
 		shutdownCh:         make(chan struct{}),
+		discovery:          serverOpts.discovery,
+		discoveryNode:      serverOpts.discoveryNode,
 	}
 }
 
@@ -506,24 +526,54 @@ func isImmutableAsset(name string) bool {
 func (s *Server) Run() error {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	defer signal.Stop(quit)
 
+	ln, err := net.Listen("tcp", s.httpServer.Addr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", s.httpServer.Addr, err)
+	}
+	s.httpServer.Addr = ln.Addr().String()
+	if s.discoveryNode.Port == 0 {
+		s.discoveryNode.Port = ln.Addr().(*net.TCPAddr).Port
+	}
+
+	serveErrors := s.startServing(ln)
+	go s.runLibraryRefreshScheduler(context.Background())
+	s.startDiscovery()
+	defer s.stopDiscovery()
+
+	select {
+	case <-quit:
+		s.logger.Info("server shutting down")
+	case err := <-serveErrors:
+		if err != nil {
+			return fmt.Errorf("serve http: %w", err)
+		}
+	}
+
+	s.shutdown(context.Background())
+	return nil
+}
+
+func (s *Server) startServing(ln net.Listener) <-chan error {
+	serveErrors := make(chan error, 1)
 	go func() {
 		s.logger.Info("server starting", "addr", s.httpServer.Addr)
-		if err := s.httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			s.logger.Error("server error", "error", err)
+		if err := s.httpServer.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			serveErrors <- err
+			return
 		}
+		serveErrors <- nil
 	}()
+	return serveErrors
+}
 
-	go s.runLibraryRefreshScheduler(context.Background())
-
-	<-quit
-	s.logger.Info("server shutting down")
-
+func (s *Server) shutdown(ctx context.Context) {
 	s.shutdownOnce.Do(func() {
 		close(s.shutdownCh)
 	})
 
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 
 	if err := s.httpServer.Shutdown(ctx); err != nil {
@@ -537,7 +587,30 @@ func (s *Server) Run() error {
 	}
 
 	s.logger.Info("server stopped gracefully")
-	return nil
+}
+
+func (s *Server) startDiscovery() {
+	if s.discovery == nil {
+		return
+	}
+	if err := s.discovery.Start(s.discoveryNode); err != nil {
+		s.logger.Warn("LAN discovery unavailable", "error", err)
+		return
+	}
+	s.logger.Info("LAN discovery started",
+		"service", discovery.ServiceType,
+		"name", s.discoveryNode.Name,
+		"port", s.discoveryNode.Port,
+	)
+}
+
+func (s *Server) stopDiscovery() {
+	if s.discovery == nil {
+		return
+	}
+	if err := s.discovery.Close(); err != nil {
+		s.logger.Warn("stop LAN discovery", "error", err)
+	}
 }
 
 func (s *Server) waitForImports(timeout time.Duration) {

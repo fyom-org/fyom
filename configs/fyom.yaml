@@ -26,3 +26,9 @@ auth:
 log:
   level: "info"
   format: "json"
+
+discovery:
+  # Serve mode announces itself via mDNS as _fyom._tcp on the LAN.
+  # Desktop and phone clients never advertise.
+  enabled: true
+  name: "" # empty = hostname

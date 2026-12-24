@@ -289,6 +289,7 @@ database: { db_path: "./data/fyom.db", max_open_conns: 25, max_idle_conns: 5,
 auth:     { jwt_secret: "",   # empty = resolved at startup, see below
             token_expiry_hours: 24, presign_expiry_hours: 24 }
 log:      { level: "info", format: "json" }
+discovery: { enabled: true, name: "" }  # serve モードのみ。名前が空ならホスト名
 ```
 
 - 優先順位はコードで実装されています（正となる定義は `config.Load` の
@@ -318,6 +319,13 @@ log:      { level: "info", format: "json" }
 - ライブラリとプロバイダーは YAML には**含まれません**。
   `/api/v1/admin/libraries` と `/api/v1/admin/providers` 経由で DB 上で
   管理されます。
+- **LAN ディスカバリー**: `discovery.enabled` が true のとき、serve モードは
+  TCP リスナーのバインド成功後に mDNS で `_fyom._tcp` を通知します。
+  TXT レコードにはプロトコルバージョン、永続化されたランダムなノード ID
+  （マイグレーション 0032）、表示名（`discovery.name`、空ならホスト名）が
+  含まれます。デスクトップランタイムはプロセス内で動作し、通知しません。
+  `FYOM_DISCOVERY_ENABLED=false` で無効化でき、ループバックと
+  ポイントツーポイントのインターフェースは除外されます。
 
 
 ### OIDC シングルサインオン — `auth.oidc`
@@ -459,7 +467,9 @@ fyom には TLS もトークン失効リストも組み込まれていません�
   serve モードは設定されたホストとポート（デフォルトは `configs/fyom.yaml` の
   0.0.0.0:27402）をバインドします。LAN への露出は信頼できるネットワークに
   限るものとして扱い、平文 HTTP のインスタンスを公開インターネットに
-  晒してはいけません。
+  晒してはいけません。serve モードはデフォルトで mDNS により名前とポートも
+  通知します。発見されたノードは候補アドレスにすぎず、信頼された ID では
+  ありません。クライアントは従来どおり到達性チェックとログインを行います。
 - **TLS とリバースプロキシ**: serve モードの手前にリバースプロキシ（例:
   Caddy や nginx）を置き、そこで HTTPS を終端します。これはページ内再生にも
   必要です。ページ内再生にはセキュアコンテキスト（localhost または HTTPS）が

@@ -290,6 +290,7 @@ database: { db_path: "./data/fyom.db", max_open_conns: 25, max_idle_conns: 5,
 auth:     { jwt_secret: "",   # empty = resolved at startup, see below
             token_expiry_hours: 24, presign_expiry_hours: 24 }
 log:      { level: "info", format: "json" }
+discovery: { enabled: true, name: "" }  # serve mode only; empty name = hostname
 ```
 
 - Precedence implemented in code (see `config.Load` doc comment for
@@ -316,6 +317,13 @@ log:      { level: "info", format: "json" }
   explicitly; the value is never logged.
 - Libraries and providers are **not** in YAML; they are DB-managed
   via `/api/v1/admin/libraries` and `/api/v1/admin/providers`.
+- **LAN discovery**: when `discovery.enabled` is true, `serve` mode
+  advertises `_fyom._tcp` over mDNS after its TCP listener is bound.
+  The TXT record carries a protocol version, a persistent random node
+  id (migration 0032), and the display name (`discovery.name`, else the
+  hostname). The desktop runtime is in-process and never advertises.
+  `FYOM_DISCOVERY_ENABLED=false` disables the announcement; loopback
+  and point-to-point interfaces are skipped.
 
 
 ### OIDC single sign-on — `auth.oidc`
@@ -433,7 +441,7 @@ Gatekeeper/SmartScreen warnings expected; tracked in
 
 fyom ships no built-in TLS and no token revocation list; deployment hardening is the operator's responsibility.
 
-- **Exposure level**: the desktop app binds no TCP port (in-process handler), so its trust boundary is the local OS user. Serve mode binds the configured host and port (default 0.0.0.0:27402 from `configs/fyom.yaml`): treat LAN exposure as trusted-network only, and never expose a plain-HTTP instance to the public internet.
+- **Exposure level**: the desktop app binds no TCP port (in-process handler), so its trust boundary is the local OS user. Serve mode binds the configured host and port (default 0.0.0.0:27402 from `configs/fyom.yaml`): treat LAN exposure as trusted-network only, and never expose a plain-HTTP instance to the public internet. Serve mode also announces its name and port via mDNS by default; a discovered node is only a candidate address, not a trusted identity, and clients still perform the normal reachability check and login.
 - **TLS and reverse proxies**: terminate HTTPS at a reverse proxy (for example Caddy or nginx) in front of serve mode. This is also required for in-page playback, which needs a secure context (localhost or HTTPS). Preserve the Authorization header, disable proxy caching for `/api/`, and allow Range requests and long timeouts so local-provider streaming through fyom keeps working.
 - **Auth boundaries**: browser sessions are stateless JWTs (access token 24h by default) rechecked against the DB on every request, so deleted users and role changes take effect immediately; password changes do not revoke existing tokens. Rotating `FYOM_AUTH_JWT_SECRET` invalidates every session at once. The desktop runtime trusts the local OS user, and external playback is desktop-only (a server host never launches a player on a client's request).
 - **Data safety**: back up with `./dist/fyom --mode backup --backup-path PATH` (a consistent `VACUUM INTO` snapshot, safe while the server runs; the destination must not already exist). Protect read permissions on the database file and `configs/fyom.yaml`: the DB contains password hashes and the persisted JWT secret when none is configured.

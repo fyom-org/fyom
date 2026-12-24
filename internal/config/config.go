@@ -31,8 +31,8 @@ type Database struct {
 
 // Auth holds authentication configuration.
 type Auth struct {
-	JWTSecret     string `koanf:"jwt_secret"`
-	TokenExpiry   int    `koanf:"token_expiry_hours"`
+	JWTSecret   string `koanf:"jwt_secret"`
+	TokenExpiry int    `koanf:"token_expiry_hours"`
 	// PresignExpiry is the lifetime (hours) of media presigned URLs
 	// (local provider stream/poster/backdrop/logo). <= 0 falls back to
 	// the presign package default (24h).
@@ -65,12 +65,20 @@ type Log struct {
 	Format string `koanf:"format"` // json, text
 }
 
+// Discovery holds LAN service discovery configuration. Only serve mode
+// starts an advertiser; desktop mode never opens a LAN listener.
+type Discovery struct {
+	Enabled bool   `koanf:"enabled"`
+	Name    string `koanf:"name"`
+}
+
 // Config is the root configuration struct.
 type Config struct {
-	Server   Server   `koanf:"server"`
-	Database Database `koanf:"database"`
-	Auth     Auth     `koanf:"auth"`
-	Log      Log      `koanf:"log"`
+	Server    Server    `koanf:"server"`
+	Database  Database  `koanf:"database"`
+	Auth      Auth      `koanf:"auth"`
+	Log       Log       `koanf:"log"`
+	Discovery Discovery `koanf:"discovery"`
 }
 
 // Address returns the full server address.
@@ -144,6 +152,8 @@ func Load(cfgPath string) (*Config, error) {
 		"auth.oidc.username_claim":           "preferred_username",
 		"log.level":                          "info",
 		"log.format":                         "json",
+		"discovery.enabled":                  true,
+		"discovery.name":                     "",
 	}
 	if err := k.Load(confmap.Provider(defaults, "."), nil); err != nil {
 		return nil, fmt.Errorf("load defaults: %w", err)
