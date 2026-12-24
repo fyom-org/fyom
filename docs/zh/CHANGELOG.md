@@ -8,6 +8,52 @@
 
 ## [未发布]
 
+## [v26.12.24] - 2026-12-24
+
+### 新增
+- 移动端：Android 与 iOS 包改由纯客户端入口 `cmd/fyom-mobile`
+  构建，安装包不再包含服务端运行时、SQLite/AWS 依赖和内嵌 Web
+  前端；移动构建不再需要 `frontend/dist`，CI 增加依赖图检查。
+- 桌面端（原生 UI）：桌面壳合并内嵌独立运行时与移动端风格的多服务器
+  客户端。“本机”为内置且不可删除的服务器，并作为首次启动默认项；
+  “切换服务器”可在本机和远程服务器间切换并记住上次选择。本机保留
+  完整管理能力，远程服务器保持只读。`FYOM_DESKTOP_UI=web` 回退仍
+  仅支持独立运行。
+- 局域网发现（服务端）：`serve` 模式在监听成功后通过 mDNS 广播
+  `_fyom._tcp`，使用持久随机节点 ID 和可配置的显示名。
+  `discovery.enabled` / `FYOM_DISCOVERY_ENABLED` 控制广播；桌面模式
+  不广播，节点 ID 不是身份认证凭证。
+- 局域网发现（客户端）：原生 LAN 服务器页可扫描 `_fyom._tcp`
+  候选、显示地址，并在常规状态检查后添加。扫描不会自动保存、
+  自动连接或改变证书信任；多地址候选会依次尝试。
+- 局域网发现（移动端）：`internal/discovery/mobileplugin` 为 Android
+  的 Go mDNS 浏览提供 Wi-Fi 组播锁，iOS 使用 Network.framework
+  Bonjour，避免使用需要单独审批的原始组播 entitlement。原生候选
+  经过规范化后进入相同的“先检查再保存”流程；原生构建和真机 QA
+  仍依赖环境。
+- 打包：本次发布包含 19 个产物（各平台桌面构建、服务端压缩包、
+  按 ABI 拆分的 Android APK、通用 AAB、未签名 iOS IPA 与
+  SHA256SUMS）：Android arm64-v8a 43.3 MB、x86_64 49.7 MB、AAB
+  39.8 MB、iOS IPA 18.9 MB。容器镜像为
+  `ghcr.io/fyom-org/fyom:v26.12.24`，digest
+  `sha256:b4eb2ecf506dca1040d05d778e74b9ea235c3cd84e9cb0493ab12af46234affe`。
+  Nix flake 跟踪 `26.12.24` 并刷新 vendor 和发布源码哈希；发布构建
+  将 macOS 桌面任务固定到 `macos-15`。
+
+### 变更
+- 原生桌面仪表盘：点击“继续观看”卡片现在进入详情页，与 Web 端
+  一致，不再直接开始播放。
+- 刷新 Go 模块依赖，包括 `mygo-player` v0.9.5。
+
+### 修复
+- NFO 外部 ID：形态为 IMDb ID（`tt...`）的 legacy `<id>` 不再保存为
+  TVDB ID，缺少真实 `<tvdbid>` 的电影 NFO 不再生成错误 TVDB 链接。
+  单集 NFO 现在也映射旧版 `<imdbid>`、`<tmdbid>` 和 `<tvdbid>` 字段。
+  已有条目可用 `fyom --mode repair`（默认 dry-run，再 `--apply`）
+  纠正。
+- iOS 发现插件：修复 Network.framework 浏览处理器签名并移除多余的
+  可选链，使 iOS 客户端可在 CI 中编译。
+
 ## [v26.12.23-alpha-15] - 2026-12-23
 
 ### 新增

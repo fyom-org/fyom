@@ -8,6 +8,8 @@ do not promise stability.
 
 ## [Unreleased]
 
+## [v26.12.24] - 2026-12-24
+
 ### Added
 - Mobile: Android and iOS packages now build from the client-only
   `cmd/fyom-mobile` entry point, keeping the server runtime, SQLite/AWS
@@ -36,11 +38,21 @@ do not promise stability.
   raw-multicast entitlement there. Native candidates are normalized
   before the same check-before-save flow; native builds and device QA
   remain environment-gated.
+- Packaging: 19 assets ship for this release (desktop builds, server
+  archives, per-ABI Android APKs plus the universal AAB, unsigned iOS IPA
+  and SHA256SUMS): Android arm64-v8a 43.3 MB, x86_64 49.7 MB, AAB 39.8 MB,
+  iOS IPA 18.9 MB. Container image
+  `ghcr.io/fyom-org/fyom:v26.12.24`, digest
+  `sha256:b4eb2ecf506dca1040d05d778e74b9ea235c3cd84e9cb0493ab12af46234affe`.
+  The Nix flake package tracks `26.12.24` with refreshed vendor and
+  release-source hashes, and release builds pin macOS desktop jobs to
+  `macos-15`.
 
 ### Changed
 - Native dashboard: clicking a Continue Watching card now opens the
   item detail page, matching the web UI, instead of starting playback
   directly.
+- Go module dependencies refreshed, including `mygo-player` v0.9.5.
 
 ### Fixed
 - NFO external IDs: legacy `<id>` values shaped like IMDb IDs (`tt...`)
@@ -49,6 +61,9 @@ do not promise stability.
   map legacy `<imdbid>`, `<tmdbid>`, and `<tvdbid>` fields. Existing
   rows can be corrected with `fyom --mode repair` (dry-run by default,
   then `--apply`).
+- iOS discovery plugin: fixed the Network.framework browse handler
+  signature and removed redundant optional chaining so the iOS client
+  compiles in CI.
 
 ## [v26.12.23-alpha-15] - 2026-12-23
 
