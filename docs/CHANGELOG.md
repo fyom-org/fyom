@@ -58,6 +58,14 @@ do not promise stability.
   progress and polling requests stay silent, and 403 or wrong-password
   responses do not end the session.
 
+### Fixed
+- NFO external IDs: legacy `<id>` values shaped like IMDb IDs (`tt...`)
+  are no longer stored as TVDB IDs, so movie NFOs without a real
+  `<tvdbid>` no longer generate broken TVDB links. Episode NFOs now also
+  map legacy `<imdbid>`, `<tmdbid>`, and `<tvdbid>` fields. Existing
+  rows can be corrected with `fyom --mode repair` (dry-run by default,
+  then `--apply`).
+
 ## [v26.12.21-alpha-13] - 2026-12-21
 
 ### Added

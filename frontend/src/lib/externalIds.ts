@@ -10,7 +10,7 @@ export interface ExternalIdLink {
   url?: string;
 }
 
-type ProviderRule = (id: string, mediaType: string) => string;
+type ProviderRule = (id: string, mediaType: string) => string | undefined;
 
 const PROVIDERS: Record<string, { label: string; url?: ProviderRule }> = {
   imdb: {
@@ -24,10 +24,15 @@ const PROVIDERS: Record<string, { label: string; url?: ProviderRule }> = {
   },
   tvdb: {
     label: 'TVDB',
-    url: (id, mediaType) =>
-      mediaType === 'movie'
+    url: (id, mediaType) => {
+      // TVDB movie/series pages use numeric IDs. Legacy NFO <id> values
+      // sometimes carry an IMDb tt-id; don't turn that into a broken
+      // TVDB link.
+      if (!/^\d+$/.test(id)) return undefined;
+      return mediaType === 'movie'
         ? `https://thetvdb.com/?tab=movie&id=${id}`
-        : `https://thetvdb.com/?tab=series&id=${id}`,
+        : `https://thetvdb.com/?tab=series&id=${id}`;
+    },
   },
 };
 
@@ -72,11 +77,16 @@ export function externalIdLinks(raw: unknown, mediaType?: string): ExternalIdLin
     const id = ids[provider];
     if (!id) continue;
     const rule = PROVIDERS[provider];
+    const url = rule.url?.(id, type);
+    if (provider === 'tvdb' && !url) {
+      delete ids[provider];
+      continue;
+    }
     links.push({
       provider,
       label: rule.label,
       value: id,
-      url: rule.url?.(id, type),
+      url,
     });
     delete ids[provider];
   }

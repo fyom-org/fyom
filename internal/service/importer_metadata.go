@@ -156,22 +156,9 @@ func applyMovieNFOFields(item *model.MediaItem, nfo *model.NFOMovie) {
 	item.Studios = stringsToJSON(nfo.Studios)
 	item.Actors = actorsToJSON(nfo.Actors)
 
-	ids := make([]model.NFOUniqueID, len(nfo.UniqueIDs))
-	copy(ids, nfo.UniqueIDs)
-
-	if nfo.ImdbID != "" && !hasUniqueID(ids, "imdb") {
-		ids = append(ids, model.NFOUniqueID{Type: "imdb", Value: nfo.ImdbID})
-	}
-	if nfo.TmdbID != "" && !hasUniqueID(ids, "tmdb") {
-		ids = append(ids, model.NFOUniqueID{Type: "tmdb", Value: nfo.TmdbID})
-	}
-	if nfo.TvdbID != "" && !hasUniqueID(ids, "tvdb") {
-		ids = append(ids, model.NFOUniqueID{Type: "tvdb", Value: nfo.TvdbID})
-	}
-	if nfo.LegacyID != "" && !hasUniqueID(ids, "tvdb") {
-		ids = append(ids, model.NFOUniqueID{Type: "tvdb", Value: nfo.LegacyID})
-	}
-	item.UniqueIDs = uniqueIDsToJSON(ids)
+	item.UniqueIDs = uniqueIDsToJSON(collectUniqueIDs(
+		nfo.UniqueIDs, nfo.ImdbID, nfo.TmdbID, nfo.TvdbID, nfo.LegacyID,
+	))
 	if nfo.OriginalTitle != "" {
 		item.OriginalTitle = nfo.OriginalTitle
 	}
@@ -237,22 +224,9 @@ func applyShowNFOFields(item *model.MediaItem, nfo *model.NFOTVShow) {
 	item.Studios = stringsToJSON(nfo.Studios)
 	item.Actors = actorsToJSON(nfo.Actors)
 
-	ids := make([]model.NFOUniqueID, len(nfo.UniqueIDs))
-	copy(ids, nfo.UniqueIDs)
-
-	if nfo.ImdbID != "" && !hasUniqueID(ids, "imdb") {
-		ids = append(ids, model.NFOUniqueID{Type: "imdb", Value: nfo.ImdbID})
-	}
-	if nfo.TmdbID != "" && !hasUniqueID(ids, "tmdb") {
-		ids = append(ids, model.NFOUniqueID{Type: "tmdb", Value: nfo.TmdbID})
-	}
-	if nfo.TvdbID != "" && !hasUniqueID(ids, "tvdb") {
-		ids = append(ids, model.NFOUniqueID{Type: "tvdb", Value: nfo.TvdbID})
-	}
-	if nfo.LegacyID != "" && !hasUniqueID(ids, "tvdb") {
-		ids = append(ids, model.NFOUniqueID{Type: "tvdb", Value: nfo.LegacyID})
-	}
-	item.UniqueIDs = uniqueIDsToJSON(ids)
+	item.UniqueIDs = uniqueIDsToJSON(collectUniqueIDs(
+		nfo.UniqueIDs, nfo.ImdbID, nfo.TmdbID, nfo.TvdbID, nfo.LegacyID,
+	))
 
 	item.Premiered = nfo.Premiered
 	item.Outline = nfo.Outline
@@ -281,7 +255,9 @@ func applyEpisodeNFOFields(item *model.MediaItem, nfoEp *model.NFOEpisode) {
 	item.Genres = stringsToJSON(nfoEp.Genres)
 	item.Studios = stringsToJSON(nfoEp.Studios)
 	item.Actors = actorsToJSON(nfoEp.Actors)
-	item.UniqueIDs = uniqueIDsToJSON(nfoEp.UniqueIDs)
+	item.UniqueIDs = uniqueIDsToJSON(collectUniqueIDs(
+		nfoEp.UniqueIDs, nfoEp.ImdbID, nfoEp.TmdbID, nfoEp.TvdbID, nfoEp.LegacyID,
+	))
 	item.Outline = nfoEp.Outline
 	item.Premiered = nfoEp.Premiered
 	item.Directors = stringsToJSON(nfoEp.Directors)

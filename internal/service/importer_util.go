@@ -119,6 +119,62 @@ func hasUniqueID(ids []model.NFOUniqueID, idType string) bool {
 	return false
 }
 
+// collectUniqueIDs merges explicit <uniqueid> entries with the older
+// scalar NFO fields. Explicit entries win; <id> is inferred from its
+// shape because some writers use it for IMDb ("tt...") while very old
+// Kodi NFOs used numeric TVDB IDs.
+func collectUniqueIDs(base []model.NFOUniqueID, imdbID, tmdbID, tvdbID, legacyID string) []model.NFOUniqueID {
+	ids := make([]model.NFOUniqueID, len(base))
+	copy(ids, base)
+	add := func(idType, value string) {
+		value = strings.TrimSpace(value)
+		if value == "" || hasUniqueID(ids, idType) {
+			return
+		}
+		ids = append(ids, model.NFOUniqueID{Type: idType, Value: value})
+	}
+	add("imdb", imdbID)
+	add("tmdb", tmdbID)
+	add("tvdb", tvdbID)
+
+	legacy := strings.TrimSpace(legacyID)
+	switch {
+	case isIMDbID(legacy):
+		add("imdb", legacy)
+	case isNumericID(legacy):
+		// A legacy <id> repeating <tmdbid> is not a TVDB movie ID.
+		if tmdb := strings.TrimSpace(tmdbID); tmdb == "" || legacy != tmdb {
+			add("tvdb", legacy)
+		}
+	}
+	return ids
+}
+
+func isIMDbID(value string) bool {
+	value = strings.ToLower(value)
+	if len(value) < 3 || !strings.HasPrefix(value, "tt") {
+		return false
+	}
+	for i := 2; i < len(value); i++ {
+		if value[i] < '0' || value[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func isNumericID(value string) bool {
+	if value == "" {
+		return false
+	}
+	for i := range len(value) {
+		if value[i] < '0' || value[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func uniqueIDsToJSON(ids []model.NFOUniqueID) string {
 	if len(ids) == 0 {
 		return ""

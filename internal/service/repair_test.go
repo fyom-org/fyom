@@ -219,6 +219,76 @@ func decodeIDs(t *testing.T, raw string) map[string]string {
 	return out
 }
 
+func TestRepairRefreshesLegacyTVDBMapping(t *testing.T) {
+	root := t.TempDir()
+	movieDir := filepath.Join(root, "Movie")
+	movieFile := filepath.Join(movieDir, "Movie.mkv")
+	nfoPath := filepath.Join(movieDir, "movie.nfo")
+	writeFileHelper(t, nfoPath, `<?xml version="1.0" encoding="UTF-8"?>
+<movie>
+    <title>Movie</title>
+    <imdbid>tt0347246</imdbid>
+    <tmdbid>12140</tmdbid>
+    <id>tt0347246</id>
+</movie>`)
+	writeFileHelper(t, movieFile, "")
+
+	db := openImporterTestDB(t)
+	lib := createImporterTestLibrary(t, db, root)
+	mediaRepo := repository.NewMediaRepository(db)
+	ctx := context.Background()
+	now := "2024-01-01T00:00:00Z"
+	item := &model.MediaItem{
+		ID:          "movie-legacy-ids",
+		Type:        "movie",
+		Title:       "Movie",
+		FilePath:    movieFile,
+		PrimaryPath: movieFile,
+		RootPath:    movieDir,
+		NFOPath:     nfoPath,
+		UniqueIDs:   `{"imdb":"tt0347246","tmdb":"12140","tvdb":"tt0347246"}`,
+		ProviderID:  "local",
+		LibraryID:   lib.ID,
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}
+	if err := mediaRepo.Create(ctx, item); err != nil {
+		t.Fatalf("seed movie: %v", err)
+	}
+
+	svc := NewRepairService(db, mediaRepo, repository.NewLibraryRepository(db), repository.NewProviderRepository(db))
+
+	dry, err := svc.Repair(ctx, RepairOptions{LibraryID: lib.ID, Apply: false})
+	if err != nil {
+		t.Fatalf("dry repair: %v", err)
+	}
+	if dry.Fixes["metadata_refreshed"] == 0 {
+		t.Fatalf("dry repair did not report metadata refresh: %+v", dry.Fixes)
+	}
+	before, err := mediaRepo.Get(ctx, item.ID)
+	if err != nil || before == nil {
+		t.Fatalf("get before apply: %v", err)
+	}
+	if got := decodeIDs(t, before.UniqueIDs); got["tvdb"] != "tt0347246" {
+		t.Fatalf("dry run mutated unique_ids: %v", got)
+	}
+
+	if _, err := svc.Repair(ctx, RepairOptions{LibraryID: lib.ID, Apply: true}); err != nil {
+		t.Fatalf("apply repair: %v", err)
+	}
+	after, err := mediaRepo.Get(ctx, item.ID)
+	if err != nil || after == nil {
+		t.Fatalf("get after apply: %v", err)
+	}
+	got := decodeIDs(t, after.UniqueIDs)
+	if got["imdb"] != "tt0347246" || got["tmdb"] != "12140" {
+		t.Fatalf("repaired unique_ids = %v, want imdb=tt0347246 tmdb=12140", got)
+	}
+	if _, ok := got["tvdb"]; ok {
+		t.Fatalf("repaired unique_ids still contains invalid tvdb: %v", got)
+	}
+}
+
 func TestRepairDryRunThenApply(t *testing.T) {
 	fx := buildRepairFixture(t)
 	db := openImporterTestDB(t)

@@ -57,6 +57,11 @@ describe('externalIdLinks', () => {
     );
   });
 
+  it('hides legacy IMDb-shaped TVDB values instead of linking them', () => {
+    const links = externalIdLinks({ imdb: 'tt0347246', tvdb: 'tt0347246' }, 'movie');
+    expect(links.map((link) => link.provider)).toEqual(['imdb']);
+  });
+
   it('orders known providers first, unknown providers plain without url', () => {
     const links = externalIdLinks({ zeta: 'z1', tmdb: '42', imdb: 'tt1', alpha: 'a1' }, 'movie');
     expect(links.map((l) => l.provider)).toEqual(['imdb', 'tmdb', 'alpha', 'zeta']);
