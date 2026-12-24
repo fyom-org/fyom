@@ -247,6 +247,7 @@ fyom/
 ├── internal/
 │   ├── app/             # Runtime orchestration: serve Run, DesktopRuntime
 │   ├── config/          # Server config loading (koanf)
+│   ├── discovery/       # mDNS advertise/browse, node identity, candidates
 │   ├── desktop/         # In-process handler, static serving, fyom-desktop.json config
 │   ├── handler/         # HTTP handlers (auth, media, admin, system, health)
 │   ├── middleware/      # Auth (DB-backed), RBAC/permissions, presign, error, logging
@@ -323,7 +324,11 @@ discovery: { enabled: true, name: "" }  # serve mode only; empty name = hostname
   id (migration 0032), and the display name (`discovery.name`, else the
   hostname). The desktop runtime is in-process and never advertises.
   `FYOM_DISCOVERY_ENABLED=false` disables the announcement; loopback
-  and point-to-point interfaces are skipped.
+  and point-to-point interfaces are skipped. The LAN client shell
+  (`internal/desktopui.LAN`, used by phones and `FYOM_REMOTE=1`)
+  browses the same service from the server page. A scan only builds a
+  candidate list; the user must add an entry, which probes the normal
+  status endpoint before saving and connecting.
 
 
 ### OIDC single sign-on — `auth.oidc`

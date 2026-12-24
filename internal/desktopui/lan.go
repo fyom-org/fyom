@@ -2,6 +2,7 @@ package desktopui
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 
@@ -9,6 +10,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/fyom-org/fyom/internal/client"
+	"github.com/fyom-org/fyom/internal/discovery"
 )
 
 // LANOptions configures the multi-server LAN client shell.
@@ -24,6 +26,10 @@ type LANOptions struct {
 	// Check probes a server's address (tests substitute it); nil asks
 	// the server for its status.
 	Check func(Server) error
+	// Browse discovers nearby fyom servers (tests substitute it); nil
+	// uses mDNS. Discovery only offers candidates; saving and connecting
+	// still go through Check.
+	Browse func(context.Context, func([]discovery.Candidate)) error
 }
 
 // LAN is the root of the LAN client: it picks a saved server, shows the
@@ -35,6 +41,7 @@ type LAN struct {
 	preferences PreferencesStore
 	newApp      func(Server) *App
 	check       func(Server) error
+	browse      func(context.Context, func([]discovery.Candidate)) error
 
 	active   *ui.Signal[*App]
 	managing *ui.Signal[bool]
@@ -53,6 +60,9 @@ type LAN struct {
 	testMsg       *ui.Signal[string]
 	formBusy      *ui.Signal[bool]
 	pendingRemove *ui.Signal[string]
+	discovered    *ui.Signal[[]discovery.Candidate]
+	discovering   *ui.Signal[bool]
+	discoverErr   *ui.Signal[string]
 
 	mu     sync.Mutex
 	booted bool
@@ -67,6 +77,7 @@ func NewLAN(opts LANOptions) *LAN {
 		preferences:   opts.Preferences,
 		newApp:        opts.NewApp,
 		check:         opts.Check,
+		browse:        opts.Browse,
 		active:        ui.NewSignal[*App](nil),
 		managing:      ui.NewSignal(false),
 		activeID:      ui.NewSignal(""),
@@ -80,6 +91,9 @@ func NewLAN(opts LANOptions) *LAN {
 		testMsg:       ui.NewSignal(""),
 		formBusy:      ui.NewSignal(false),
 		pendingRemove: ui.NewSignal(""),
+		discovered:    ui.NewSignalFunc[[]discovery.Candidate](nil, nil),
+		discovering:   ui.NewSignal(false),
+		discoverErr:   ui.NewSignal(""),
 	}
 	if l.servers == nil {
 		l.servers = NewMemoryServerStore()
@@ -92,6 +106,10 @@ func NewLAN(opts LANOptions) *LAN {
 	}
 	if l.newApp == nil {
 		l.newApp = l.defaultApp
+	}
+	if l.browse == nil {
+		browser := discovery.NewMDNSBrowser()
+		l.browse = browser.Browse
 	}
 	if l.check == nil {
 		l.check = func(server Server) error {
@@ -211,6 +229,9 @@ func (l *LAN) serversPage() {
 	testMsg := l.testMsg
 	busy := l.formBusy
 	pendingRemove := l.pendingRemove
+	discovered := l.discovered
+	discovering := l.discovering
+	discoverErr := l.discoverErr
 
 	servers := l.servers.List()
 	title := "servers.title"
@@ -284,6 +305,63 @@ func (l *LAN) serversPage() {
 		}()
 	}
 
+	scan := func() {
+		if discovering.Peek() {
+			return
+		}
+		discovering.Set(true)
+		discoverErr.Set("")
+		discovered.Set(nil)
+		post := ui.Current().Post
+		go func() {
+			err := l.browse(context.Background(), func(candidates []discovery.Candidate) {
+				post(func() { discovered.Set(candidates) })
+			})
+			post(func() {
+				discovering.Set(false)
+				if err != nil {
+					discoverErr.Set(l.T("servers.discoveryFailed"))
+				}
+			})
+		}()
+	}
+
+	addDiscovered := func(candidate discovery.Candidate) {
+		if busy.Peek() || candidate.DisplayName() == "" {
+			return
+		}
+		busy.Set(true)
+		fErr.Set("")
+		testMsg.Set("")
+		post := ui.Current().Post
+		go func() {
+			var server Server
+			var err error = errors.New("discovered server has no usable address")
+			for _, address := range candidate.Addresses {
+				candidateServer, buildErr := NewServer(candidate.Name, address)
+				if buildErr != nil {
+					continue
+				}
+				server = candidateServer
+				if err = l.check(server); err == nil {
+					break
+				}
+			}
+			if err == nil {
+				server, err = l.servers.Add(server)
+			}
+			post(func() {
+				busy.Set(false)
+				if err != nil {
+					fErr.Set(l.T("servers.unreachable"))
+					return
+				}
+				refresh.Set(refresh.Peek() + 1)
+				l.connect(server)
+			})
+		}()
+	}
+
 	check := func() {
 		if busy.Peek() {
 			return
@@ -330,6 +408,50 @@ func (l *LAN) serversPage() {
 				ui.Text(msg).Style(s.TextColor(s.Palette.Success), s.FontSize(13))
 			}
 			ui.Text(fErr).Style(errorStyle)
+
+			ui.Text(func() string { return l.T("servers.nearbyTitle") }).Style(sectionStyle)
+			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
+				ui.Button(func() string {
+					if discovering.Get() {
+						return l.T("servers.scanning")
+					}
+					return l.T("servers.scan")
+				}).Label("Scan for servers").Disabled(discovering.Get).Style(tapTarget()).OnClick(scan)
+			})
+			if msg := discoverErr.Get(); msg != "" {
+				ui.Text(msg).Style(errorStyle)
+			}
+			if discovering.Get() {
+				ui.Text(func() string { return l.T("servers.scanningHint") }).Style(smallMuted)
+			}
+			for _, candidate := range discovered.Get() {
+				candidate := candidate
+				if len(candidate.Addresses) == 0 {
+					continue
+				}
+				allKnown := true
+				for _, address := range candidate.Addresses {
+					if findServerByURL(servers, address) < 0 {
+						allKnown = false
+						break
+					}
+				}
+				ui.Column().Style(s.Gap(6), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface)).Children(func() {
+					ui.Text(candidate.DisplayName()).Style(s.FontWeight(s.Bold))
+					for _, address := range candidate.Addresses {
+						ui.Text(address).Style(smallMuted)
+					}
+					ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
+						if allKnown {
+							ui.Text(func() string { return l.T("servers.alreadySaved") }).Style(smallMuted)
+						} else {
+							ui.PrimaryButton(func() string { return l.T("servers.addAndConnect") }).
+								Label("Add " + candidate.DisplayName()).Disabled(busy.Get).Style(tapTarget()).
+								OnClick(func() { addDiscovered(candidate) })
+						}
+					})
+				})
+			}
 
 			refresh.Get()
 			for _, server := range l.servers.List() {

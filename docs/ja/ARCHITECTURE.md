@@ -245,6 +245,7 @@ fyom/
 ├── internal/
 │   ├── app/             # Runtime orchestration: serve Run, DesktopRuntime
 │   ├── config/          # Server config loading (koanf)
+│   ├── discovery/       # mDNS advertise/browse, node identity, candidates
 │   ├── desktop/         # In-process handler, static serving, fyom-desktop.json config
 │   ├── handler/         # HTTP handlers (auth, media, admin, system, health)
 │   ├── middleware/      # Auth (DB-backed), RBAC/permissions, presign, error, logging
@@ -325,7 +326,11 @@ discovery: { enabled: true, name: "" }  # serve モードのみ。名前が空�
   （マイグレーション 0032）、表示名（`discovery.name`、空ならホスト名）が
   含まれます。デスクトップランタイムはプロセス内で動作し、通知しません。
   `FYOM_DISCOVERY_ENABLED=false` で無効化でき、ループバックと
-  ポイントツーポイントのインターフェースは除外されます。
+  ポイントツーポイントのインターフェースは除外されます。LAN クライアント
+  シェル（電話と `FYOM_REMOTE=1` が使う `internal/desktopui.LAN`）は
+  サーバー画面で同じサービスをブラウズします。スキャンは候補一覧を
+  作るだけで、追加はユーザー操作で、保存して接続する前に通常の
+  システム状態エンドポイントへ到達確認を行います。
 
 
 ### OIDC シングルサインオン — `auth.oidc`

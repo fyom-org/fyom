@@ -220,6 +220,7 @@ fyom/
 ├── internal/
 │   ├── app/             # Runtime orchestration: serve Run, DesktopRuntime
 │   ├── config/          # Server config loading (koanf)
+│   ├── discovery/       # mDNS advertise/browse, node identity, candidates
 │   ├── desktop/         # In-process handler, static serving, fyom-desktop.json config
 │   ├── handler/         # HTTP handlers (auth, media, admin, system, health)
 │   ├── middleware/      # Auth (DB-backed), RBAC/permissions, presign, error, logging
@@ -292,6 +293,9 @@ discovery: { enabled: true, name: "" }  # 仅 serve 模式；名称为空时使�
   持久化的随机节点 ID（迁移 0032）和显示名称（`discovery.name`，为空时
   使用主机名）。桌面运行时在进程内运行，从不广播。设置
   `FYOM_DISCOVERY_ENABLED=false` 可关闭广播；回环和点对点接口会被跳过。
+  LAN 客户端外壳（`internal/desktopui.LAN`，供手机和
+  `FYOM_REMOTE=1` 使用）在服务器页面浏览同一服务。扫描只生成候选列表；
+  必须由用户添加，并先探测正常的系统状态接口，成功后再保存并连接。
 
 
 ### OIDC 单点登录——`auth.oidc`

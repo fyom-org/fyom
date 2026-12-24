@@ -36,7 +36,8 @@ gap for first-run users, and make the catalog cheap to extend.
       search, with trigram candidates and LIKE-compatible fallback)
 - [ ] Deduplication detection (same movie in multiple libraries)
 - [ ] Global search across local, object storage, and federated providers
-- [ ] Local network discovery (find other fyom nodes on LAN via mDNS)
+- [x] Local network discovery (serve advertises `_fyom._tcp`; LAN clients
+      browse candidates and add one after a normal server check)
 
 ## Desktop
 

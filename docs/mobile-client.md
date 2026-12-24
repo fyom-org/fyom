@@ -162,6 +162,13 @@ implemented.
 7. **Docs and release notes** — this document and the README describe
    the client model; the copy-import wording is removed from the mobile
    docs.
+8. **Server discovery (LAN client side)** — done: the server page's
+   “Nearby servers” scan browses `_fyom._tcp` over mDNS through
+   `internal/discovery`, lists candidates with their addresses, and
+   only saves one after the user taps “Add and connect” and the normal
+   status check succeeds. Scans never auto-save, auto-connect, or trust
+   a certificate. Android/iOS multicast-lock and local-network
+   permission integration remains platform work (see ROADMAP).
 
 ## Verification
 
@@ -182,7 +189,10 @@ implemented.
   an external subtitle track in libmpv.
 - Unit tests cover URL normalization, the server stores, per-server
   tokens, the remote resolver, connection retry, and the hidden admin
-  actions.
+  actions. Browser tests cover TXT parsing, address filtering, candidate
+  merging, snapshots, and scan errors; LAN UI tests cover the
+  check-before-save path, multi-address fallback, and the no-multicast
+  error state.
 - No database is created on the phone; state is `servers.json` plus
   per-server credentials under app data.
 - Desktop and server modes are unchanged (existing suites).

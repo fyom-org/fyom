@@ -14,6 +14,10 @@ do not promise stability.
   configurable display name. `discovery.enabled` / `FYOM_DISCOVERY_ENABLED`
   controls the announcement; desktop mode never advertises, and the node
   id is not an authentication credential.
+- LAN discovery (client): the native LAN server page can scan for
+  `_fyom._tcp` candidates, show their addresses, and add one after a
+  normal status check. Scanning never auto-saves, auto-connects, or
+  changes certificate trust; multi-address candidates try each address.
 - Player (web and native): a picture aspect ratio selector offers Auto,
   16:9, 4:3, 1:1 and 21:9. It lives in the web player's control bar and
   in the native player's settings panel and phone sheet; Auto restores

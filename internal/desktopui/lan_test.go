@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/fyom-org/fyom/internal/client"
+	"github.com/fyom-org/fyom/internal/discovery"
 )
 
 // lanServerAPI is a per-server fake: the session token maps to a user,
@@ -76,6 +77,7 @@ type lanFixture struct {
 	tokens *MemoryTokenStore
 	apis   map[string]*lanServerAPI
 	apiFor func(Server) *lanServerAPI
+	browse func(context.Context, func([]discovery.Candidate)) error
 }
 
 func newLANFixture(t *testing.T) *lanFixture {
@@ -100,6 +102,12 @@ func newLANFixture(t *testing.T) *lanFixture {
 			return newLANApp(apiFor(server), f.tokens, server, nil)
 		},
 		Check: func(Server) error { return nil },
+		Browse: func(ctx context.Context, update func([]discovery.Candidate)) error {
+			if f.browse != nil {
+				return f.browse(ctx, update)
+			}
+			return nil
+		},
 	})
 	f.apiFor = apiFor
 	return f
@@ -163,6 +171,168 @@ func TestLANFirstRunAddsServer(t *testing.T) {
 	if app := f.lan.ActiveApp(); app == nil || !app.lan {
 		t.Fatalf("active app = %+v", app)
 	}
+}
+
+func TestLANDiscoveredCandidateIsCheckedBeforeSaving(t *testing.T) {
+	f := newLANFixture(t)
+	checked := make(chan Server, 1)
+	f.browse = func(_ context.Context, update func([]discovery.Candidate)) error {
+		update([]discovery.Candidate{{
+			ID:        "node-1",
+			Name:      "Cinema",
+			Addresses: []string{"http://192.168.1.20:27402"},
+		}})
+		return nil
+	}
+	lan := NewLAN(LANOptions{
+		Servers: f.store,
+		Tokens:  f.tokens,
+		NewApp: func(server Server) *App {
+			return newLANApp(f.apiFor(server), f.tokens, server, nil)
+		},
+		Check: func(server Server) error {
+			checked <- server
+			return nil
+		},
+		Browse: f.browse,
+	})
+
+	tt := ui.NewTester(lan.View, 390, 844)
+	waitForText(t, tt, "Connect to a server")
+	if err := tt.Click("Scan for servers"); err != nil {
+		t.Fatalf("scan: %v (texts=%q)", err, tt.Texts())
+	}
+	waitForText(t, tt, "Cinema")
+	if err := tt.Click("Add Cinema"); err != nil {
+		t.Fatalf("add: %v (texts=%q)", err, tt.Texts())
+	}
+	select {
+	case server := <-checked:
+		if server.URL != "http://192.168.1.20:27402" {
+			t.Fatalf("checked url = %q", server.URL)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("discovered server was not checked")
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for len(f.store.List()) == 0 && time.Now().Before(deadline) {
+		tt.Frame()
+		time.Sleep(2 * time.Millisecond)
+	}
+	servers := f.store.List()
+	if len(servers) != 1 || servers[0].URL != "http://192.168.1.20:27402" {
+		t.Fatalf("servers = %+v", servers)
+	}
+	if servers[0].Name != "Cinema" {
+		t.Fatalf("name = %q", servers[0].Name)
+	}
+}
+
+func TestLANDiscoveredTriesAllAddresses(t *testing.T) {
+	f := newLANFixture(t)
+	var checked []string
+	lan := NewLAN(LANOptions{
+		Servers: f.store,
+		Tokens:  f.tokens,
+		NewApp: func(server Server) *App {
+			return newLANApp(f.apiFor(server), f.tokens, server, nil)
+		},
+		Check: func(server Server) error {
+			checked = append(checked, server.URL)
+			if server.URL == "http://192.168.1.20:27402" {
+				return errors.New("unreachable")
+			}
+			return nil
+		},
+		Browse: func(_ context.Context, update func([]discovery.Candidate)) error {
+			update([]discovery.Candidate{{
+				ID:   "node-1",
+				Name: "Cinema",
+				Addresses: []string{
+					"http://192.168.1.20:27402",
+					"http://192.168.1.21:27402",
+				},
+			}})
+			return nil
+		},
+	})
+
+	tt := ui.NewTester(lan.View, 390, 844)
+	waitForText(t, tt, "Connect to a server")
+	if err := tt.Click("Scan for servers"); err != nil {
+		t.Fatalf("scan: %v (texts=%q)", err, tt.Texts())
+	}
+	waitForText(t, tt, "Cinema")
+	if err := tt.Click("Add Cinema"); err != nil {
+		t.Fatalf("add: %v (texts=%q)", err, tt.Texts())
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for len(f.store.List()) == 0 && time.Now().Before(deadline) {
+		tt.Frame()
+		time.Sleep(2 * time.Millisecond)
+	}
+	want := []string{"http://192.168.1.20:27402", "http://192.168.1.21:27402"}
+	if len(checked) != len(want) || checked[0] != want[0] || checked[1] != want[1] {
+		t.Fatalf("checked = %v", checked)
+	}
+	servers := f.store.List()
+	if len(servers) != 1 || servers[0].URL != want[1] {
+		t.Fatalf("servers = %+v", servers)
+	}
+}
+
+func TestLANDiscoveredFailureIsNotSaved(t *testing.T) {
+	f := newLANFixture(t)
+	lan := NewLAN(LANOptions{
+		Servers: f.store,
+		Tokens:  f.tokens,
+		NewApp: func(server Server) *App {
+			return newLANApp(f.apiFor(server), f.tokens, server, nil)
+		},
+		Check: func(Server) error { return errors.New("unreachable") },
+		Browse: func(_ context.Context, update func([]discovery.Candidate)) error {
+			update([]discovery.Candidate{{
+				ID:        "node-1",
+				Name:      "Cinema",
+				Addresses: []string{"http://192.168.1.20:27402"},
+			}})
+			return nil
+		},
+	})
+
+	tt := ui.NewTester(lan.View, 390, 844)
+	waitForText(t, tt, "Connect to a server")
+	if err := tt.Click("Scan for servers"); err != nil {
+		t.Fatalf("scan: %v (texts=%q)", err, tt.Texts())
+	}
+	waitForText(t, tt, "Cinema")
+	if err := tt.Click("Add Cinema"); err != nil {
+		t.Fatalf("add: %v (texts=%q)", err, tt.Texts())
+	}
+	waitForText(t, tt, "Cannot reach the server.")
+	if len(f.store.List()) != 0 {
+		t.Fatalf("unreachable candidate was saved: %+v", f.store.List())
+	}
+	if lan.ActiveApp() != nil {
+		t.Fatal("unreachable candidate should not connect")
+	}
+}
+
+func TestLANDiscoveryErrorIsShown(t *testing.T) {
+	lan := NewLAN(LANOptions{
+		Servers: NewMemoryServerStore(),
+		Tokens:  &MemoryTokenStore{},
+		Check:   func(Server) error { return nil },
+		Browse: func(context.Context, func([]discovery.Candidate)) error {
+			return errors.New("no multicast")
+		},
+	})
+	tt := ui.NewTester(lan.View, 390, 844)
+	waitForText(t, tt, "Connect to a server")
+	if err := tt.Click("Scan for servers"); err != nil {
+		t.Fatalf("scan: %v (texts=%q)", err, tt.Texts())
+	}
+	waitForText(t, tt, "Could not scan this network.")
 }
 
 func TestLANSwitchesServersAndKeepsTokens(t *testing.T) {
