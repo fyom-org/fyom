@@ -84,7 +84,7 @@ final class FyomDiscoveryPlugin: MyGoPlugin {
             stop()
         }
 
-        browser.browseResultsChangedHandler = { [weak self] changes, _ in
+        browser.browseResultsChangedHandler = { [weak self] _, changes in
             guard let self, myGeneration == self.generation else { return }
             for change in changes {
                 switch change {
@@ -102,7 +102,7 @@ final class FyomDiscoveryPlugin: MyGoPlugin {
             switch state {
             case .failed(let error):
                 stateError = error
-                if self?.results.isEmpty == true {
+                if self.results.isEmpty {
                     finish()
                 }
             case .waiting(let error):
@@ -160,16 +160,16 @@ final class FyomDiscoveryPlugin: MyGoPlugin {
             case .ready:
                 if let path = connection.currentPath,
                    case .hostPort(let host, let port) = path.remoteEndpoint,
-                   let address = self?.address(host: host, port: port)
+                   let address = self.address(host: host, port: port)
                 {
-                    if var candidate = self?.results[key] {
+                    if var candidate = self.results[key] {
                         candidate.addresses.insert(address)
-                        self?.results[key] = candidate
+                        self.results[key] = candidate
                     }
                 }
-                self?.finishResolution(connection)
+                self.finishResolution(connection)
             case .failed, .cancelled:
-                self?.finishResolution(connection)
+                self.finishResolution(connection)
             default:
                 break
             }
