@@ -28,14 +28,12 @@ gap for first-run users, and make the catalog cheap to extend.
 - [x] Movie and episode multiple versions (Jellyfin-style grouping
       within one movie folder / same season folder; one logical item
       with selectable versions)
-- [ ] In-player version switching (selection happens on the detail page today)
 - [ ] Collection / franchise grouping (from `set_name` field; set/collection
       metadata is displayed on the detail page; collection browse/grouping
       not implemented)
 - [x] FTS5 full-text search (SQLite virtual table for title/sort-title
       search, with trigram candidates and LIKE-compatible fallback)
 - [ ] Deduplication detection (same movie in multiple libraries)
-- [ ] Global search across local, object storage, and federated providers
 - [x] Local network discovery (serve advertises `_fyom._tcp`; LAN clients
       browse candidates and add one after a normal server check)
 
@@ -43,8 +41,6 @@ gap for first-run users, and make the catalog cheap to extend.
 
 - [x] MKV/HEVC playback on macOS verified manually (2026-12-21); CI does
       not cover macOS playback yet
-- [ ] Code signing / notarization (still unsigned; releases ship SHA256SUMS,
-      signing shelved pending certificate procurement)
 
 ## Mobile
 
@@ -57,18 +53,13 @@ Phones are **clients of fyom servers on the same network**, not
 standalone servers with their own libraries: the app keeps a list of
 servers, signs in to each with its own session, and libraries are
 created and scanned on the server. The decision, its rationale and the
-alternatives are in [mobile-client.md](mobile-client.md). Store signing
-and device QA remain.
+alternatives are in [mobile-client.md](mobile-client.md).
 
 - [x] Android — packages, server setup, several servers with per-server
       sessions, remote API and playback
-- [ ] Android — real-device and tablet QA, and a signed Google Play upload
 - [x] iOS — the same client model (shared Go UI), built in CI
-- [ ] iOS — real-device and tablet QA, and App Store signing / TestFlight
 - [x] Mobile — server discovery (mDNS): Android multicast lock, iOS
       Network.framework Bonjour; native builds and device QA pending
-- [ ] Mobile — QR pairing
-- [ ] Mobile — verify S3 pre-signed playback on a device
 - [x] Mobile — ship a client-only build without the embedded server and
       web frontend (`cmd/fyom-mobile`); release artifact size comparison
       pending the Android/iOS build environment
