@@ -185,12 +185,6 @@ func (l *LAN) boot() {
 	l.booted = true
 	l.mu.Unlock()
 
-	// ShowServers may be called before the first render (FYOM_REMOTE);
-	// keep the list open after the initial connection.
-	if l.managing.Peek() {
-		defer l.managing.Set(true)
-	}
-
 	id := l.servers.Active()
 	if id == LocalServerID && l.localApp != nil {
 		l.connectLocal()
@@ -213,10 +207,6 @@ func (l *LAN) boot() {
 		l.connectLocal()
 	}
 }
-
-// ShowServers opens the server list on the next render. Desktop uses
-// this for FYOM_REMOTE=1 while keeping the local runtime available.
-func (l *LAN) ShowServers() { l.managing.Set(true) }
 
 // connectLocal makes the built-in standalone runtime current.
 func (l *LAN) connectLocal() {

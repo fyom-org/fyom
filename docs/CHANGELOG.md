@@ -13,10 +13,9 @@ do not promise stability.
   standalone runtime with the mobile-style saved-server client. "This
   device" is a built-in, non-removable server and the default first-run
   choice; "Change server" switches between local and remote servers
-  while remembering the last choice. Local keeps full administration,
-  remote servers stay read-only, and `FYOM_REMOTE=1` opens the server
-  list at launch. The `FYOM_DESKTOP_UI=web` fallback remains
-  standalone-only.
+  while remembering the last choice. Local keeps full administration
+  and remote servers stay read-only. The `FYOM_DESKTOP_UI=web` fallback
+  remains standalone-only.
 - LAN discovery (server): `serve` mode advertises `_fyom._tcp` over mDNS
   after binding its listener, with a persistent random node id and a
   configurable display name. `discovery.enabled` / `FYOM_DISCOVERY_ENABLED`

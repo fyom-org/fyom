@@ -330,9 +330,8 @@ discovery: { enabled: true, name: "" }  # serve mode only; empty name = hostname
   shell uses the same page with a built-in "This device" entry backed
   by the embedded standalone runtime, starts there by default, remembers
   the last choice, and keeps local administration while remote servers
-  remain read-only. `FYOM_REMOTE=1` opens the desktop server list at
-  launch without removing the local entry; the `FYOM_DESKTOP_UI=web`
-  fallback remains standalone-only. A scan only builds a candidate
+  remain read-only. The `FYOM_DESKTOP_UI=web` fallback remains
+  standalone-only. A scan only builds a candidate
   list; the user must add an entry, which probes the normal status
   endpoint before saving and connecting. On Android the
   `internal/discovery/mobileplugin` package holds a Wi-Fi multicast

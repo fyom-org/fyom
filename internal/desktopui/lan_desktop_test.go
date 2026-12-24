@@ -114,18 +114,3 @@ func TestLANDesktopRestoresSavedLocalChoice(t *testing.T) {
 		t.Fatalf("saved local choice was not restored: %+v", app)
 	}
 }
-
-func TestLANDesktopStartsOnServerListWhenRequested(t *testing.T) {
-	store := NewMemoryServerStore()
-	lan := NewLAN(LANOptions{
-		Servers:  store,
-		Tokens:   &MemoryTokenStore{},
-		LocalApp: func() *App { return NewLocalApp(&fakeAPI{}, &MemoryTokenStore{}, nil) },
-		Check:    func(Server) error { return nil },
-		Browse:   func(context.Context, func([]discovery.Candidate)) error { return nil },
-	})
-	lan.ShowServers()
-	tt := ui.NewTester(lan.View, 1000, 700)
-	waitForText(t, tt, "This device")
-	waitForText(t, tt, "Close server list")
-}

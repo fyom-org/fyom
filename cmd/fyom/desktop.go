@@ -90,16 +90,6 @@ func phoneBuild() bool { return runtime.GOOS == "android" || runtime.GOOS == "io
 // available as the built-in "this device" server.
 func lanClientRequested() bool { return phoneBuild() }
 
-// desktopServersRequested starts the desktop shell on the server list
-// (kept for FYOM_REMOTE=1); the local runtime remains selectable.
-func desktopServersRequested() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("FYOM_REMOTE"))) {
-	case "1", "true", "yes", "on":
-		return true
-	}
-	return false
-}
-
 // runLANDesktop runs the phone-native UI as a client of saved remote
 // fyom servers (phones have no standalone runtime).
 func runLANDesktop() error {
@@ -179,9 +169,6 @@ func runNativeDesktop(rt *app.DesktopRuntime) error {
 				)
 			},
 		})
-		if desktopServersRequested() {
-			lan.ShowServers()
-		}
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:     "fyom",
 			Width:     1280,
@@ -233,7 +220,7 @@ func runDesktopWithRuntime(_ context.Context, rt *app.DesktopRuntime) error {
 	if rt == nil {
 		return fmt.Errorf("desktop runtime is nil")
 	}
-	if nativeUIRequested() || desktopServersRequested() {
+	if nativeUIRequested() {
 		return runNativeDesktop(rt)
 	}
 

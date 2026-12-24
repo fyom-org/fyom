@@ -54,8 +54,7 @@ Concretely:
 - The native desktop shell exposes the same server list and client
   alongside its built-in standalone runtime. It starts in the local app
   unless a remote server is active and persists the last choice;
-  "Change server" switches between local and remote, while
-  `FYOM_REMOTE=1` opens the server list at launch. Local keeps full
+  "Change server" switches between local and remote. Local keeps full
   administration; remote and phone clients stay read-only for
   server-owned libraries. `FYOM_DESKTOP_UI=web` remains local-only.
 
