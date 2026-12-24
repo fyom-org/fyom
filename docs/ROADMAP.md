@@ -8,7 +8,7 @@ metadata and issues time-limited, signed URLs (Presigned URLs) that allow
 clients to stream directly from the source (Local Disk, S3, or Remote fyom Node).
 
 **Source files are read-only.** Media files and their NFO sidecars are inputs
-fyom never modifies — at least through the alpha stage. Catalog metadata lives
+fyom never modifies (at least for now). Catalog metadata lives
 in fyom's own SQLite database (admin edits there are DB-only and are
 overwritten by the next import); there is no NFO write-back and no layered
 per-item override system, deliberately.
@@ -20,8 +20,9 @@ migration records that are no longer current live in [docs/history/](history/).
 
 ## Current Focus
 
-Ship the alpha toward a beta: freeze the architecture, close the onboarding
-gap for first-run users, and make the catalog cheap to extend.
+The first formal release, `v26.12.24`, shipped on 2026-12-24. Focus now
+shifts to post-release hardening: close the onboarding gap for first-run
+users and make the catalog cheap to extend.
 
 ## Catalog & Playback
 
@@ -43,7 +44,7 @@ gap for first-run users, and make the catalog cheap to extend.
 The same Go app builds for phones with the fork's libmpv runtimes
 bundled: `task mobile:android` (per-ABI `.apk` files and a `.aab`) and
 `task mobile:ios` (unsigned `.ipa`). Tagged releases have attached them
-since `v26.12.20-alpha-12`.
+since `v26.12.20-alpha-12`; since `v26.12.24` they are client-only packages.
 
 Phones are **clients of fyom servers on the same network**, not
 standalone servers with their own libraries: the app keeps a list of
@@ -55,10 +56,10 @@ alternatives are in [mobile-client.md](mobile-client.md).
       sessions, remote API and playback
 - [x] iOS — the same client model (shared Go UI), built in CI
 - [x] Mobile — server discovery (mDNS): Android multicast lock, iOS
-      Network.framework Bonjour; native builds and device QA pending
+      Network.framework Bonjour; device QA pending
 - [x] Mobile — ship a client-only build without the embedded server and
-      web frontend (`cmd/fyom-mobile`); release artifact size comparison
-      pending the Android/iOS build environment
+      web frontend (`cmd/fyom-mobile`); `v26.12.24` artifacts: arm64 APK
+      43.3 MB, x86_64 APK 49.7 MB, AAB 39.8 MB, iOS IPA 18.9 MB
 
 ## Ecosystem: Federation & Remote Nodes (not scheduled)
 
@@ -82,8 +83,8 @@ not planned until after the beta.
 ## Out of Scope (deliberate)
 
 - Per-item metadata overrides (layered global → library → item) and NFO
-  write-back (Jellyfin-style bidirectional sync). Revisit only after alpha if
-  the read-only stance changes.
+  write-back (Jellyfin-style bidirectional sync). Revisit only if the
+  read-only stance changes.
 - Server-side transcoding, metadata scraping, trailer playback, live TV/DVR,
   a plugin system — see the non-goals list in
   [ARCHITECTURE.md](ARCHITECTURE.md) §5.

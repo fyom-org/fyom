@@ -6,7 +6,7 @@
 **轻量、自托管的媒体目录 —— 不转码、不刮削、不折腾。**
 
 [![License](https://img.shields.io/badge/LICENSE-GPL--3.0--only-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Alpha-orange.svg)]()
+[![Status](https://img.shields.io/badge/Status-Stable-green.svg)]()
 [![Go](https://img.shields.io/badge/Go-v1.27+-00add8.svg?logo=go)](https://go.dev)
 [![Vue](https://img.shields.io/badge/Vue-v3-42b883.svg?logo=vuedotjs)](https://vuejs.org)
 [![MyGo](https://img.shields.io/badge/MyGo-blue)](https://github.com/egoist/mygo)
@@ -15,13 +15,11 @@
 
 ---
 
-> ⚠️ **早期访问**
+> ✅ **首个正式版**
 >
-> fyom 目前处于**早期访问**（alpha）阶段，正在积极开发中。
+> fyom `v26.12.24` 已于 2026-12-24 发布，是首个正式版本。
 >
-> 核心功能已经可用，但请做好遇到粗糙之处、破坏性变更和细节缺失的准备。
->
-> 我们发布得快，迭代得更快，并欢迎勇敢的早期使用者。
+> 核心功能已经可用，但随着持续开发，仍可能出现粗糙之处、破坏性变更和细节缺失。
 >
 > 如果遇到问题，欢迎提交 issue —— 你正在帮助构建这个项目。
 
@@ -152,7 +150,8 @@
 - 计划中的工作请参见 [ROADMAP](docs/ROADMAP.md)，已发布的变更请参见
   [CHANGELOG](CHANGELOG.md)
 - 移动端客户端已发布：Android 与 iOS 应用连接同一网络中的 fyom
-  服务器；应用商店签名与真机测试仍待完成
+  服务器；自 `v26.12.24` 起移动端为纯客户端包（不含内嵌服务器和
+  Web 前端）
 
 ---
 
@@ -511,13 +510,13 @@ fyom/
 - 提供 MyGo 桌面应用，使用原生 UI（默认）或在 WebView 外壳中使用同一套 Vue UI，并支持委托给外部播放器
 - 用户管理（JWT 认证、RBAC、按媒体库的访问控制）
 
-### fyom 不会做的事（至少在早期访问阶段不会）：
+### fyom 不会做的事（至少目前如此）：
 - 实时转码（服务器上没有 FFmpeg）
 - 元数据刮削 / agent 查询（不调用 TMDB/TVDB API）
 - 媒体文件探测（没有 ffprobe）
 - 直播电视 / DVR
 - 插件系统
-- 修改你的媒体文件或 NFO 旁车文件 —— 它们是只读输入（至少在 alpha 阶段如此）；管理员的元数据编辑只会更改 fyom 的目录数据库，并会在重新导入时被覆盖
+- 修改你的媒体文件或 NFO 旁车文件 —— 它们是只读输入（目前如此）；管理员的元数据编辑只会更改 fyom 的目录数据库，并会在重新导入时被覆盖
 
 ---
 

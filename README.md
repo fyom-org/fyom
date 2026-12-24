@@ -6,7 +6,7 @@
 **A lightweight, self-hosted media catalog — no transcoding, no scraping, no fuss.**
 
 [![License](https://img.shields.io/badge/LICENSE-GPL--3.0--only-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Alpha-orange.svg)]()
+[![Status](https://img.shields.io/badge/Status-Stable-green.svg)]()
 [![Go](https://img.shields.io/badge/Go-v1.27+-00add8.svg?logo=go)](https://go.dev)
 [![Vue](https://img.shields.io/badge/Vue-v3-42b883.svg?logo=vuedotjs)](https://vuejs.org)
 [![MyGo](https://img.shields.io/badge/MyGo-blue)](https://github.com/egoist/mygo)
@@ -15,13 +15,11 @@
 
 ---
 
-> ⚠️ **Early Access**
+> ✅ **First Formal Release**
 >
-> fyom is in **early access** (alpha) stage and under active development.
+> fyom `v26.12.24` is the first formal release, published on 2026-12-24.
 >
-> Core features are working, but expect rough edges, breaking changes, and missing polish.
->
-> We ship fast, iterate faster, and welcome brave early adopters.
+> Core features are working; expect rough edges, breaking changes, and missing polish as development continues.
 >
 > If something breaks, open an issue — you're helping build this thing.
 
@@ -152,7 +150,8 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 - See [ROADMAP](docs/ROADMAP.md) for planned work and
   [CHANGELOG](docs/CHANGELOG.md) for shipped changes
 - Mobile clients are out: the Android and iOS apps connect to a fyom
-  server on the same network; store signing and device QA remain
+  server on the same network; since `v26.12.24` mobile packages are
+  client-only (no embedded server or web frontend)
 
 ---
 
@@ -522,13 +521,13 @@ fyom/
 - Provide a MyGo desktop app with native UI (default) or the same Vue UI in a WebView shell, with external player delegation
 - User management (JWT auth, RBAC, per-library access control)
 
-### What fyom DOES NOT do (At least not in early access stage):
+### What fyom DOES NOT do (At least for now):
 - Real-time transcoding (no FFmpeg on the server)
 - Metadata scraping / agent lookups (no TMDB/TVDB API calls)
 - Media file probing (no ffprobe)
 - Live TV / DVR
 - Plugin system
-- Modify your media files or NFO sidecars — they are read-only inputs (at least through alpha); admin metadata edits change only the fyom catalog database and are overwritten on re-import
+- Modify your media files or NFO sidecars — they are read-only inputs (for now); admin metadata edits change only the fyom catalog database and are overwritten on re-import
 
 ---
 
