@@ -196,10 +196,9 @@ jobs:
 
   build-macos:
     name: build-macos (${{ matrix.goarch }})
-    runs-on: macos-latest
-    # Cross-compiled (CGO off, pure Go): the Intel (amd64) binary is built
-    # on the Apple Silicon runner, avoiding deprecated/scarce Intel runners;
-    # the collect step verifies the Mach-O architecture.
+    runs-on: macos-15
+    # Cross-compiled (CGO off, pure Go): both architectures build on the
+    # same macOS runner; the collect step verifies the Mach-O architecture.
     strategy:
       fail-fast: false
       matrix:
