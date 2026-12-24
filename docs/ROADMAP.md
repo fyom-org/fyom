@@ -28,9 +28,6 @@ gap for first-run users, and make the catalog cheap to extend.
 - [x] Movie and episode multiple versions (Jellyfin-style grouping
       within one movie folder / same season folder; one logical item
       with selectable versions)
-- [ ] Collection / franchise grouping (from `set_name` field; set/collection
-      metadata is displayed on the detail page; collection browse/grouping
-      not implemented)
 - [x] FTS5 full-text search (SQLite virtual table for title/sort-title
       search, with trigram candidates and LIKE-compatible fallback)
 - [x] Local network discovery (serve advertises `_fyom._tcp`; LAN clients
