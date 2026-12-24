@@ -8,7 +8,7 @@ do not promise stability.
 
 ## [Unreleased]
 
- ### Added
+### Added
 - Mobile: Android and iOS packages now build from the client-only
   `cmd/fyom-mobile` entry point, keeping the server runtime, SQLite/AWS
   dependencies and embedded web frontend out of the packages. Mobile
@@ -36,27 +36,11 @@ do not promise stability.
   raw-multicast entitlement there. Native candidates are normalized
   before the same check-before-save flow; native builds and device QA
   remain environment-gated.
-- Player (web and native): a picture aspect ratio selector offers Auto,
-  16:9, 4:3, 1:1 and 21:9. It lives in the web player's control bar and
-  in the native player's settings panel and phone sheet; Auto restores
-  the source picture ratio.
 
 ### Changed
 - Native dashboard: clicking a Continue Watching card now opens the
   item detail page, matching the web UI, instead of starting playback
   directly.
-- Dashboard Continue Watching: native and Web cards now use a
-  horizontal, touch-friendly strip with 16:9 artwork, progress and
-  remaining time; movies without a backdrop fall back to their poster.
-  Web and native episodes show their parent show title, episode code
-  and episode title; the `/library/continue` response now includes
-  `show_title`.
-- Running sessions: a 401 on a foreground request now ends the session
-  once and returns to the sign-in page with an expired-session notice,
-  preserving the current page as the post-login destination and
-  prefilling the username (web and native desktop/mobile). Background
-  progress and polling requests stay silent, and 403 or wrong-password
-  responses do not end the session.
 
 ### Fixed
 - NFO external IDs: legacy `<id>` values shaped like IMDb IDs (`tt...`)
@@ -65,6 +49,99 @@ do not promise stability.
   map legacy `<imdbid>`, `<tmdbid>`, and `<tvdbid>` fields. Existing
   rows can be corrected with `fyom --mode repair` (dry-run by default,
   then `--apply`).
+
+## [v26.12.23-alpha-15] - 2026-12-23
+
+### Added
+- Episode multiple versions: files in one show and season directory
+  with the same filename episode identity (`SxxEyy` or `1x01`) group as
+  versions of one logical episode regardless of resolution or edition
+  label, using the filename identity rather than NFO season/episode
+  overrides. Multi-episode files and files without a filename identity
+  stay standalone.
+- Each episode version remains a separate media row with exactly one
+  default; listings, counts, Continue Watching and navigation use one
+  representative row, while the detail page lists every version and
+  Play targets the selected one. A missing default falls back to an
+  available sibling and promotes it, and Admin **Check missing** now
+  checks episodes too.
+- Episode watch progress and user status follow the logical episode:
+  switching the default transfers them, with the newer `updated_at`
+  winning on conflict. Existing movie version groups keep their
+  identity and behavior.
+- FTS5 media title search: public and admin search use a trigram
+  candidate index over `title` and `sort_title`, verified with the
+  original `LIKE` predicate, while preserving result semantics. The
+  stable rowid mapping in `media_search_documents` survives `VACUUM`
+  and renumbering; triggers keep it in sync and the migration backfills
+  existing rows. Short queries, wildcards, invalid UTF-8, broad matches
+  and a missing/corrupt index fall back to `LIKE`; admin escaping and
+  show/episode grouping remain unchanged.
+- Migrations: `0030_media_search_fts` creates the FTS5 table, triggers
+  and backfill; `0031_stable_version_groups` normalizes duplicate
+  defaults, enforces one default per non-empty version group, and adds
+  an episode version-group index while preserving movie group IDs.
+- Packaging: the Nix flake package tracks release `26.12.23-alpha-15`,
+  with refreshed Go module vendor hash and release-source hash;
+  `nix build .#fyom` was verified on x86_64-linux.
+
+### Changed
+- MyGo (native desktop/mobile UI) upgraded to `v1.0.0-beta.15`; the
+  custom scheme handler moved to its new protocol package.
+- Episode lists, counts, show episode listings, user status aggregation
+  and Continue Watching deduplicate version groups to one representative
+  row.
+- Episode navigation in Web and MyGo anchors on the default version ID,
+  keeping the list, detail page, player and next-episode action aligned
+  even when a non-default version is selected.
+
+## [v26.12.22-alpha-14] - 2026-12-22
+
+### Added
+- Libraries in Web and MyGo: a visual pass adds skeleton loading, clearer
+  empty/error states, localized sort labels and status badges, and a
+  comfortable/compact density control; cards keep metadata together and
+  genres/filters are easier to scan. Status filtering reaches
+  `/api/v1/library/by-status` (including derived show statuses and a
+  validated `library_id`), and MyGo gains a multi-library selector while
+  cancelling stale debounced catalog requests.
+- Continue Watching is a horizontal, touch-friendly strip with 16:9
+  artwork, progress and remaining time; films without a backdrop fall
+  back to their poster. Episodes identify the show instead of the
+  episode as the title and show the show title, episode code and
+  episode title, with `/library/continue` returning `show_title`.
+- Player (Web and MyGo): an aspect-ratio selector offers Auto, 16:9,
+  4:3, 1:1 and 21:9; Auto restores the source ratio and native playback
+  maps the choice to mpv's `video-aspect-override`.
+- User management: a new Web admin page at `/admin/users` and matching
+  desktop MyGo controls list, search, create local users, change roles,
+  enable/disable accounts, reset passwords and delete users. Server-side
+  admin-user endpoints protect guest accounts, prevent admin lockout or
+  self-password resets, require at least one active admin, clean up
+  user state on deletion and grant the default library to new users;
+  LAN and phone admin pages stay read-only.
+- Sessions: a foreground 401 ends the session once and returns to
+  sign-in with an expired-session notice, preserving the current page
+  as the post-login destination and prefilling the last non-guest
+  username. Background progress and polling stay silent; 403 and
+  wrong-password responses do not end the session. Web and MyGo desktop
+  and phone clients share this behavior.
+- Packaging: 19 assets ship for this release (desktop builds, server
+  archives, per-ABI Android APKs plus the universal AAB, unsigned iOS IPA
+  and SHA256SUMS): Android arm64-v8a 63.7 MB, x86_64 70.3 MB, AAB 57.0 MB,
+  iOS IPA 27.4 MB. Container image
+  `ghcr.io/fyom-org/fyom:v26.12.22-alpha-14`, digest
+  `sha256:dd5528b49be9aa82bb9dcfe8b9005784d00bd946ab7d4a22d38ba099395fdf77`.
+
+### Changed
+- Watch-status labels use localized, accessible pills with a colored
+  dot; long labels truncate without escaping cards and wording is
+  consistent across filters, cards and detail pages.
+- MyGo media grids compute row height from density, window width and
+  sidebar instead of a fixed cell height.
+- The Nix dev shell supplies `pango` in its runtime library path, fixing
+  text-less MyGo test output in CI without changing installed runtime
+  requirements.
 
 ## [v26.12.21-alpha-13] - 2026-12-21
 
