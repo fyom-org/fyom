@@ -33,7 +33,6 @@ gap for first-run users, and make the catalog cheap to extend.
       not implemented)
 - [x] FTS5 full-text search (SQLite virtual table for title/sort-title
       search, with trigram candidates and LIKE-compatible fallback)
-- [ ] Deduplication detection (same movie in multiple libraries)
 - [x] Local network discovery (serve advertises `_fyom._tcp`; LAN clients
       browse candidates and add one after a normal server check)
 
