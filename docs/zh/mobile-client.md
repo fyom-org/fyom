@@ -139,7 +139,17 @@
    服务器”扫描通过 `internal/discovery` 用 mDNS 浏览 `_fyom._tcp`，
    展示候选及其地址；只有用户点击“添加并连接”，并且正常的状态检查
    成功后才会保存。扫描不会自动保存、自动连接或信任证书。
-   Android/iOS 的组播锁与本地网络权限接入仍是平台工作（见路线图）。
+9. **移动平台发现（P3）** —— 已在
+   `internal/discovery/mobileplugin` 实现：
+   - Android 在 Go mDNS 浏览期间持有 `WifiManager.MulticastLock`；
+     清单只增加 `ACCESS_WIFI_STATE` 与 `CHANGE_WIFI_MULTICAST_STATE`。
+   - iOS 使用 Network.framework 的 `NWBrowser`/`NWConnection`，而不是
+     Go 的原始组播 socket，因此不需要另外申请 Apple 的组播
+     entitlement。插件在 Info.plist 声明
+     `NSLocalNetworkUsageDescription` 与 `_fyom._tcp` Bonjour 服务。
+   - 移动浏览器先把原生候选规范化，再进入相同的“保存前检查”流程。
+     Android/iOS 原生编译和真机 QA 仍受环境限制，不在本机 Linux
+     单元测试覆盖范围内。
 
 ## 验证
 
@@ -159,7 +169,13 @@
 - 单元测试覆盖 URL 规范化、服务器存储、按服务器保存的令牌、远程
   解析器、连接重试，以及移动端的管理页只读。浏览器测试覆盖 TXT
   解析、地址过滤、候选合并、快照与扫描错误；LAN 界面测试覆盖
-  保存前检查、多地址回退和无组播错误状态。
+  保存前检查、多地址回退和无组播错误状态。移动插件测试覆盖平台
+  分发、Android 锁生命周期、iOS 原生 Bonjour 选择、权限错误与
+  原生候选规范化。
+- Android/iOS 原生源码位于
+  `internal/discovery/mobileplugin/{android,ios}`，MyGo 通过
+  `mygo-plugin.json` 引入。本环境没有 Android SDK、Xcode 和真机，
+  因此原生构建与真机权限/流程 QA 在此仍未验证。
 - 手机上不创建数据库；状态为 `servers.json` 与按服务器保存的凭据。
 - 桌面端与服务器端行为不变（既有测试套件）。
 - `TestLANAdminPagesAreReadOnly` 覆盖只读管理页：逐个按下改动控件，

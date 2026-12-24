@@ -167,8 +167,21 @@ implemented.
    `internal/discovery`, lists candidates with their addresses, and
    only saves one after the user taps “Add and connect” and the normal
    status check succeeds. Scans never auto-save, auto-connect, or trust
-   a certificate. Android/iOS multicast-lock and local-network
-   permission integration remains platform work (see ROADMAP).
+   a certificate.
+9. **Mobile platform discovery (P3)** — implemented in
+   `internal/discovery/mobileplugin`:
+   - Android takes a `WifiManager.MulticastLock` while the Go mDNS
+     browser runs; the manifest adds only `ACCESS_WIFI_STATE` and
+     `CHANGE_WIFI_MULTICAST_STATE`.
+   - iOS uses `NWBrowser`/`NWConnection` from Network.framework instead
+     of Go's raw multicast sockets, so the separately approved Apple
+     multicast entitlement is not required. The plugin declares
+     `NSLocalNetworkUsageDescription` and the `_fyom._tcp` Bonjour
+     service in Info.plist.
+   - The mobile browser normalizes native candidates before they reach
+     the same check-before-save flow. Android/iOS native compilation and
+     device QA remain environment-gated and are not covered by the
+     Linux CI/unit tests here.
 
 ## Verification
 
@@ -192,7 +205,14 @@ implemented.
   actions. Browser tests cover TXT parsing, address filtering, candidate
   merging, snapshots, and scan errors; LAN UI tests cover the
   check-before-save path, multi-address fallback, and the no-multicast
-  error state.
+  error state. Mobile-plugin tests cover platform dispatch, Android lock
+  lifetime, iOS native-Bonjour selection, permission errors, and native
+  candidate normalization.
+- Android and iOS native sources are under
+  `internal/discovery/mobileplugin/{android,ios}` and are included by
+  MyGo through `mygo-plugin.json`. This checkout has no Android SDK,
+  Xcode, or phone, so those builds and on-device permission/flow QA
+  remain unverified here.
 - No database is created on the phone; state is `servers.json` plus
   per-server credentials under app data.
 - Desktop and server modes are unchanged (existing suites).

@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/fyom-org/fyom/internal/client"
 	"github.com/fyom-org/fyom/internal/discovery"
+	"github.com/fyom-org/fyom/internal/discovery/mobileplugin"
 )
 
 // LANOptions configures the multi-server LAN client shell.
@@ -109,7 +110,7 @@ func NewLAN(opts LANOptions) *LAN {
 	}
 	if l.browse == nil {
 		browser := discovery.NewMDNSBrowser()
-		l.browse = browser.Browse
+		l.browse = mobileplugin.WrapBrowser(browser).Browse
 	}
 	if l.check == nil {
 		l.check = func(server Server) error {

@@ -1,0 +1,19 @@
+{
+  "mobile": {
+    "id": "fyomdiscovery",
+    "ios": {
+      "sources": ["ios/*.swift"],
+      "class": "FyomDiscoveryPlugin",
+      "frameworks": ["Network"],
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "fyom finds media servers on your local network.",
+        "NSBonjourServices": ["_fyom._tcp"]
+      }
+    },
+    "android": {
+      "sources": ["android/*.kt"],
+      "class": "FyomDiscoveryPlugin",
+      "permissions": ["ACCESS_WIFI_STATE", "CHANGE_WIFI_MULTICAST_STATE"]
+    }
+  }
+}

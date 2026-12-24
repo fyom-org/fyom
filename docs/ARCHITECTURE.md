@@ -328,7 +328,14 @@ discovery: { enabled: true, name: "" }  # serve mode only; empty name = hostname
   (`internal/desktopui.LAN`, used by phones and `FYOM_REMOTE=1`)
   browses the same service from the server page. A scan only builds a
   candidate list; the user must add an entry, which probes the normal
-  status endpoint before saving and connecting.
+  status endpoint before saving and connecting. On Android the
+  `internal/discovery/mobileplugin` package holds a Wi-Fi multicast
+  lock while the Go browser runs. On iOS it uses Network.framework
+  Bonjour (`NWBrowser`/`NWConnection`) instead of raw multicast sockets;
+  the app declares `NSLocalNetworkUsageDescription` and the
+  `_fyom._tcp` Bonjour service, and no separately approved multicast
+  entitlement is needed. Native compilation and device QA remain
+  environment-gated.
 
 
 ### OIDC single sign-on — `auth.oidc`

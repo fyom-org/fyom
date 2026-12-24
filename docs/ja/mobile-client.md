@@ -167,8 +167,19 @@ VPN 経由に限る。それ以外ではサーバーを HTTPS の背後に置く
    `_fyom._tcp` をブラウズし、候補とアドレスを表示する。「追加して
    接続」を押し、通常のステータス確認に成功した場合のみ保存する。
    スキャンが自動保存・自動接続・証明書の信頼を行うことはない。
-   Android/iOS のマルチキャストロックとローカルネットワーク権限の
-   統合はプラットフォーム側の作業として残る（ロードマップ参照）。
+9. **モバイルプラットフォーム検出（P3）** —
+   `internal/discovery/mobileplugin` に実装:
+   - Android は Go の mDNS ブラウズ中 `WifiManager.MulticastLock` を
+     保持する。マニフェストに追加するのは `ACCESS_WIFI_STATE` と
+     `CHANGE_WIFI_MULTICAST_STATE` のみ。
+   - iOS は Go の生マルチキャストソケットではなく Network.framework の
+     `NWBrowser`/`NWConnection` を使うため、別途承認が必要な Apple の
+     マルチキャスト entitlement は不要。プラグインは Info.plist に
+     `NSLocalNetworkUsageDescription` と `_fyom._tcp` Bonjour サービスを
+     宣言する。
+   - モバイルブラウザーはネイティブ候補を正規化してから同じ
+     「保存前確認」フローへ渡す。Android/iOS のネイティブコンパイルと
+     実機 QA は環境依存で、ここでの Linux ユニットテストの対象外。
 
 ## 検証
 
@@ -192,7 +203,14 @@ VPN 経由に限る。それ以外ではサーバーを HTTPS の背後に置く
   あることを網羅する。ブラウザーのテストは TXT 解析、アドレス
   フィルタリング、候補の統合、スナップショット、スキャンエラーを、
   LAN UI のテストは保存前の確認、複数アドレスのフォールバック、
-  マルチキャストなしのエラー状態を網羅する。
+  マルチキャストなしのエラー状態を網羅する。モバイルプラグインの
+  テストはプラットフォーム振り分け、Android ロックのライフタイム、
+  iOS のネイティブ Bonjour 選択、権限エラー、ネイティブ候補の
+  正規化を網羅する。
+- Android/iOS のネイティブソースは
+  `internal/discovery/mobileplugin/{android,ios}` にあり、MyGo が
+  `mygo-plugin.json` 経由で組み込む。この環境には Android SDK、Xcode、
+  実機がないため、ネイティブビルドと実機の権限/フロー QA は未検証。
 - スマートフォン上にデータベースは作られない。状態は `servers.json` と
   サーバー別の資格情報のみ。
 - デスクトップとサーバーモードは不変（既存スイート）。

@@ -65,7 +65,9 @@ and device QA remain.
 - [ ] Android — real-device and tablet QA, and a signed Google Play upload
 - [x] iOS — the same client model (shared Go UI), built in CI
 - [ ] iOS — real-device and tablet QA, and App Store signing / TestFlight
-- [ ] Mobile — server discovery (mDNS) and QR pairing
+- [x] Mobile — server discovery (mDNS): Android multicast lock, iOS
+      Network.framework Bonjour; native builds and device QA pending
+- [ ] Mobile — QR pairing
 - [ ] Mobile — verify S3 pre-signed playback on a device
 - [ ] Mobile — ship a client-only build without the embedded server and
       web frontend to shrink the package

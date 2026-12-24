@@ -330,7 +330,14 @@ discovery: { enabled: true, name: "" }  # serve モードのみ。名前が空�
   シェル（電話と `FYOM_REMOTE=1` が使う `internal/desktopui.LAN`）は
   サーバー画面で同じサービスをブラウズします。スキャンは候補一覧を
   作るだけで、追加はユーザー操作で、保存して接続する前に通常の
-  システム状態エンドポイントへ到達確認を行います。
+  システム状態エンドポイントへ到達確認を行います。Android では
+  `internal/discovery/mobileplugin` が Go のブラウズ中に Wi-Fi
+  マルチキャストロックを保持します。iOS では生のマルチキャスト
+  ソケットではなく Network.framework の Bonjour
+  （`NWBrowser`/`NWConnection`）を使います。アプリは
+  `NSLocalNetworkUsageDescription` と `_fyom._tcp` Bonjour サービスを
+  宣言し、別途承認が必要なマルチキャスト entitlement は不要です。
+  ネイティブコンパイルと実機 QA は環境依存です。
 
 
 ### OIDC シングルサインオン — `auth.oidc`

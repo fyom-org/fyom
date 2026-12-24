@@ -18,6 +18,12 @@ do not promise stability.
   `_fyom._tcp` candidates, show their addresses, and add one after a
   normal status check. Scanning never auto-saves, auto-connects, or
   changes certificate trust; multi-address candidates try each address.
+- LAN discovery (mobile): `internal/discovery/mobileplugin` gives
+  Android a Wi-Fi multicast lock for the Go mDNS browser and uses
+  Network.framework Bonjour on iOS, avoiding the separately approved
+  raw-multicast entitlement there. Native candidates are normalized
+  before the same check-before-save flow; native builds and device QA
+  remain environment-gated.
 - Player (web and native): a picture aspect ratio selector offers Auto,
   16:9, 4:3, 1:1 and 21:9. It lives in the web player's control bar and
   in the native player's settings panel and phone sheet; Auto restores
