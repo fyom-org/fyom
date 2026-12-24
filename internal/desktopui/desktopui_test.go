@@ -352,7 +352,14 @@ func waitForText(t *testing.T, tt *ui.Tester, want string) {
 }
 
 func newTestApp() *App {
-	return NewApp(&fakeAPI{}, &MemoryTokenStore{})
+	return silenceEmbeddedAudio(NewApp(&fakeAPI{}, &MemoryTokenStore{}))
+}
+
+// silenceEmbeddedAudio routes mpv's audio output to the null device so
+// real-player tests exercise decoding and tracks without making sound.
+func silenceEmbeddedAudio(app *App) *App {
+	app.playerAudioOutput = "null"
+	return app
 }
 
 func TestRegisterReturnsToLoginWithNotice(t *testing.T) {

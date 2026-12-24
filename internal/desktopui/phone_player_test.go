@@ -130,7 +130,7 @@ func TestPhonePlayerSheetOffersCopyAndShare(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Skipf("ffmpeg clip generation failed: %v\n%s", err, out)
 	}
-	app := NewApp(&zeroProgressAPI{&fakeAPI{}}, &MemoryTokenStore{})
+	app := silenceEmbeddedAudio(NewApp(&zeroProgressAPI{&fakeAPI{}}, &MemoryTokenStore{}))
 	app.screen.phone = true
 	app.SetPlaybackResolver(fakeResolver{src: clip})
 	tt := ui.NewTester(app.View, 390, 844)

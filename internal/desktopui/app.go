@@ -90,7 +90,10 @@ type App struct {
 	// onPlayerOpen, when set, is told of each embedded player as it
 	// opens (tests observe the live mpv instance through it).
 	onPlayerOpen func(*mpvplayer.Player)
-	images       *imageCache
+	// playerAudioOutput overrides mpv's "ao" option for the embedded
+	// player. Empty keeps the platform default; tests set "null".
+	playerAudioOutput string
+	images            *imageCache
 
 	mu      sync.Mutex
 	started bool

@@ -99,7 +99,14 @@ func TestLANClientPlaysAndLoadsSubtitlesOverHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	tokens := &MemoryTokenStore{}
-	lan := NewLAN(LANOptions{Servers: servers, Tokens: tokens})
+	lan := NewLAN(LANOptions{
+		Servers: servers,
+		Tokens:  tokens,
+		NewApp: func(server Server) *App {
+			api := client.NewWithOptions(server.URL, client.Options{InsecureTLS: server.SelfSignedTLS})
+			return silenceEmbeddedAudio(NewRemoteApp(api, tokens, server))
+		},
+	})
 
 	tt := ui.NewTester(lan.View, 390, 844)
 	waitForTextReal(t, tt, "Welcome back", 10*time.Second)

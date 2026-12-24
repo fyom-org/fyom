@@ -44,7 +44,7 @@ func TestEmbeddedTouchGestures(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Skipf("ffmpeg clip generation failed: %v\n%s", err, out)
 	}
-	app := NewApp(&zeroProgressAPI{&fakeAPI{}}, &MemoryTokenStore{})
+	app := silenceEmbeddedAudio(NewApp(&zeroProgressAPI{&fakeAPI{}}, &MemoryTokenStore{}))
 	players := &openedPlayers{}
 	app.onPlayerOpen = players.add
 	app.SetPlaybackResolver(fakeResolver{src: clip})
@@ -147,7 +147,7 @@ func TestFullscreenTapsRevealThenToggle(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Skipf("ffmpeg clip generation failed: %v\n%s", err, out)
 	}
-	app := NewApp(&zeroProgressAPI{&fakeAPI{}}, &MemoryTokenStore{})
+	app := silenceEmbeddedAudio(NewApp(&zeroProgressAPI{&fakeAPI{}}, &MemoryTokenStore{}))
 	app.screen = screenOps{phone: true, bars: func(bool) {}, orient: func(bool) {}}
 	players := &openedPlayers{}
 	app.onPlayerOpen = players.add

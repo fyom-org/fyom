@@ -957,6 +957,7 @@ func (a *App) openEmbedded(pb *playerBundle, playerSig *ui.Signal[*mpvplayer.Pla
 	playerOpts := mpvplayer.Options{
 		PreferredAudioLangs: audioLangs,
 		PreferredSubLangs:   subLangs,
+		AudioOutput:         a.playerAudioOutput,
 	}
 	if pb.hasResolve {
 		// Suppress mpv fuzzy external loading (it pulls in other
