@@ -63,7 +63,7 @@ alternatives are in [mobile-client.md](mobile-client.md).
       web frontend (`cmd/fyom-mobile`); release artifact size comparison
       pending the Android/iOS build environment
 
-## Ecosystem: Federation & Remote Nodes
+## Ecosystem: Federation & Remote Nodes (not scheduled)
 
 Validate demand with a minimal implementation before investing further.
 
