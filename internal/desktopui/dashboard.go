@@ -107,7 +107,7 @@ func (a *App) continueCard(item client.MediaItem) {
 		if line := a.continueMeta(item, dur); line != "" {
 			ui.Text(line).Style(smallMuted, s.MaxLines(1))
 		}
-	}).OnClick(func() { a.router.Push("/play/" + item.ID) })
+	}).OnClick(func() { a.openMedia(item.ID) })
 }
 
 // continueArtwork fills the card's 16:9 frame, cropping as the web's

@@ -28,7 +28,7 @@ func TestContinueCardMetadata(t *testing.T) {
 	}
 }
 
-func TestContinueWatchingStripLayoutAndResume(t *testing.T) {
+func TestContinueWatchingStripLayoutAndDetail(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		w, h float32
@@ -69,7 +69,13 @@ func TestContinueWatchingStripLayoutAndResume(t *testing.T) {
 				t.Errorf("Recently added starts at y=%v, want a compact strip", recent.Y)
 			}
 			if err := tt.Click("Continue The Second Episode"); err != nil {
-				t.Fatalf("resume from card: %v; texts=%q", err, tt.Texts())
+				t.Fatalf("open detail from card: %v; texts=%q", err, tt.Texts())
+			}
+			waitFor(t, tt, "detail route", func() bool { return app.router.Path() == "/media/m1" })
+			waitForText(t, tt, "A film about things.")
+			settle(tt, 90)
+			if err := tt.Click("Play"); err != nil {
+				t.Fatalf("play from detail: %v; texts=%q", err, tt.Texts())
 			}
 			waitForText(t, tt, "Open external player")
 		})

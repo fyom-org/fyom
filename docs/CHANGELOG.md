@@ -37,6 +37,9 @@ do not promise stability.
   the source picture ratio.
 
 ### Changed
+- Native dashboard: clicking a Continue Watching card now opens the
+  item detail page, matching the web UI, instead of starting playback
+  directly.
 - Dashboard Continue Watching: native and Web cards now use a
   horizontal, touch-friendly strip with 16:9 artwork, progress and
   remaining time; movies without a backdrop fall back to their poster.
