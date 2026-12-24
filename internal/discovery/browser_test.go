@@ -2,6 +2,7 @@ package discovery
 
 import (
 	"context"
+	"errors"
 	"net"
 	"reflect"
 	"testing"
@@ -142,7 +143,7 @@ func TestMDNSBrowserNoInterfaces(t *testing.T) {
 		interfaces: func(string) ([]net.Interface, error) { return nil, nil },
 	}
 	err := browser.Browse(context.Background(), func([]Candidate) {})
-	if err != ErrNoInterfaces {
+	if !errors.Is(err, ErrNoInterfaces) {
 		t.Fatalf("err = %v", err)
 	}
 }

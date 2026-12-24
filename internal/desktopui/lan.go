@@ -380,7 +380,7 @@ func (l *LAN) serversPage() {
 		post := ui.Current().Post
 		go func() {
 			var server Server
-			var err error = errors.New("discovered server has no usable address")
+			err := errors.New("discovered server has no usable address")
 			for _, address := range candidate.Addresses {
 				candidateServer, buildErr := NewServer(candidate.Name, address)
 				if buildErr != nil {

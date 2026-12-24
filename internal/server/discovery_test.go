@@ -76,7 +76,10 @@ func TestServerStartsDiscoveryAfterListening(t *testing.T) {
 
 	_ = srv.httpServer.Close()
 	select {
-	case <-serveErrors:
+	case err := <-serveErrors:
+		if err != nil {
+			t.Fatalf("http server error: %v", err)
+		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("http server did not stop")
 	}

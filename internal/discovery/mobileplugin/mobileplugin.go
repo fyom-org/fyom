@@ -113,7 +113,7 @@ func (b *platformBrowser) Browse(ctx context.Context, onUpdate func([]discovery.
 		if err := b.native.Acquire(ctx); err != nil {
 			return fmt.Errorf("local network permission: %w", err)
 		}
-		defer b.native.Release(context.Background())
+		defer func() { _ = b.native.Release(context.Background()) }()
 		timeout := b.timeout
 		if timeout < iosBrowseTimeout {
 			timeout = iosBrowseTimeout
@@ -128,7 +128,7 @@ func (b *platformBrowser) Browse(ctx context.Context, onUpdate func([]discovery.
 		if err := b.native.Acquire(ctx); err != nil {
 			return fmt.Errorf("acquire multicast lock: %w", err)
 		}
-		defer b.native.Release(context.Background())
+		defer func() { _ = b.native.Release(context.Background()) }()
 	}
 	return b.browseFallback(ctx, onUpdate)
 }

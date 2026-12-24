@@ -103,12 +103,12 @@ func ParseTXT(entries []string) (id, name string) {
 	return id, name
 }
 
-func truncateUTF8(s string, max int) string {
-	if max <= 0 || len(s) <= max {
+func truncateUTF8(s string, limit int) string {
+	if limit <= 0 || len(s) <= limit {
 		return s
 	}
-	for max > 0 && !utf8.RuneStart(s[max]) {
-		max--
+	for limit > 0 && !utf8.RuneStart(s[limit]) {
+		limit--
 	}
-	return s[:max]
+	return s[:limit]
 }
