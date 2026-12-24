@@ -39,13 +39,15 @@ func (a *App) connectionErrorView() {
 	a.centered(func() {
 		ui.Column().Style(authCard).Children(func() {
 			ui.Text("fyom").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
-			ui.Text(a.server.DisplayName()).Style(authTitle)
-			ui.Text(a.server.URL).Style(smallMuted)
+			ui.Text(a.serverName()).Style(authTitle)
+			ui.Text(a.serverDetail()).Style(smallMuted)
 			ui.Text(a.connErr.Get()).Style(errorStyle)
 			ui.PrimaryButton(func() string { return a.T("common.retry") }).Label("Retry").
 				Style(tapTarget()).OnClick(a.retryConnection)
-			ui.Button(func() string { return a.T("servers.change") }).Label("Change server").
-				Style(tapTarget()).OnClick(a.manageServers)
+			if a.canManageServers() {
+				ui.Button(func() string { return a.T("servers.change") }).Label("Change server").
+					Style(tapTarget()).OnClick(a.manageServers)
+			}
 		})
 	})
 }

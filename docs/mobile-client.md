@@ -1,8 +1,10 @@
 # Mobile Clients: Phones Are LAN Clients
 
 Status: accepted and implemented 2026-12-20. The Android and iOS
-packages run as clients of saved fyom servers; desktop and server code
-paths are unchanged.
+packages run as clients of saved fyom servers. The native desktop shell
+now shares that saved-server client while keeping its embedded runtime
+as the built-in standalone "This device" server; server code paths are
+unchanged.
 
 ## Background (What)
 
@@ -49,8 +51,13 @@ Concretely:
   or S3 presigned URLs) in the embedded libmpv player, the same URLs
   the web UI and external-player fallback use.
 - The phone never copies media into its sandbox.
-- The desktop binary runs the same client when `FYOM_REMOTE=1` is set,
-  which is how the client is exercised without a phone.
+- The native desktop shell exposes the same server list and client
+  alongside its built-in standalone runtime. It starts in the local app
+  unless a remote server is active and persists the last choice;
+  "Change server" switches between local and remote, while
+  `FYOM_REMOTE=1` opens the server list at launch. Local keeps full
+  administration; remote and phone clients stay read-only for
+  server-owned libraries. `FYOM_DESKTOP_UI=web` remains local-only.
 
 The embedded runtime remains the desktop mode. Mobile builds do not
 start it and do not offer library creation.

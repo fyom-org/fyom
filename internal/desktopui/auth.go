@@ -90,8 +90,8 @@ func (a *App) loginView() {
 				}
 				return a.T("auth.login")
 			}).Disabled(busy.Get).OnClick(submit).Style(tapTarget())
-			if a.lan {
-				ui.Text(a.server.DisplayName() + " · " + a.server.URL).Style(smallMuted)
+			if a.canManageServers() {
+				ui.Text(a.serverName() + " · " + a.serverDetail()).Style(smallMuted)
 				ui.Button(func() string { return a.T("servers.change") }).Label("Change server").
 					Style(tapTarget()).OnClick(a.manageServers)
 			}

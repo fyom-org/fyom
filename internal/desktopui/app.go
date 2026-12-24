@@ -211,6 +211,17 @@ func (a *App) saveLibraryDensity(density string) {
 	_ = a.prefs.Save(prefs)
 }
 
+// NewLocalApp builds the desktop app for the embedded standalone
+// runtime. It stays a full administrator (unlike a remote LAN client)
+// and keeps the historical local session-token key.
+func NewLocalApp(api API, store TokenStore, resolver PlaybackResolver) *App {
+	a := NewApp(api, store)
+	a.server = Server{ID: LocalServerID}
+	a.tokenKey = LocalServerID
+	a.resolver = resolver
+	return a
+}
+
 // NewRemoteApp builds the native app for a saved LAN server: the API
 // client talks to server.URL over HTTP, playback resolves server
 // streams, and session tokens are stored under the server's id.
@@ -231,6 +242,22 @@ func newLANApp(api API, store TokenStore, server Server, resolver PlaybackResolv
 
 // SetManageServersHook wires the action behind "change server" links.
 func (a *App) SetManageServersHook(fn func()) { a.onManageServers = fn }
+
+func (a *App) canManageServers() bool { return a.onManageServers != nil }
+
+func (a *App) serverName() string {
+	if a.server.ID == LocalServerID {
+		return a.T("servers.localName")
+	}
+	return a.server.DisplayName()
+}
+
+func (a *App) serverDetail() string {
+	if a.server.ID == LocalServerID {
+		return a.T("servers.localBadge")
+	}
+	return a.server.URL
+}
 
 // manageServers opens the server list when the LAN shell provides one.
 func (a *App) manageServers() {

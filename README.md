@@ -38,7 +38,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 **Two modes, one binary:**
 
 - **Server/Headless** — `./dist/fyom` (default `--mode serve`), browser opens `http://your-server:27402`, done.
-- **Desktop** — MyGo native UI in a native window by default (consumer and admin pages, no WebView; built-in libmpv-based player with subtitle/audio track selection, external player one click away); set `FYOM_DESKTOP_UI=web` for the Vue-in-WebView shell (the same UI as the browser, in-page Liberika playback where supported).
+- **Desktop** — MyGo native UI in a native window by default (consumer and admin pages, no WebView; built-in libmpv-based player with subtitle/audio track selection, external player one click away). The desktop app runs standalone by default and can also add and switch to fyom servers on the network from the same shell; set `FYOM_DESKTOP_UI=web` for the standalone-only Vue-in-WebView shell (the same UI as the browser, in-page Liberika playback where supported).
 
 ---
 
@@ -138,7 +138,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 
 **Desktop Runtime**
 - MyGo system tray with close-to-tray (window close hides) and real quit sequencing from the tray menu
-- Native UI (`internal/desktopui`) talks to the in-process Chi router through a Go API client (`internal/client`) — no WebView, no sidecar process, no local TCP port; `FYOM_DESKTOP_UI=web` keeps the WebView shell served in-process via the `mygo` protocol scheme
+- Native UI (`internal/desktopui`) talks to the embedded standalone runtime through the in-process Chi router (`internal/client.NewInProcess`) and to saved remote servers over HTTP; no WebView, no sidecar process, no local TCP port for local mode; `FYOM_DESKTOP_UI=web` keeps the standalone WebView shell served in-process via the `mygo` protocol scheme
 - Web shell requests stay same-origin at `mygo://localhost/` (web shell only)
 
 **Security**

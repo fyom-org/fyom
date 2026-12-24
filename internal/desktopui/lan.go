@@ -31,6 +31,10 @@ type LANOptions struct {
 	// uses mDNS. Discovery only offers candidates; saving and connecting
 	// still go through Check.
 	Browse func(context.Context, func([]discovery.Candidate)) error
+	// LocalApp, when non-nil, adds the built-in standalone runtime
+	// ("this device") to the shell. Desktop starts there by default and
+	// can switch between it and saved remote servers.
+	LocalApp func() *App
 }
 
 // LAN is the root of the LAN client: it picks a saved server, shows the
@@ -41,6 +45,7 @@ type LAN struct {
 	tokens      TokenStore
 	preferences PreferencesStore
 	newApp      func(Server) *App
+	localApp    func() *App
 	check       func(Server) error
 	browse      func(context.Context, func([]discovery.Candidate)) error
 
@@ -77,6 +82,7 @@ func NewLAN(opts LANOptions) *LAN {
 		tokens:        opts.Tokens,
 		preferences:   opts.Preferences,
 		newApp:        opts.NewApp,
+		localApp:      opts.LocalApp,
 		check:         opts.Check,
 		browse:        opts.Browse,
 		active:        ui.NewSignal[*App](nil),
@@ -168,7 +174,8 @@ func (l *LAN) View() {
 	})
 }
 
-// boot connects the active server once.
+// boot connects the active server once. A desktop shell without a saved
+// choice starts in its built-in local runtime instead of an empty list.
 func (l *LAN) boot() {
 	l.mu.Lock()
 	if l.booted {
@@ -178,8 +185,21 @@ func (l *LAN) boot() {
 	l.booted = true
 	l.mu.Unlock()
 
+	// ShowServers may be called before the first render (FYOM_REMOTE);
+	// keep the list open after the initial connection.
+	if l.managing.Peek() {
+		defer l.managing.Set(true)
+	}
+
 	id := l.servers.Active()
+	if id == LocalServerID && l.localApp != nil {
+		l.connectLocal()
+		return
+	}
 	if id == "" {
+		if l.localApp != nil {
+			l.connectLocal()
+		}
 		return
 	}
 	for _, server := range l.servers.List() {
@@ -189,10 +209,40 @@ func (l *LAN) boot() {
 		}
 	}
 	_ = l.servers.SetActive("")
+	if l.localApp != nil {
+		l.connectLocal()
+	}
+}
+
+// ShowServers opens the server list on the next render. Desktop uses
+// this for FYOM_REMOTE=1 while keeping the local runtime available.
+func (l *LAN) ShowServers() { l.managing.Set(true) }
+
+// connectLocal makes the built-in standalone runtime current.
+func (l *LAN) connectLocal() {
+	if l.localApp == nil {
+		return
+	}
+	app := l.localApp()
+	app.server = Server{ID: LocalServerID}
+	app.tokenKey = LocalServerID
+	app.SetPreferencesStore(l.preferences)
+	app.SetManageServersHook(func() { l.managing.Set(true) })
+	if win := l.window(); win != nil {
+		app.BindWindow(win)
+	}
+	_ = l.servers.SetActive(LocalServerID)
+	l.activeID.Set(LocalServerID)
+	l.active.Set(app)
+	l.managing.Set(false)
 }
 
 // connect builds the app for a server and makes it current.
 func (l *LAN) connect(server Server) {
+	if server.ID == LocalServerID {
+		l.connectLocal()
+		return
+	}
 	app := l.newApp(server)
 	app.SetPreferencesStore(l.preferences)
 	app.SetManageServersHook(func() { l.managing.Set(true) })
@@ -236,7 +286,10 @@ func (l *LAN) serversPage() {
 
 	servers := l.servers.List()
 	title := "servers.title"
-	if len(servers) == 0 {
+	subtitle := "servers.subtitle"
+	if l.localApp != nil {
+		subtitle = "servers.desktopSubtitle"
+	} else if len(servers) == 0 {
 		title = "servers.firstRunTitle"
 	}
 
@@ -404,7 +457,24 @@ func (l *LAN) serversPage() {
 	ui.ScrollView().Style(pad).Children(func() {
 		ui.Column().Style(s.Gap(14), s.MaxWidth(560)).Children(func() {
 			ui.Text(func() string { return l.T(title) }).Style(titleStyle)
-			ui.Text(func() string { return l.T("servers.subtitle") }).Style(muted)
+			ui.Text(func() string { return l.T(subtitle) }).Style(muted)
+			if l.localApp != nil {
+				localActive := l.activeID.Get() == LocalServerID && l.active.Get() != nil
+				ui.Column().Style(s.Gap(6), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface)).Children(func() {
+					ui.Text(func() string { return l.T("servers.localName") }).Style(s.FontWeight(s.Bold))
+					ui.Text(func() string { return l.T("servers.localHint") }).Style(smallMuted)
+					ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
+						if localActive {
+							ui.Text(func() string { return l.T("servers.connected") }).Style(s.TextColor(s.Palette.Success), s.FontSize(13))
+							ui.Button(func() string { return l.T("common.close") }).Label("Close server list").
+								Style(tapTarget()).OnClick(func() { l.managing.Set(false) })
+						} else {
+							ui.Button(func() string { return l.T("servers.connectLocal") }).Label("Connect to this device").
+								Style(tapTarget()).OnClick(func() { l.connectLocal() })
+						}
+					})
+				})
+			}
 			if msg := testMsg.Get(); msg != "" {
 				ui.Text(msg).Style(s.TextColor(s.Palette.Success), s.FontSize(13))
 			}

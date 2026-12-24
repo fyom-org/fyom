@@ -12,8 +12,9 @@ import (
 	"sync"
 )
 
-// LocalServerID is the id of the in-process desktop runtime, which has
-// no address and never appears in the server list.
+// LocalServerID is the id of the in-process desktop runtime. It never
+// appears in the server list, but desktop shells persist it as the
+// active choice so "this device" is restored on the next launch.
 const LocalServerID = "local"
 
 // Server is a saved fyom server the app can connect to.
@@ -243,20 +244,23 @@ func (s *MemoryServerStore) Remove(id string) error {
 func (s *MemoryServerStore) SetActive(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if id != "" {
-		found := false
-		for _, server := range s.servers {
-			if server.ID == id {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return fmt.Errorf("server not found")
-		}
+	if !s.knownActive(id) {
+		return fmt.Errorf("server not found")
 	}
 	s.active = id
 	return nil
+}
+
+func (s *MemoryServerStore) knownActive(id string) bool {
+	if id == "" || id == LocalServerID {
+		return true
+	}
+	for _, server := range s.servers {
+		if server.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 // FileServerStore persists the server list as JSON in a directory.
@@ -407,7 +411,7 @@ func (s *FileServerStore) SetActive(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	file := s.load()
-	if id != "" {
+	if id != "" && id != LocalServerID {
 		found := false
 		for _, server := range file.Servers {
 			if server.ID == id {

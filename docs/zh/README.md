@@ -38,7 +38,7 @@
 **两种模式，一个二进制文件：**
 
 - **服务器/无头模式** —— `./dist/fyom`（默认 `--mode serve`），用浏览器打开 `http://your-server:27402`，搞定。
-- **桌面模式** —— 默认使用 MyGo 原生 UI，显示在原生窗口中（包含普通用户页面和管理员页面，不使用 WebView；内置基于 libmpv 的播放器，支持字幕/音轨选择，外部播放器一键即达）；设置 `FYOM_DESKTOP_UI=web` 可切换为 WebView 中的 Vue 外壳（与浏览器中相同的 UI，在支持的情况下进行页面内 Liberika 播放）。
+- **桌面模式** —— 默认使用 MyGo 原生 UI，显示在原生窗口中（包含普通用户页面和管理员页面，不使用 WebView；内置基于 libmpv 的播放器，支持字幕/音轨选择，外部播放器一键即达）。桌面端默认独立运行，也能在同一外壳中添加并切换到网络中的 fyom 服务器；设置 `FYOM_DESKTOP_UI=web` 可切换为仅独立运行的 WebView Vue 外壳（与浏览器中相同的 UI，在支持的情况下进行页面内 Liberika 播放）。
 
 ---
 
@@ -138,7 +138,7 @@
 
 **桌面运行时**
 - MyGo 系统托盘，支持关闭到托盘（关闭窗口即隐藏）以及从托盘菜单真正退出的流程
-- 原生 UI（`internal/desktopui`）通过 Go API 客户端（`internal/client`）与进程内的 Chi 路由器通信 —— 没有 WebView、没有 sidecar 进程、没有本地 TCP 端口；`FYOM_DESKTOP_UI=web` 则通过 `mygo` 协议方案在进程内提供 WebView 外壳
+- 原生 UI（`internal/desktopui`）通过进程内 Chi 路由器（`internal/client.NewInProcess`）访问内嵌独立运行时，并通过 HTTP 访问已保存的远程服务器 —— 没有 WebView、没有 sidecar 进程、本地模式没有本地 TCP 端口；`FYOM_DESKTOP_UI=web` 则通过 `mygo` 协议方案在进程内提供仅本地独立运行的 WebView 外壳
 - Web 外壳的请求在 `mygo://localhost/` 保持同源（仅限 Web 外壳）
 
 **安全**

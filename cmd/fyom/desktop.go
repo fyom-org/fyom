@@ -85,12 +85,14 @@ func nativeUIRequested() bool {
 // phoneBuild reports whether this binary targets a phone.
 func phoneBuild() bool { return runtime.GOOS == "android" || runtime.GOOS == "ios" }
 
-// lanClientRequested selects the LAN client on phones, and on a desktop
-// when FYOM_REMOTE is set (useful to test the client against a server).
-func lanClientRequested() bool {
-	if phoneBuild() {
-		return true
-	}
+// lanClientRequested reports whether this binary is a phone client.
+// Phones never start the embedded runtime; desktops always keep it
+// available as the built-in "this device" server.
+func lanClientRequested() bool { return phoneBuild() }
+
+// desktopServersRequested starts the desktop shell on the server list
+// (kept for FYOM_REMOTE=1); the local runtime remains selectable.
+func desktopServersRequested() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("FYOM_REMOTE"))) {
 	case "1", "true", "yes", "on":
 		return true
@@ -98,7 +100,8 @@ func lanClientRequested() bool {
 	return false
 }
 
-// runLANDesktop runs the native UI as a client of saved fyom servers.
+// runLANDesktop runs the phone-native UI as a client of saved remote
+// fyom servers (phones have no standalone runtime).
 func runLANDesktop() error {
 	mygo.App.WhenReady(func() {
 		setAppIcon()
@@ -157,11 +160,28 @@ func runLANDesktop() error {
 }
 
 func runNativeDesktop(rt *app.DesktopRuntime) error {
-	nativeApp := desktopui.NewApp(client.NewInProcess(rt.HTTPHandler()), desktopui.NewSecretsTokenStore())
-	nativeApp.SetPreferencesStore(desktopui.NewUserPreferencesStore())
-	nativeApp.SetPlaybackResolver(rt)
 	mygo.App.WhenReady(func() {
 		setAppIcon()
+		dataDir, err := mygo.App.Path(mygo.PathUserData)
+		if err != nil {
+			log.Printf("resolve user data directory: %v", err)
+			dataDir = "."
+		}
+		lan := desktopui.NewLAN(desktopui.LANOptions{
+			Servers:     desktopui.NewFileServerStore(dataDir),
+			Tokens:      desktopui.NewSecretsTokenStoreIn(dataDir),
+			Preferences: desktopui.NewUserPreferencesStore(),
+			LocalApp: func() *desktopui.App {
+				return desktopui.NewLocalApp(
+					client.NewInProcess(rt.HTTPHandler()),
+					desktopui.NewSecretsTokenStore(),
+					rt,
+				)
+			},
+		})
+		if desktopServersRequested() {
+			lan.ShowServers()
+		}
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:     "fyom",
 			Width:     1280,
@@ -169,9 +189,9 @@ func runNativeDesktop(rt *app.DesktopRuntime) error {
 			MinWidth:  720,
 			MinHeight: 520,
 			StateKey:  "fyom-main",
-			Content:   ui.View(nativeApp.View),
+			Content:   ui.View(lan.View),
 		})
-		nativeApp.BindWindow(win)
+		lan.BindWindow(win)
 		win.OnClose(func(e *mygo.CloseEvent) {
 			e.PreventDefault()
 			win.Hide()
@@ -197,7 +217,7 @@ func runNativeDesktop(rt *app.DesktopRuntime) error {
 		}
 		_ = tray
 	})
-	log.Print("fyom desktop started (native UI); serving API in-process via Go client")
+	log.Print("fyom desktop started (native UI); standalone runtime plus remote fyom servers")
 	if err := mygo.App.Run(); err != nil {
 		return fmt.Errorf("run mygo desktop app: %w", err)
 	}
@@ -213,7 +233,7 @@ func runDesktopWithRuntime(_ context.Context, rt *app.DesktopRuntime) error {
 	if rt == nil {
 		return fmt.Errorf("desktop runtime is nil")
 	}
-	if nativeUIRequested() {
+	if nativeUIRequested() || desktopServersRequested() {
 		return runNativeDesktop(rt)
 	}
 

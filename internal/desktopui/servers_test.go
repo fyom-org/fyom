@@ -47,6 +47,28 @@ func TestNewServerDefaultsNameToHost(t *testing.T) {
 	}
 }
 
+func TestStoresPersistLocalAsActive(t *testing.T) {
+	memory := NewMemoryServerStore()
+	if err := memory.SetActive(LocalServerID); err != nil {
+		t.Fatalf("memory set active local: %v", err)
+	}
+	if memory.Active() != LocalServerID {
+		t.Fatalf("memory active = %q", memory.Active())
+	}
+
+	dir := t.TempDir()
+	file := NewFileServerStore(dir)
+	if err := file.SetActive(LocalServerID); err != nil {
+		t.Fatalf("file set active local: %v", err)
+	}
+	if got := NewFileServerStore(dir).Active(); got != LocalServerID {
+		t.Fatalf("reopened active = %q", got)
+	}
+	if len(file.List()) != 0 {
+		t.Fatalf("local must not enter the saved server list: %+v", file.List())
+	}
+}
+
 func TestMemoryServerStoreLifecycle(t *testing.T) {
 	store := NewMemoryServerStore()
 	alpha, err := NewServer("Alpha", "http://alpha.local:27402")

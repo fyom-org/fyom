@@ -293,8 +293,12 @@ discovery: { enabled: true, name: "" }  # 仅 serve 模式；名称为空时使�
   持久化的随机节点 ID（迁移 0032）和显示名称（`discovery.name`，为空时
   使用主机名）。桌面运行时在进程内运行，从不广播。设置
   `FYOM_DISCOVERY_ENABLED=false` 可关闭广播；回环和点对点接口会被跳过。
-  LAN 客户端外壳（`internal/desktopui.LAN`，供手机和
-  `FYOM_REMOTE=1` 使用）在服务器页面浏览同一服务。扫描只生成候选列表；
+  客户端外壳（`internal/desktopui.LAN`）在服务器页面浏览同一服务。
+  手机只使用保存的远程服务器；原生桌面外壳在同一页面内置
+  “本机”入口，由内嵌独立运行提供，默认从本机启动并记住上次选择；
+  本机保留完整管理能力，远程服务器仍为只读管理。`FYOM_REMOTE=1`
+  会让桌面启动时打开服务器列表，但不会移除本机入口；
+  `FYOM_DESKTOP_UI=web` 回退仍只运行本地独立壳。扫描只生成候选列表；
   必须由用户添加，并先探测正常的系统状态接口，成功后再保存并连接。
   Android 上由 `internal/discovery/mobileplugin` 在 Go 浏览期间持有
   Wi-Fi 组播锁。iOS 上使用 Network.framework Bonjour

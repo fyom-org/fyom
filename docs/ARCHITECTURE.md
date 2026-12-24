@@ -324,11 +324,17 @@ discovery: { enabled: true, name: "" }  # serve mode only; empty name = hostname
   id (migration 0032), and the display name (`discovery.name`, else the
   hostname). The desktop runtime is in-process and never advertises.
   `FYOM_DISCOVERY_ENABLED=false` disables the announcement; loopback
-  and point-to-point interfaces are skipped. The LAN client shell
-  (`internal/desktopui.LAN`, used by phones and `FYOM_REMOTE=1`)
-  browses the same service from the server page. A scan only builds a
-  candidate list; the user must add an entry, which probes the normal
-  status endpoint before saving and connecting. On Android the
+  and point-to-point interfaces are skipped. The client shell
+  (`internal/desktopui.LAN`) browses the same service from the server
+  page. Phones use it for saved remote servers only; the native desktop
+  shell uses the same page with a built-in "This device" entry backed
+  by the embedded standalone runtime, starts there by default, remembers
+  the last choice, and keeps local administration while remote servers
+  remain read-only. `FYOM_REMOTE=1` opens the desktop server list at
+  launch without removing the local entry; the `FYOM_DESKTOP_UI=web`
+  fallback remains standalone-only. A scan only builds a candidate
+  list; the user must add an entry, which probes the normal status
+  endpoint before saving and connecting. On Android the
   `internal/discovery/mobileplugin` package holds a Wi-Fi multicast
   lock while the Go browser runs. On iOS it uses Network.framework
   Bonjour (`NWBrowser`/`NWConnection`) instead of raw multicast sockets;
