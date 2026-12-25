@@ -994,10 +994,6 @@ func (a *App) openEmbedded(ctx *ui.Context, pb *playerBundle, playerSig *ui.Sign
 			StartTime: startAt,
 			Subtitles: subPaths,
 			Headers:   pb.headers,
-			// Some bundled desktop libmpv builds omit HTTPS support. Use
-			// the Go transport for public HTTPS; native TLS retains the
-			// per-server self-signed certificate exception.
-			NetworkAcceleration: pb.hasResolve && !a.server.SelfSignedTLS && strings.HasPrefix(pb.source, "https://"),
 		})
 	}
 	if err != nil {

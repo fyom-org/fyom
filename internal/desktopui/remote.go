@@ -33,8 +33,7 @@ func (r *remoteResolver) ResolvePlaybackSource(ctx context.Context, itemID strin
 }
 
 // ResolveSubtitleFiles downloads the item's external subtitles through
-// the authenticated API. Bundled libmpv builds may not support HTTPS,
-// so local sidecars work regardless of the media transport.
+// the authenticated API and keeps subtitle access on the client transport.
 func (r *remoteResolver) ResolveSubtitleFiles(ctx context.Context, itemID string) ([]client.SubtitleFile, error) {
 	subs, err := r.api.ListSubtitles(ctx, itemID)
 	if err != nil {
