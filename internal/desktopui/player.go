@@ -849,6 +849,22 @@ func (a *App) playerPage(id string) {
 
 	ui.Box().Style(s.Dynamic(a.playerStageStyle)).
 		OnPointerMove(func(_, _ float32) { poke() }).
+		OnScroll(func(ev ui.ScrollEvent) bool {
+			p := playerSig.Peek()
+			if p == nil || ev.DY == 0 || ev.Momentum {
+				return false
+			}
+			current := p.Snapshot().Volume
+			next := volumeForWheel(current, ev.DY)
+			if next == current {
+				return true
+			}
+			applyVolume(next)
+			showGesture("player.volume", strconv.Itoa(int(math.Round(next)))+"%")
+			hideGestureSoon()
+			poke()
+			return true
+		}).
 		Children(func() {
 			ui.Errored(a.errorBox(), func() {
 				ui.Loading(a.loadingBox(), func() {

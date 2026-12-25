@@ -125,6 +125,26 @@ func TestVolumeForDrag(t *testing.T) {
 	}
 }
 
+func TestVolumeForWheel(t *testing.T) {
+	for _, tc := range []struct {
+		start, want float64
+		dy          float32
+	}{
+		{50, 55, -40},
+		{50, 45, 40},
+		{50, 51, -8},
+		{95, 100, -40},
+		{5, 0, 40},
+		{50, 100, -400},
+		{50, 0, 400},
+		{50, 50, 0},
+	} {
+		if got := volumeForWheel(tc.start, tc.dy); got != tc.want {
+			t.Errorf("volumeForWheel(%v, dy=%v) = %v, want %v", tc.start, tc.dy, got, tc.want)
+		}
+	}
+}
+
 func TestBrightnessForDrag(t *testing.T) {
 	for _, tc := range []struct {
 		start, want float64

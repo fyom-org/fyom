@@ -131,6 +131,54 @@ func TestEmbeddedTouchGestures(t *testing.T) {
 	}
 }
 
+func TestEmbeddedMouseWheelAdjustsVolume(t *testing.T) {
+	requireEmbeddedPlayer(t)
+	dir := t.TempDir()
+	clip := filepath.Join(dir, "clip.mkv")
+	cmd := exec.Command("ffmpeg", "-y",
+		"-f", "lavfi", "-i", "testsrc=duration=10:size=640x360:rate=10",
+		"-f", "lavfi", "-i", "sine=frequency=440:duration=10",
+		"-map", "0:v", "-map", "1:a",
+		"-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+		clip)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Skipf("ffmpeg clip generation failed: %v\n%s", err, out)
+	}
+	app := silenceEmbeddedAudio(NewApp(&zeroProgressAPI{&fakeAPI{}}, &MemoryTokenStore{}))
+	players := &openedPlayers{}
+	app.onPlayerOpen = players.add
+	app.SetPlaybackResolver(fakeResolver{src: clip})
+	tt := ui.NewTester(app.View, 1100, 800)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/play/m1")
+	waitForTextReal(t, tt, "0:10", 30*time.Second)
+	player := players.last()
+	if player == nil {
+		t.Fatal("no embedded player")
+	}
+	waitVolume := func(want float64) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			if player.Snapshot().Volume == want {
+				return
+			}
+			tt.Frame()
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatalf("volume = %v, want %v", player.Snapshot().Volume, want)
+	}
+	if err := player.SetVolume(50); err != nil {
+		t.Fatal(err)
+	}
+	waitVolume(50)
+
+	tt.Scroll(ui.Point{X: 550, Y: 400}, 0, -40)
+	waitVolume(55)
+	tt.Scroll(ui.Point{X: 550, Y: 400}, 0, 40)
+	waitVolume(50)
+}
+
 // TestFullscreenTapsRevealThenToggle drives the real player in
 // fullscreen: one tap only reveals the controls, and a quick second tap
 // pauses playback.

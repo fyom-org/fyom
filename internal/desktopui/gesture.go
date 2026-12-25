@@ -114,6 +114,12 @@ func volumeForDrag(startVolume float64, startY, y float32) float64 {
 	return min(100, max(0, v))
 }
 
+// volumeForWheel maps vertical wheel or touchpad scrolling to a volume
+// percentage. Each 40 DIPs (one typical wheel notch) changes it by 5.
+func volumeForWheel(startVolume float64, dy float32) float64 {
+	return min(100, max(0, startVolume-float64(dy)/40*5))
+}
+
 // brightnessForDrag maps a vertical drag to brightness in
 // [minBrightness, 1], where 1 means no dimming.
 func brightnessForDrag(startBrightness float64, startY, y float32) float64 {
