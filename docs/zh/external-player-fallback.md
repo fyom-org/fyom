@@ -73,7 +73,7 @@ detail page / player page
 
 | 驱动 | 平台 | 检测方式 | 起始偏移 | 备注 |
 |---|---|---|---|---|
-| mpv | Linux/macOS/Windows | `LookPath("mpv")`，然后是常见路径（`/opt/homebrew/bin/mpv`、`/usr/local/bin/mpv`、`%ProgramFiles%\mpv\mpv.exe`） | `--start=+Ns` | 对于同目录的外挂文件另加 `--sub-auto=fuzzy` |
+| mpv | Linux/macOS/Windows | `LookPath("mpv")`，然后是常见路径（`/opt/homebrew/bin/mpv`、`/usr/local/bin/mpv`、`%ProgramFiles%\mpv\mpv.exe`） | `--start=N` | 对于同目录的外挂文件另加 `--sub-auto=fuzzy` |
 | VLC | Linux/Windows 命令行；macOS 通过 `open -a VLC --args` | `LookPath("vlc")` | `--start-time=N`（在 macOS 上尽力而为） | |
 | IINA | 仅 macOS | 存在 `/Applications/IINA.app` | 通过 `open -a IINA --args` 的 `--mpv-start=Ns` | 单实例语义由操作系统负责 |
 | 通用 opener | 全部 | `xdg-open` / `open` / `explorer.exe` | 不支持（在界面中标注） | 仅限本地路径目标；绝不用于 URL 目标 |

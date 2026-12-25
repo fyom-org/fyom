@@ -95,7 +95,7 @@ func TestLaunch_LocalConfiguredFakePlayer(t *testing.T) {
 		lines = strings.Split(strings.TrimSpace(string(data)), "\n")
 		return len(lines) > 0 && lines[len(lines)-1] == file
 	}, 5*time.Second, 10*time.Millisecond)
-	require.Contains(t, lines, "--start=+120s")
+	require.Contains(t, lines, "--start=120")
 	require.Contains(t, lines, "--sub-auto=fuzzy")
 	require.Contains(t, lines, "--")
 }
@@ -191,7 +191,7 @@ func TestBuildArgs(t *testing.T) {
 
 	mpv := &resolvedDriver{id: "mpv", kind: "mpv", binary: "mpv", startSupported: true}
 	require.Equal(t, []string{"--sub-auto=fuzzy", "--", "/media/movie.mkv"}, buildArgs(mpv, target, 0, nil))
-	require.Equal(t, []string{"--start=+90s", "--sub-auto=fuzzy", "--", "/media/movie.mkv"}, buildArgs(mpv, target, 90, nil))
+	require.Equal(t, []string{"--start=90", "--sub-auto=fuzzy", "--", "/media/movie.mkv"}, buildArgs(mpv, target, 90, nil))
 
 	vlc := &resolvedDriver{id: "vlc", kind: "vlc", binary: "vlc", startSupported: true}
 	require.Equal(t, []string{"--start-time=90", "--", "/media/movie.mkv"}, buildArgs(vlc, target, 90, nil))

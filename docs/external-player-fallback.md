@@ -138,7 +138,7 @@ stream URL** and **Open in another app** instead (see
 
 | Driver | Platforms | Detection | Start offset | Notes |
 |---|---|---|---|---|
-| mpv | Linux/macOS/Windows | `LookPath("mpv")`, then well-known paths (`/opt/homebrew/bin/mpv`, `/usr/local/bin/mpv`, `%ProgramFiles%\mpv\mpv.exe`) | `--start=+Ns` | Also `--sub-auto=fuzzy` for same-directory sidecars |
+| mpv | Linux/macOS/Windows | `LookPath("mpv")`, then well-known paths (`/opt/homebrew/bin/mpv`, `/usr/local/bin/mpv`, `%ProgramFiles%\mpv\mpv.exe`) | `--start=N` | Also `--sub-auto=fuzzy` for same-directory sidecars |
 | VLC | Linux/Windows CLI; macOS via `open -a VLC --args` | `LookPath("vlc")` | `--start-time=N` (best effort on macOS) | |
 | IINA | macOS only | `/Applications/IINA.app` present | `--mpv-start=Ns` via `open -a IINA --args` | Single-instance semantics belong to the OS |
 | Generic opener | all | `xdg-open` / `open` / `explorer.exe` | unsupported (labelled in UI) | Local path targets only; never URL targets |

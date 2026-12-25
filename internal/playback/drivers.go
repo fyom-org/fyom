@@ -211,7 +211,7 @@ func buildArgs(d *resolvedDriver, target LaunchTarget, position int, cfgArgs []s
 	switch d.kind {
 	case "mpv":
 		if position > 0 {
-			flags = append(flags, "--start=+"+strconv.Itoa(position)+"s")
+			flags = append(flags, "--start="+strconv.Itoa(position))
 		}
 		flags = append(flags, "--sub-auto=fuzzy")
 		if !substituted {

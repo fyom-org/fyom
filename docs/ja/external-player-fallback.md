@@ -75,7 +75,7 @@ detail page / player page
 
 | ドライバー | プラットフォーム | 検出 | 開始オフセット | 備考 |
 |---|---|---|---|---|
-| mpv | Linux/macOS/Windows | `LookPath("mpv")`、その後よく知られたパス（`/opt/homebrew/bin/mpv`、`/usr/local/bin/mpv`、`%ProgramFiles%\mpv\mpv.exe`） | `--start=+Ns` | 同一ディレクトリのサイドカーには `--sub-auto=fuzzy` も指定 |
+| mpv | Linux/macOS/Windows | `LookPath("mpv")`、その後よく知られたパス（`/opt/homebrew/bin/mpv`、`/usr/local/bin/mpv`、`%ProgramFiles%\mpv\mpv.exe`） | `--start=N` | 同一ディレクトリのサイドカーには `--sub-auto=fuzzy` も指定 |
 | VLC | Linux/Windows は CLI、macOS は `open -a VLC --args` | `LookPath("vlc")` | `--start-time=N`（macOS ではベストエフォート） | |
 | IINA | macOS のみ | `/Applications/IINA.app` が存在する | `open -a IINA --args` 経由の `--mpv-start=Ns` | 単一インスタンスのセマンティクスは OS に属します |
 | 汎用 opener | すべて | `xdg-open` / `open` / `explorer.exe` | 非対応（UI でラベル付け） | ローカルパスのターゲットのみ。URL ターゲットには決して使用しない |
