@@ -5,7 +5,7 @@
   bun,
   nodejs,
   fetchFromGitHub,
-  version ? "26.12.24",
+  version ? "26.12.25",
   # Named `source`, not `src`: callPackage would otherwise fill it from
   # the (renamed, throwing) nixpkgs `src` attribute.
   source ? null,
@@ -17,7 +17,7 @@ let
     owner = "fyom-org";
     repo = "fyom";
     rev = "v${version}";
-    hash = "sha256-8OINUBFpcFt0/TtZrEcZDbzgYJw1NgCP8Trz3+Rwr0I=";
+    hash = lib.fakeHash; # filled for the v26.12.25 tag below
   };
   effectiveSrc = if source != null then source else releasedSrc;
 
@@ -90,7 +90,7 @@ buildGoModule {
   inherit version;
   src = effectiveSrc;
 
-  vendorHash = "sha256-JI+CFmZ0awokHSZJ59Zl/jgnDJGXwKzhPvHWXx+vCbg=";
+  vendorHash = "sha256-S/pqilr1NKMDJBOYmNfljmOAPFrlxrW+Wx4kx2q/HX8=";
 
   # The Taskfile builds with CGO_ENABLED=0 (pure-Go SQLite via modernc).
   env.CGO_ENABLED = "0";
