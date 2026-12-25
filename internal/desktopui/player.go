@@ -468,6 +468,9 @@ func (a *App) playerPage(id string) {
 			_ = p.Close()
 			playerSig.Set(nil)
 		}
+		if pb := bundle.Peek(); pb != nil {
+			cleanupSubtitleFiles(pb.subtitles)
+		}
 	}
 	closeAll := func() {
 		closePlayer()

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/fyom-org/fyom/internal/client"
@@ -11,8 +13,8 @@ import (
 
 // remoteResolver resolves playback inside a LAN client. The server
 // exposes relative presigned stream URLs and bearer-authorized
-// subtitle URLs; libmpv needs absolute addresses, and subtitles need
-// the session token forwarded as a header.
+// subtitles; libmpv needs an absolute stream address, while subtitles
+// are downloaded locally through the authenticated API.
 type remoteResolver struct {
 	api *client.Client
 }
@@ -30,9 +32,9 @@ func (r *remoteResolver) ResolvePlaybackSource(ctx context.Context, itemID strin
 	return r.api.AbsoluteURL(stream), nil
 }
 
-// ResolveSubtitleFiles lists the item's external subtitles as absolute
-// URLs. The list endpoint requires the session token; the player sends
-// it when the stream is served by the same host (see AuthHeaders).
+// ResolveSubtitleFiles downloads the item's external subtitles through
+// the authenticated API. Bundled libmpv builds may not support HTTPS,
+// so local sidecars work regardless of the media transport.
 func (r *remoteResolver) ResolveSubtitleFiles(ctx context.Context, itemID string) ([]client.SubtitleFile, error) {
 	subs, err := r.api.ListSubtitles(ctx, itemID)
 	if err != nil {
@@ -40,13 +42,39 @@ func (r *remoteResolver) ResolveSubtitleFiles(ctx context.Context, itemID string
 	}
 	out := make([]client.SubtitleFile, 0, len(subs))
 	for _, sub := range subs {
+		f, err := os.CreateTemp("", "fyom-subtitle-*"+filepath.Ext(sub.FileName))
+		if err != nil {
+			cleanupSubtitleFiles(out)
+			return nil, err
+		}
+		path := f.Name()
+		if err := r.api.DownloadSubtitle(ctx, itemID, sub.Index, f); err != nil {
+			_ = f.Close()
+			_ = os.Remove(path)
+			cleanupSubtitleFiles(out)
+			return nil, err
+		}
+		if err := f.Close(); err != nil {
+			_ = os.Remove(path)
+			cleanupSubtitleFiles(out)
+			return nil, err
+		}
 		out = append(out, client.SubtitleFile{
-			Path:     r.api.SubtitleURL(itemID, sub.Index),
-			Language: sub.Language,
-			Default:  sub.Default,
+			Path:      path,
+			Language:  sub.Language,
+			Default:   sub.Default,
+			Temporary: true,
 		})
 	}
 	return out, nil
+}
+
+func cleanupSubtitleFiles(subs []client.SubtitleFile) {
+	for _, sub := range subs {
+		if sub.Temporary {
+			_ = os.Remove(sub.Path)
+		}
+	}
 }
 
 // AuthHeaders returns the headers libmpv must send for a source. Only

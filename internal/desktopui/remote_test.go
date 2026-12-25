@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -32,7 +33,14 @@ func TestRemoteResolverSubtitlesAndHeaders(t *testing.T) {
 			_, _ = w.Write([]byte(`{"error":{"code":"unauthorized"}}`))
 			return
 		}
-		_, _ = w.Write([]byte(`{"data":{"subtitles":[{"index":0,"file_name":"Film.en.srt","language":"en","default":true}]}}`))
+		switch r.URL.Path {
+		case "/api/v1/media/m1/subtitles":
+			_, _ = w.Write([]byte(`{"data":{"subtitles":[{"index":0,"file_name":"Film.en.srt","language":"en","default":true}]}}`))
+		case "/api/v1/media/m1/subtitles/0":
+			_, _ = w.Write([]byte("1\n00:00:00,000 --> 00:00:01,000\nHello\n"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
 	}))
 	defer ts.Close()
 
@@ -50,9 +58,20 @@ func TestRemoteResolverSubtitlesAndHeaders(t *testing.T) {
 	if len(subs) != 1 {
 		t.Fatalf("subtitles = %+v", subs)
 	}
-	want := ts.URL + "/api/v1/media/m1/subtitles/0"
-	if subs[0].Path != want || subs[0].Language != "en" || !subs[0].Default {
-		t.Fatalf("subtitle = %+v, want path %q", subs[0], want)
+	defer cleanupSubtitleFiles(subs)
+	if !subs[0].Temporary || subs[0].Language != "en" || !subs[0].Default {
+		t.Fatalf("subtitle = %+v", subs[0])
+	}
+	data, err := os.ReadFile(subs[0].Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "Hello") {
+		t.Fatalf("subtitle contents = %q", data)
+	}
+	cleanupSubtitleFiles(subs)
+	if _, err := os.Stat(subs[0].Path); !os.IsNotExist(err) {
+		t.Fatalf("temporary subtitle still exists after cleanup: %v", err)
 	}
 
 	// The token goes to the configured server only.

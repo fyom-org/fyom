@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -37,6 +38,20 @@ func (c *Client) ListSubtitles(ctx context.Context, id string) ([]Subtitle, erro
 // SubtitleURL is the absolute URL of an external subtitle sidecar.
 func (c *Client) SubtitleURL(id string, index int) string {
 	return c.AbsoluteURL(fmt.Sprintf("/api/v1/media/%s/subtitles/%d", url.PathEscape(id), index))
+}
+
+// DownloadSubtitle writes an authenticated external subtitle sidecar to dst.
+func (c *Client) DownloadSubtitle(ctx context.Context, id string, index int, dst io.Writer) error {
+	resp, err := c.request(ctx, http.MethodGet, c.SubtitleURL(id, index), nil, true)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode/100 != 2 {
+		return &APIError{Status: resp.StatusCode, Message: "subtitle download failed"}
+	}
+	_, err = io.Copy(dst, resp.Body)
+	return err
 }
 
 // AbsoluteURL makes a server-relative URL absolute against the server
