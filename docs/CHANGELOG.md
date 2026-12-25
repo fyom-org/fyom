@@ -8,6 +8,9 @@ do not promise stability.
 
 ## [Unreleased]
 
+### Added
+- Desktop (native UI): scrolling over the player adjusts the volume.
+
 ### Changed
 - MyGo (native desktop/mobile UI) is upgraded to `v1.0.0-beta.16`.
 - Runtime: bundled libmpv is updated to `v0.42.0-r2-fyom`, including
