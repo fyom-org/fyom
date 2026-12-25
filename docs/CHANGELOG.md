@@ -8,6 +8,10 @@ do not promise stability.
 
 ## [Unreleased]
 
+### Changed
+- Runtime: bundled libmpv is updated to `v0.42.0-r2-fyom`, including
+  native Linux HTTPS support.
+
 ### Fixed
 - Desktop (native UI): remote HTTPS media uses libmpv's native transport
   without a Go bridge. Remote subtitles use the authenticated API, and
