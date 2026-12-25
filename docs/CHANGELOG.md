@@ -8,6 +8,8 @@ do not promise stability.
 
 ## [Unreleased]
 
+## [v26.12.25] - 2026-12-25
+
 ### Added
 - Desktop (native UI): scrolling over the player adjusts the volume.
 

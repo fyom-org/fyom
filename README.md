@@ -15,9 +15,10 @@
 
 ---
 
-> ✅ **First Formal Release**
+> ✅ **Current Release**
 >
-> fyom `v26.12.24` is the first formal release, published on 2026-12-24.
+> fyom `v26.12.25` is the latest release, published on 2026-12-25.
+> The first formal release was `v26.12.24` (2026-12-24).
 >
 > Core features are working; expect rough edges, breaking changes, and missing polish as development continues.
 >
@@ -96,6 +97,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 - Liberika (WASM) in-browser player: raw MKV via FFmpeg WASM demux + WebCodecs decode, ASS subtitles/fonts via libass (serve/browser modes); pitch-preserving trick-play rates via SoundTouch tempo in the worker (`@fyom-org/liberika-web`, the fyom-org fork build of liberika)
 - Episode binge flow: player auto-advances to the next episode on end, with prev/next episode buttons in both the player controls and the episode detail page
 - Touch gestures on the player canvas: a horizontal swipe seeks (preview while dragging, committed on release), left-half vertical swipe adjusts brightness (dimming overlay), right-half adjusts volume, long-press temporarily boosts playback speed; fullscreen on handhelds hides the system bars, locks landscape, runs the video under the cutout and carries over to the next episode
+- Mouse wheel or touchpad scrolling over the desktop player adjusts the volume
 - Desktop playback: the native desktop UI plays local files and streamed (S3) sources in the built-in libmpv-based player (subtitle/audio track selection, chapters, resume write-back) and can open any item in a detected external player (mpv/VLC-class) with the saved resume position instead; the `FYOM_DESKTOP_UI=web` shell falls back to the external player when its WebView lacks WebCodecs (e.g. Linux WebKitGTK) or the codec is unsupported — desktop runtime only, never launched by a server host
 - Capability probe (Worker + OffscreenCanvas) diagnoses in-page playback support up front instead of failing mid-stream
 - Presigned URLs (HMAC-SHA256, path-bound signatures) — works with S3, local disk, CDN
