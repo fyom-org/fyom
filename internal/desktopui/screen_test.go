@@ -161,6 +161,39 @@ func TestPlayerStageBleedsUnderTheInsetsInFullscreen(t *testing.T) {
 	}
 }
 
+func TestPlayerCursorAutoHidesOnDesktop(t *testing.T) {
+	app := newTestApp()
+	chrome := ui.NewSignal(true)
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Size(s.Fill), app.playerCursorStyle(chrome)).
+			OnPointerMove(func(_, _ float32) { chrome.Set(true) })
+	}, 800, 600)
+	defer tt.Close()
+
+	tt.MoveTo(ui.Point{X: 400, Y: 300})
+	if got := tt.Cursor(); got != s.CursorDefault {
+		t.Fatalf("visible chrome cursor = %v, want default", got)
+	}
+
+	chrome.Set(false)
+	tt.Frame()
+	if got := tt.Cursor(); got != s.CursorNone {
+		t.Fatalf("hidden chrome cursor = %v, want none", got)
+	}
+
+	tt.MoveTo(ui.Point{X: 401, Y: 300})
+	if got := tt.Cursor(); got != s.CursorDefault {
+		t.Fatalf("cursor after mouse movement = %v, want default", got)
+	}
+
+	app.screen.phone = true
+	chrome.Set(false)
+	tt.Frame()
+	if got := tt.Cursor(); got != s.CursorDefault {
+		t.Fatalf("mobile cursor = %v, want default", got)
+	}
+}
+
 func TestPlayerInsetFollowsFullscreen(t *testing.T) {
 	app := newTestApp()
 	var got float32

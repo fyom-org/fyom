@@ -387,6 +387,17 @@ func volumeIsHigh(v float64) bool {
 
 const hideChromeTicks = 10
 
+// playerCursorStyle hides the desktop pointer with the playback chrome.
+// Moving over the stage pokes the chrome visible again, restoring it.
+func (a *App) playerCursorStyle(chrome *ui.Signal[bool]) s.Attr {
+	return s.Cursor(func() s.CursorShape {
+		if !a.screen.phone && !chrome.Get() {
+			return s.CursorNone
+		}
+		return s.CursorDefault
+	})
+}
+
 // longPressSpeed is how long the primary button (or a finger) holds
 // the stage still before playback speeds up while it is held.
 const longPressSpeed = 450 * time.Millisecond
@@ -877,7 +888,7 @@ func (a *App) playerPage(id string) {
 		closeAll()
 	})
 
-	ui.Box().Style(s.Dynamic(a.playerStageStyle)).
+	ui.Box().Style(s.Dynamic(a.playerStageStyle), a.playerCursorStyle(chromeSig)).
 		OnPointerMove(func(_, _ float32) { poke() }).
 		OnScroll(func(ev ui.ScrollEvent) bool {
 			p := playerSig.Peek()
