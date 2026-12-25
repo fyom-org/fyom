@@ -862,7 +862,7 @@ func (a *App) playerPage(id string) {
 						if p == nil && loadErr.Peek() == "" && !attempted {
 							attempted = true
 							ctx.Post(func() {
-								a.openEmbedded(pb, playerSig, snapSig, loadErr, volSig, subSel, audSel)
+								a.openEmbedded(ctx, pb, playerSig, snapSig, loadErr, volSig, subSel, audSel)
 							})
 						}
 						if p == nil {
@@ -941,7 +941,7 @@ func (a *App) playerPage(id string) {
 		})
 }
 
-func (a *App) openEmbedded(pb *playerBundle, playerSig *ui.Signal[*mpvplayer.Player], snapSig *ui.Signal[*mpvplayer.Snapshot], loadErr *ui.Signal[string], volSig *ui.Signal[float64], subSel, audSel *ui.Signal[string]) {
+func (a *App) openEmbedded(ctx *ui.Context, pb *playerBundle, playerSig *ui.Signal[*mpvplayer.Player], snapSig *ui.Signal[*mpvplayer.Snapshot], loadErr *ui.Signal[string], volSig *ui.Signal[float64], subSel, audSel *ui.Signal[string]) {
 	if !pb.embedded {
 		loadErr.Set(a.T("player.localNote"))
 		return
@@ -957,10 +957,24 @@ func (a *App) openEmbedded(pb *playerBundle, playerSig *ui.Signal[*mpvplayer.Pla
 			audioLangs = append([]string{origin}, audioLangs...)
 		}
 	}
+	var p *mpvplayer.Player
 	playerOpts := mpvplayer.Options{
 		PreferredAudioLangs: audioLangs,
 		PreferredSubLangs:   subLangs,
 		AudioOutput:         a.playerAudioOutput,
+	}
+	playerOpts.OnEndFile = func(err error) {
+		if err == nil {
+			return
+		}
+		ctx.Post(func() {
+			if p == nil || playerSig.Peek() != p {
+				return
+			}
+			_ = p.Close()
+			playerSig.Set(nil)
+			loadErr.Set(err.Error())
+		})
 	}
 	if pb.hasResolve {
 		// Suppress mpv fuzzy external loading (it pulls in other
@@ -976,7 +990,15 @@ func (a *App) openEmbedded(pb *playerBundle, playerSig *ui.Signal[*mpvplayer.Pla
 		for _, sub := range pb.subtitles {
 			subPaths = append(subPaths, sub.Path)
 		}
-		err = p.Open(pb.source, mpvplayer.OpenOptions{StartTime: startAt, Subtitles: subPaths, Headers: pb.headers})
+		err = p.Open(pb.source, mpvplayer.OpenOptions{
+			StartTime: startAt,
+			Subtitles: subPaths,
+			Headers:   pb.headers,
+			// Some bundled desktop libmpv builds omit HTTPS support. Use
+			// the Go transport for public HTTPS; native TLS retains the
+			// per-server self-signed certificate exception.
+			NetworkAcceleration: pb.hasResolve && !a.server.SelfSignedTLS && strings.HasPrefix(pb.source, "https://"),
+		})
 	}
 	if err != nil {
 		if p != nil {

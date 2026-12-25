@@ -3,6 +3,8 @@ package desktopui
 import (
 	"context"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -155,6 +157,21 @@ func TestEmbeddedArrowHoldBoostsNotSeeks(t *testing.T) {
 	waitSnap("a press after a hold still steps back 5s", func(s mpvplayer.Snapshot) bool {
 		return s.Position < presses-4*time.Second
 	})
+}
+
+func TestPlayerAsyncOpenErrorShowsFallback(t *testing.T) {
+	requireEmbeddedPlayer(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+
+	app := silenceEmbeddedAudio(newTestApp())
+	app.SetPlaybackResolver(fakeResolver{src: srv.URL + "/missing.mkv"})
+	tt := ui.NewTester(app.View, 1000, 760)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/play/m1")
+	waitForTextReal(t, tt, "loading failed", 10*time.Second)
 }
 
 // requireEmbeddedPlayer skips the test when ffmpeg or libmpv is
