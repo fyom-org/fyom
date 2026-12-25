@@ -8,6 +8,19 @@ do not promise stability.
 
 ## [Unreleased]
 
+### Added
+- Desktop (native UI): the mouse pointer hides with the playback controls
+  after an idle period and reappears when the mouse moves.
+
+### Fixed
+- Desktop (native UI): external subtitle labels match the web player,
+  including language, title, default/forced/hearing-impaired flags and the
+  original filename fallback instead of temporary download paths.
+- Desktop (native UI): **Play with external player** now launches remote
+  media on the client using its presigned URL and saved position. Local
+  playback with mpv no longer fails on resume because of an invalid start
+  offset.
+
 ## [v26.12.25] - 2026-12-25
 
 ### Added
