@@ -8,6 +8,12 @@ do not promise stability.
 
 ## [Unreleased]
 
+### Fixed
+- Desktop (native UI): remote HTTPS media now plays with bundled libmpv
+  builds that lack an HTTPS protocol handler. Remote subtitles use the
+  authenticated API, and asynchronous player-open failures are shown
+  instead of leaving playback stuck at 0:00.
+
 ## [v26.12.24] - 2026-12-24
 
 ### Added
