@@ -35,7 +35,7 @@ func TestRemoteResolverSubtitlesAndHeaders(t *testing.T) {
 		}
 		switch r.URL.Path {
 		case "/api/v1/media/m1/subtitles":
-			_, _ = w.Write([]byte(`{"data":{"subtitles":[{"index":0,"file_name":"Film.en.srt","language":"en","default":true}]}}`))
+			_, _ = w.Write([]byte(`{"data":{"subtitles":[{"index":0,"file_name":"Film.en.[Group].srt","language":"en","title":"[Group]","default":true,"forced":true,"hearing_impaired":true}]}}`))
 		case "/api/v1/media/m1/subtitles/0":
 			_, _ = w.Write([]byte("1\n00:00:00,000 --> 00:00:01,000\nHello\n"))
 		default:
@@ -59,7 +59,7 @@ func TestRemoteResolverSubtitlesAndHeaders(t *testing.T) {
 		t.Fatalf("subtitles = %+v", subs)
 	}
 	defer cleanupSubtitleFiles(subs)
-	if !subs[0].Temporary || subs[0].Language != "en" || !subs[0].Default {
+	if !subs[0].Temporary || subs[0].FileName != "Film.en.[Group].srt" || subs[0].Language != "en" || subs[0].Title != "[Group]" || !subs[0].Default || !subs[0].Forced || !subs[0].HearingImpaired {
 		t.Fatalf("subtitle = %+v", subs[0])
 	}
 	data, err := os.ReadFile(subs[0].Path)

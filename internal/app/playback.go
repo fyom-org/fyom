@@ -96,7 +96,15 @@ func (r *DesktopRuntime) ResolveSubtitleFiles(ctx context.Context, itemID string
 	out := make([]client.SubtitleFile, 0, len(subs))
 	seen := make(map[string]bool, len(subs))
 	for _, sub := range subs {
-		out = append(out, client.SubtitleFile{Path: sub.Path, Language: sub.Language, Default: sub.Default})
+		out = append(out, client.SubtitleFile{
+			Path:            sub.Path,
+			FileName:        sub.FileName,
+			Language:        sub.Language,
+			Title:           sub.Title,
+			Default:         sub.Default,
+			Forced:          sub.Forced,
+			HearingImpaired: sub.HearingImpaired,
+		})
 		seen[sub.Path] = true
 	}
 	entries, err := os.ReadDir(dir)

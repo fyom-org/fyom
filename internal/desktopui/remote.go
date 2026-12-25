@@ -59,10 +59,14 @@ func (r *remoteResolver) ResolveSubtitleFiles(ctx context.Context, itemID string
 			return nil, err
 		}
 		out = append(out, client.SubtitleFile{
-			Path:      path,
-			Language:  sub.Language,
-			Default:   sub.Default,
-			Temporary: true,
+			Path:            path,
+			FileName:        sub.FileName,
+			Language:        sub.Language,
+			Title:           sub.Title,
+			Default:         sub.Default,
+			Forced:          sub.Forced,
+			HearingImpaired: sub.HearingImpaired,
+			Temporary:       true,
 		})
 	}
 	return out, nil

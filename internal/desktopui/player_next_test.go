@@ -252,6 +252,22 @@ func TestPickDefaultEmbeddedSubtitleID(t *testing.T) {
 	assert.False(t, ok)
 }
 
+func TestExternalSubtitleLabelMatchesWeb(t *testing.T) {
+	app := newTestApp()
+	sub := client.SubtitleFile{
+		Path:            "/tmp/fyom-subtitle-random.ass",
+		FileName:        "Film.zh.[Group].default.forced.sdh.ass",
+		Language:        "zh",
+		Title:           "[Group]",
+		Default:         true,
+		Forced:          true,
+		HearingImpaired: true,
+	}
+	assert.Equal(t, "zh · [Group] · Default · Forced · Hearing impaired", app.externalSubtitleLabel(sub))
+	assert.Equal(t, "Film.srt", app.externalSubtitleLabel(client.SubtitleFile{FileName: "Film.srt"}))
+	assert.Equal(t, "Film.sup", app.externalSubtitleLabel(client.SubtitleFile{Path: "/media/Film.sup"}))
+}
+
 func TestPickDefaultAudioID(t *testing.T) {
 	aud := func(id int64, lang string, def bool) mpvplayer.Track {
 		return mpvplayer.Track{ID: id, Type: mpvplayer.TrackAudio, Lang: lang, Default: def}

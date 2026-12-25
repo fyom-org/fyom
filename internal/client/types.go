@@ -61,10 +61,14 @@ type OIDCConfig struct {
 // SubtitleFile is one external subtitle sidecar resolved for the
 // embedded desktop player (path stays inside the desktop process).
 type SubtitleFile struct {
-	Path      string
-	Language  string
-	Default   bool
-	Temporary bool // Path is a downloaded temp file owned by the playback page.
+	Path            string
+	FileName        string
+	Language        string
+	Title           string
+	Default         bool
+	Forced          bool
+	HearingImpaired bool
+	Temporary       bool // Path is a downloaded temp file owned by the playback page.
 }
 
 // NativeOIDCStart mirrors POST /api/v1/auth/oidc/native/start.

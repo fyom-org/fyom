@@ -50,6 +50,20 @@ func TestResolvePlaybackSourceLocal(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, want, src)
 
+	sidecar := filepath.Join(dir, "clip.zh.[Group].default.forced.sdh.ass")
+	require.NoError(t, os.WriteFile(sidecar, []byte("fake"), 0o644))
+	subs, err := rt.ResolveSubtitleFiles(ctx, "m1")
+	require.NoError(t, err)
+	assert.Equal(t, []client.SubtitleFile{{
+		Path:            sidecar,
+		FileName:        "clip.zh.[Group].default.forced.sdh.ass",
+		Language:        "zh",
+		Title:           "[Group]",
+		Default:         true,
+		Forced:          true,
+		HearingImpaired: true,
+	}}, subs)
+
 	_, err = rt.ResolvePlaybackSource(ctx, "m2")
 	assert.True(t, playback.IsFileNotFound(err), "err=%v", err)
 

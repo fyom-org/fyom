@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -256,6 +257,35 @@ func trackLabel(t mpvplayer.Track) string {
 		name += " · " + t.Codec
 	}
 	return name
+}
+
+// externalSubtitleLabel mirrors the web player's sidecar labels. The
+// original file name is only a fallback; a downloaded temporary path
+// must never become the user-visible track name.
+func (a *App) externalSubtitleLabel(sub client.SubtitleFile) string {
+	parts := make([]string, 0, 5)
+	if sub.Language != "" {
+		parts = append(parts, sub.Language)
+	}
+	if sub.Title != "" {
+		parts = append(parts, sub.Title)
+	}
+	if sub.Default {
+		parts = append(parts, a.T("player.subtitleDefault"))
+	}
+	if sub.Forced {
+		parts = append(parts, a.T("player.subtitleForced"))
+	}
+	if sub.HearingImpaired {
+		parts = append(parts, a.T("player.subtitleHearingImpaired"))
+	}
+	if len(parts) != 0 {
+		return strings.Join(parts, " · ")
+	}
+	if sub.FileName != "" {
+		return sub.FileName
+	}
+	return filepath.Base(sub.Path)
 }
 
 // --- Icons (24x24 stroke SVGs, painted in current text color) ---
@@ -949,7 +979,7 @@ func (a *App) playerPage(id string) {
 						ui.Box().Style(s.Size(s.Fill)).Children(func() {
 							mpvplayer.View(p).Style(s.Size(s.Fill))
 							ui.Box().Style(s.Position(s.Absolute), s.Size(s.Fill)).OnPointer(stagePointer)
-							a.embeddedControls(p, snapSig, chromeSig, boostSig, brightnessSig, gestureLabel, gestureValue, durationSig, tracksSig, seekSig, volSig, subSel, audSel, chapterSel, speedSel, aspectSel, &subManual, &audManual, &chapterManual, &speedManual, togglePlay, toggleFs, closeAll, external, copyURL, shareURL, poke, pb.detail.item.Title, a.metaLine(pb.detail.item))
+							a.embeddedControls(p, snapSig, chromeSig, boostSig, brightnessSig, gestureLabel, gestureValue, durationSig, tracksSig, seekSig, volSig, subSel, audSel, chapterSel, speedSel, aspectSel, &subManual, &audManual, &chapterManual, &speedManual, togglePlay, toggleFs, closeAll, external, copyURL, shareURL, poke, pb.detail.item.Title, a.metaLine(pb.detail.item), pb.subtitles)
 						})
 					})
 				})
@@ -1254,7 +1284,7 @@ func (a *App) playerAspectSelect(p *mpvplayer.Player, aspectSel *ui.Signal[strin
 	})
 }
 
-func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplayer.Snapshot], chromeSig *ui.Signal[bool], boostSig *ui.Signal[float64], brightnessSig *ui.Signal[float64], gestureLabel, gestureValue *ui.Signal[string], durationSig *ui.Signal[float64], tracksSig *ui.Signal[string], seekSig, volSig *ui.Signal[float64], subSel, audSel, chapterSel, speedSel, aspectSel *ui.Signal[string], subManual, audManual, chapterManual, speedManual *bool, togglePlay, toggleFs, closeAll, external, copyURL, shareURL, poke func(), title, meta string) {
+func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplayer.Snapshot], chromeSig *ui.Signal[bool], boostSig *ui.Signal[float64], brightnessSig *ui.Signal[float64], gestureLabel, gestureValue *ui.Signal[string], durationSig *ui.Signal[float64], tracksSig *ui.Signal[string], seekSig, volSig *ui.Signal[float64], subSel, audSel, chapterSel, speedSel, aspectSel *ui.Signal[string], subManual, audManual, chapterManual, speedManual *bool, togglePlay, toggleFs, closeAll, external, copyURL, shareURL, poke func(), title, meta string, subtitles []client.SubtitleFile) {
 	snapOf := func() mpvplayer.Snapshot {
 		if sp := snapSig.Get(); sp != nil {
 			return *sp
@@ -1448,7 +1478,7 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 					poke()
 				})
 				a.playerAspectSelect(p, aspectSel, poke)
-				a.playerTrackSelects(p, snapSig, tracksSig, subSel, audSel, chapterSel, subManual, audManual, chapterManual, poke)
+				a.playerTrackSelects(p, snapSig, tracksSig, subSel, audSel, chapterSel, subManual, audManual, chapterManual, subtitles, poke)
 				// A phone has no server-side players to reach (a wide
 				// tablet shows this panel, not the sheet).
 				if a.phone() {
@@ -1565,7 +1595,7 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 					})
 					a.playerAspectSelect(p, aspectSel, poke)
 					ui.Dynamic(func() {
-						a.playerTrackSelects(p, snapSig, tracksSig, subSel, audSel, chapterSel, subManual, audManual, chapterManual, poke)
+						a.playerTrackSelects(p, snapSig, tracksSig, subSel, audSel, chapterSel, subManual, audManual, chapterManual, subtitles, poke)
 					})
 					// A phone cannot reach the server's players; it hands
 					// the address to an app on the phone instead.
@@ -1652,7 +1682,7 @@ func (a *App) shareStreamURL(id string) {
 
 // playerTrackSelects shows the subtitle, audio and chapter selectors,
 // rebuilt as the tracks arrive. It must run inside a Dynamic.
-func (a *App) playerTrackSelects(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplayer.Snapshot], tracksSig *ui.Signal[string], subSel, audSel, chapterSel *ui.Signal[string], subManual, audManual, chapterManual *bool, poke func()) {
+func (a *App) playerTrackSelects(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplayer.Snapshot], tracksSig *ui.Signal[string], subSel, audSel, chapterSel *ui.Signal[string], subManual, audManual, chapterManual *bool, subtitles []client.SubtitleFile, poke func()) {
 	tracksSig.Get()
 	snap := mpvplayer.Snapshot{}
 	if sp := snapSig.Peek(); sp != nil {
@@ -1669,6 +1699,10 @@ func (a *App) playerTrackSelects(p *mpvplayer.Player, snapSig *ui.Signal[*mpvpla
 		}
 	}
 	if len(subs) != 0 {
+		subtitlesByPath := make(map[string]client.SubtitleFile, len(subtitles))
+		for _, sub := range subtitles {
+			subtitlesByPath[sub.Path] = sub
+		}
 		options := make([]string, 0, 1+len(subs))
 		options = append(options, "-1")
 		for _, t := range subs {
@@ -1680,6 +1714,9 @@ func (a *App) playerTrackSelects(p *mpvplayer.Player, snapSig *ui.Signal[*mpvpla
 			}
 			for _, t := range subs {
 				if strconv.FormatInt(t.ID, 10) == v {
+					if sub, ok := subtitlesByPath[t.ExternalFilename]; t.External && ok {
+						return a.externalSubtitleLabel(sub)
+					}
 					return trackLabel(t)
 				}
 			}

@@ -11,12 +11,14 @@ import (
 
 // Subtitle is one external subtitle sidecar listed by the server.
 type Subtitle struct {
-	Index    int    `json:"index"`
-	FileName string `json:"file_name"`
-	Language string `json:"language,omitempty"`
-	Format   string `json:"format,omitempty"`
-	Default  bool   `json:"default,omitempty"`
-	Forced   bool   `json:"forced,omitempty"`
+	Index           int    `json:"index"`
+	FileName        string `json:"file_name"`
+	Language        string `json:"language,omitempty"`
+	Title           string `json:"title,omitempty"`
+	Format          string `json:"format,omitempty"`
+	Default         bool   `json:"default,omitempty"`
+	Forced          bool   `json:"forced,omitempty"`
+	HearingImpaired bool   `json:"hearing_impaired,omitempty"`
 }
 
 // ListSubtitles fetches the external subtitles recognized for an item.
