@@ -821,8 +821,7 @@ func (a *App) playerPage(id string) {
 	})
 	external := func() {
 		a.mutate(func() error {
-			_, err := a.api.ExternalPlay(context.Background(), id, "")
-			return err
+			return a.externalPlay(context.Background(), id)
 		}, func(err error) {
 			if err != nil {
 				a.toast(a.errText(err))

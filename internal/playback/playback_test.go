@@ -100,6 +100,21 @@ func TestLaunch_LocalConfiguredFakePlayer(t *testing.T) {
 	require.Contains(t, lines, "--")
 }
 
+func TestLaunchResolvedURL(t *testing.T) {
+	argvFile := filepath.Join(t.TempDir(), "argv.txt")
+	script := writeFakePlayer(t, t.TempDir(), argvFile)
+	svc, _ := newPlaybackTestService(t, Config{Command: script})
+	target := LaunchTarget{Kind: TargetURL, Value: "https://media.example/movie.mkv?sig=x"}
+
+	result, err := svc.LaunchResolved(target, "", 120)
+	require.NoError(t, err)
+	require.Equal(t, 120, result.Position)
+	require.Eventually(t, func() bool {
+		data, readErr := os.ReadFile(argvFile)
+		return readErr == nil && strings.Contains(string(data), target.Value)
+	}, 5*time.Second, 10*time.Millisecond)
+}
+
 func TestLaunch_PathOutsideRootsDenied(t *testing.T) {
 	root := t.TempDir()
 	outside := filepath.Join(t.TempDir(), "evil.mkv")

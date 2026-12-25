@@ -3,12 +3,14 @@ package desktopui
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/fyom-org/fyom/internal/client"
+	"github.com/fyom-org/fyom/internal/playback"
 )
 
 // remoteResolver resolves playback inside a LAN client. The server
@@ -16,7 +18,8 @@ import (
 // subtitles; libmpv needs an absolute stream address, while subtitles
 // are downloaded locally through the authenticated API.
 type remoteResolver struct {
-	api *client.Client
+	api            *client.Client
+	launchResolved func(target playback.LaunchTarget, position int) error
 }
 
 // ResolvePlaybackSource returns the absolute stream URL of an item.
@@ -30,6 +33,32 @@ func (r *remoteResolver) ResolvePlaybackSource(ctx context.Context, itemID strin
 		return "", fmt.Errorf("no playable source for this item")
 	}
 	return r.api.AbsoluteURL(stream), nil
+}
+
+// LaunchExternal starts a player on the desktop client for a remote
+// item. The server only resolves the presigned URL and saved position;
+// its host-only external-play endpoint is deliberately not called.
+func (r *remoteResolver) LaunchExternal(ctx context.Context, itemID string) error {
+	source, err := r.ResolvePlaybackSource(ctx, itemID)
+	if err != nil {
+		return err
+	}
+	position := 0
+	if progress, err := r.api.GetProgress(ctx, itemID); err == nil && progress != nil && !progress.Finished {
+		position = progress.Position
+	}
+	target := playback.LaunchTarget{Kind: playback.TargetURL, Value: source}
+	if r.launchResolved != nil {
+		return r.launchResolved(target, position)
+	}
+	_, err = playback.NewService(playback.Config{}, nil, nil, nil).LaunchResolved(target, "", position)
+	if playback.IsPlayerNotFound(err) {
+		return &client.APIError{Status: http.StatusServiceUnavailable, Code: "playback_player_not_found"}
+	}
+	if playback.IsLaunchFailed(err) {
+		return &client.APIError{Status: http.StatusInternalServerError, Code: "playback_launch_failed"}
+	}
+	return err
 }
 
 // ResolveSubtitleFiles downloads the item's external subtitles through

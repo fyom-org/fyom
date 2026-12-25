@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/fyom-org/fyom/internal/client"
+	"github.com/fyom-org/fyom/internal/playback"
 )
 
 func TestClientAbsoluteURL(t *testing.T) {
@@ -21,6 +22,63 @@ func TestClientAbsoluteURL(t *testing.T) {
 	}
 	if got := remote.AbsoluteURL("https://s3.example/x?signature=1"); got != "https://s3.example/x?signature=1" {
 		t.Fatalf("absolute = %q", got)
+	}
+}
+
+func TestRemoteResolverLaunchesOnDesktop(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/library/m1":
+			_, _ = w.Write([]byte(`{"data":{"id":"m1","type":"movie","stream_url":"/api/v1/media/m1/stream?token=abc"}}`))
+		case "/api/v1/media/m1/progress":
+			_, _ = w.Write([]byte(`{"data":{"position":42,"duration":600}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer ts.Close()
+
+	resolver := &remoteResolver{api: client.New(ts.URL)}
+	var gotTarget playback.LaunchTarget
+	gotPosition := -1
+	resolver.launchResolved = func(target playback.LaunchTarget, position int) error {
+		gotTarget = target
+		gotPosition = position
+		return nil
+	}
+	if err := resolver.LaunchExternal(context.Background(), "m1"); err != nil {
+		t.Fatal(err)
+	}
+	if gotTarget.Kind != playback.TargetURL || gotTarget.Value != ts.URL+"/api/v1/media/m1/stream?token=abc" {
+		t.Fatalf("launch target = %+v", gotTarget)
+	}
+	if gotPosition != 42 {
+		t.Fatalf("launch position = %d, want 42", gotPosition)
+	}
+}
+
+type recordingExternalResolver struct {
+	fakeResolver
+	itemID string
+}
+
+func (r *recordingExternalResolver) LaunchExternal(_ context.Context, itemID string) error {
+	r.itemID = itemID
+	return nil
+}
+
+func TestRemoteAppExternalPlayUsesLocalResolver(t *testing.T) {
+	api := &fakeAPI{}
+	resolver := &recordingExternalResolver{}
+	app := newLANApp(api, &MemoryTokenStore{}, Server{ID: "s1", URL: "http://media.local"}, resolver)
+	if err := app.externalPlay(context.Background(), "m1"); err != nil {
+		t.Fatal(err)
+	}
+	if resolver.itemID != "m1" {
+		t.Fatalf("local launch item = %q, want m1", resolver.itemID)
+	}
+	if api.extPlayID != "" {
+		t.Fatalf("remote server launch was called for %q", api.extPlayID)
 	}
 }
 

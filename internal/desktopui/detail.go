@@ -171,8 +171,7 @@ func (a *App) detailBody(b *detailBundle) {
 		}
 		playBusy.Set(true)
 		a.mutate(func() error {
-			_, err := a.api.ExternalPlay(context.Background(), target, "")
-			return err
+			return a.externalPlay(context.Background(), target)
 		}, func(err error) {
 			playBusy.Set(false)
 			if err != nil {

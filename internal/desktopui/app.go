@@ -307,6 +307,23 @@ type PlaybackResolver interface {
 // SetPlaybackResolver wires the embedded-player source resolver.
 func (a *App) SetPlaybackResolver(r PlaybackResolver) { a.resolver = r }
 
+type externalPlaybackLauncher interface {
+	LaunchExternal(ctx context.Context, itemID string) error
+}
+
+// externalPlay launches on the desktop client. A remote server cannot
+// launch a program on this machine, so LAN sessions use their resolver
+// instead of the host-only HTTP endpoint used by the local runtime.
+func (a *App) externalPlay(ctx context.Context, itemID string) error {
+	if a.lan {
+		if launcher, ok := a.resolver.(externalPlaybackLauncher); ok {
+			return launcher.LaunchExternal(ctx, itemID)
+		}
+	}
+	_, err := a.api.ExternalPlay(ctx, itemID, "")
+	return err
+}
+
 // User returns the current signed-in user (nil when anonymous).
 func (a *App) User() *client.User { return a.user.Peek() }
 

@@ -249,6 +249,13 @@ func (s *Service) Launch(ctx context.Context, item *model.MediaItem, playerID st
 	if err != nil {
 		return LaunchResult{}, err
 	}
+	return s.LaunchResolved(target, playerID, position)
+}
+
+// LaunchResolved starts a player for an already validated local path or
+// presigned URL. Remote desktop clients use this to launch on their own
+// machine rather than asking the server to start a process.
+func (s *Service) LaunchResolved(target LaunchTarget, playerID string, position int) (LaunchResult, error) {
 	driver, err := s.pickDriver(playerID, target.Kind)
 	if err != nil {
 		return LaunchResult{}, err
