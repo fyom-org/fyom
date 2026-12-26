@@ -65,12 +65,22 @@ func (c *Client) ChangePassword(ctx context.Context, oldPassword, newPassword st
 // UpdatePreferences sets the current user's preferred language and
 // preferred audio languages (comma-separated ISO codes, "" clears).
 func (c *Client) UpdatePreferences(ctx context.Context, language, audioLangs, subtitleLangs string) (*User, error) {
-	var out User
+	var out struct {
+		User
+		Nested *User `json:"user"`
+	}
 	body := map[string]string{"preferred_language": language, "preferred_audio_langs": audioLangs, "preferred_subtitle_langs": subtitleLangs}
 	if err := c.call(ctx, http.MethodPut, "/api/v1/auth/me/preferences", nil, body, &out); err != nil {
 		return nil, err
 	}
-	return &out, nil
+	if out.Nested != nil {
+		return out.Nested, nil
+	}
+	if out.User.ID != "" {
+		// Keep compatibility with servers that return the user directly.
+		return &out.User, nil
+	}
+	return nil, fmt.Errorf("update preferences: missing user in response")
 }
 
 // OIDCConfig probes OIDC availability.

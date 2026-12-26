@@ -203,7 +203,11 @@ func (f *fakeAPI) ChangePassword(context.Context, string, string) error { return
 func (f *fakeAPI) UpdatePreferences(_ context.Context, lang, audioLangs, subtitleLangs string) (*client.User, error) {
 	f.audioPref = audioLangs
 	f.subtitlePref = subtitleLangs
-	return &client.User{ID: "u1", Username: "alice", Role: "user", PreferredLanguage: lang, PreferredAudioLangs: audioLangs, PreferredSubtitleLangs: subtitleLangs}, nil
+	id, username, role := "u1", "alice", "user"
+	if f.token == "tok-admin" {
+		id, username, role = "u0", "admin", "admin"
+	}
+	return &client.User{ID: id, Username: username, Role: role, PreferredLanguage: lang, PreferredAudioLangs: audioLangs, PreferredSubtitleLangs: subtitleLangs}, nil
 }
 func (f *fakeAPI) FetchBytes(_ context.Context, url string) ([]byte, error) {
 	if f.fetchBytes != nil {
@@ -647,6 +651,28 @@ func TestProfileLanguagePreferencesSave(t *testing.T) {
 	tt.Type("zh, ja")
 	clickWithScroll(t, tt, "Save preferences")
 	waitFor(t, tt, "track prefs saved", func() bool { return fake.audioPref == "ja, en" && fake.subtitlePref == "zh, ja" })
+}
+
+func TestProfileAdminRetainsAdminNavigationAfterPreferencesSave(t *testing.T) {
+	fake := &fakeAPI{}
+	app := NewApp(fake, &MemoryTokenStore{})
+	tt := ui.NewTester(app.View, 1000, 800)
+	loginAs(t, tt, "admin", "secret1")
+	waitForText(t, tt, "Administration")
+	app.router.Push("/profile")
+	waitForText(t, tt, "Preferred audio languages")
+	if err := tt.Focus("Preferred audio languages"); err != nil {
+		t.Fatalf("focus audio langs: %v texts=%q", err, tt.Texts())
+	}
+	tt.Type("ja")
+	clickWithScroll(t, tt, "Save preferences")
+	waitFor(t, tt, "admin preferences saved", func() bool {
+		return fake.audioPref == "ja" && app.User() != nil && app.User().IsAdmin()
+	})
+	settle(tt, 2)
+	if !tt.HasText("Administration") {
+		t.Fatalf("admin navigation disappeared after saving preferences; texts=%q", tt.Texts())
+	}
 }
 
 func TestShowDetailExternalPlayResolvesEpisode(t *testing.T) {

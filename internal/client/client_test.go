@@ -54,6 +54,23 @@ func fakeAPI(t *testing.T) http.Handler {
 		}
 		writeEnvelope(w, 200, map[string]any{"id": "u1", "username": "alice", "role": "admin", "preferred_language": "zh"})
 	})
+	mux.HandleFunc("/api/v1/auth/me/preferences", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut {
+			t.Errorf("preferences method = %s", r.Method)
+		}
+		var body map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode preferences body: %v", err)
+		}
+		writeEnvelope(w, http.StatusOK, map[string]any{
+			"user": map[string]any{
+				"id": "u1", "username": "alice", "role": "admin",
+				"preferred_language":       body["preferred_language"],
+				"preferred_audio_langs":    body["preferred_audio_langs"],
+				"preferred_subtitle_langs": body["preferred_subtitle_langs"],
+			},
+		})
+	})
 	mux.HandleFunc("/api/v1/library", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("page") != "2" {
 			t.Errorf("page=%q want 2", r.URL.Query().Get("page"))
@@ -167,6 +184,20 @@ func TestLoginStoresTokenAndMeSendsAuth(t *testing.T) {
 	}
 	if me.Username != "alice" || !me.IsAdmin() || me.PreferredLanguage != "zh" {
 		t.Fatalf("unexpected me: %+v", me)
+	}
+}
+
+func TestUpdatePreferencesUnwrapsUpdatedAdminUser(t *testing.T) {
+	c := NewInProcess(fakeAPI(t))
+	updated, err := c.UpdatePreferences(context.Background(), "ja", "ja,en", "zh,ja")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.ID != "u1" || !updated.IsAdmin() {
+		t.Fatalf("updated user lost identity or role: %+v", updated)
+	}
+	if updated.PreferredLanguage != "ja" || updated.PreferredAudioLangs != "ja,en" || updated.PreferredSubtitleLangs != "zh,ja" {
+		t.Fatalf("updated preferences = %+v", updated)
 	}
 }
 

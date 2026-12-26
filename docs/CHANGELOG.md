@@ -20,6 +20,9 @@ do not promise stability.
   hourly signing window.
 
 ### Fixed
+- Desktop (native UI): saving Profile preferences preserves the administrator
+  role and Admin navigation. The native API client now unwraps the updated
+  user returned by the preferences endpoint.
 - Desktop (native UI): external subtitle labels match the web player,
   including language, title, default/forced/hearing-impaired flags and the
   original filename fallback instead of temporary download paths.
