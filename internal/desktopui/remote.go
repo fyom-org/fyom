@@ -3,14 +3,12 @@ package desktopui
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/fyom-org/fyom/internal/client"
-	"github.com/fyom-org/fyom/internal/playback"
 )
 
 // remoteResolver resolves playback inside a LAN client. The server
@@ -18,8 +16,8 @@ import (
 // subtitles; libmpv needs an absolute stream address, while subtitles
 // are downloaded locally through the authenticated API.
 type remoteResolver struct {
-	api            *client.Client
-	launchResolved func(target playback.LaunchTarget, position int) error
+	api    *client.Client
+	launch func(source string, position int) error
 }
 
 // ResolvePlaybackSource returns the absolute stream URL of an item.
@@ -47,18 +45,10 @@ func (r *remoteResolver) LaunchExternal(ctx context.Context, itemID string) erro
 	if progress, err := r.api.GetProgress(ctx, itemID); err == nil && progress != nil && !progress.Finished {
 		position = progress.Position
 	}
-	target := playback.LaunchTarget{Kind: playback.TargetURL, Value: source}
-	if r.launchResolved != nil {
-		return r.launchResolved(target, position)
+	if r.launch != nil {
+		return r.launch(source, position)
 	}
-	_, err = playback.NewService(playback.Config{}, nil, nil, nil).LaunchResolved(target, "", position)
-	if playback.IsPlayerNotFound(err) {
-		return &client.APIError{Status: http.StatusServiceUnavailable, Code: "playback_player_not_found"}
-	}
-	if playback.IsLaunchFailed(err) {
-		return &client.APIError{Status: http.StatusInternalServerError, Code: "playback_launch_failed"}
-	}
-	return err
+	return launchRemoteExternal(source, position)
 }
 
 // ResolveSubtitleFiles downloads the item's external subtitles through

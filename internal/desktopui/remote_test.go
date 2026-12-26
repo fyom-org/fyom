@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/fyom-org/fyom/internal/client"
-	"github.com/fyom-org/fyom/internal/playback"
 )
 
 func TestClientAbsoluteURL(t *testing.T) {
@@ -39,18 +38,18 @@ func TestRemoteResolverLaunchesOnDesktop(t *testing.T) {
 	defer ts.Close()
 
 	resolver := &remoteResolver{api: client.New(ts.URL)}
-	var gotTarget playback.LaunchTarget
+	gotSource := ""
 	gotPosition := -1
-	resolver.launchResolved = func(target playback.LaunchTarget, position int) error {
-		gotTarget = target
+	resolver.launch = func(source string, position int) error {
+		gotSource = source
 		gotPosition = position
 		return nil
 	}
 	if err := resolver.LaunchExternal(context.Background(), "m1"); err != nil {
 		t.Fatal(err)
 	}
-	if gotTarget.Kind != playback.TargetURL || gotTarget.Value != ts.URL+"/api/v1/media/m1/stream?token=abc" {
-		t.Fatalf("launch target = %+v", gotTarget)
+	if gotSource != ts.URL+"/api/v1/media/m1/stream?token=abc" {
+		t.Fatalf("launch source = %q", gotSource)
 	}
 	if gotPosition != 42 {
 		t.Fatalf("launch position = %d, want 42", gotPosition)
