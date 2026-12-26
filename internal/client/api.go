@@ -76,7 +76,7 @@ func (c *Client) UpdatePreferences(ctx context.Context, language, audioLangs, su
 	if out.Nested != nil {
 		return out.Nested, nil
 	}
-	if out.User.ID != "" {
+	if out.ID != "" {
 		// Keep compatibility with servers that return the user directly.
 		return &out.User, nil
 	}

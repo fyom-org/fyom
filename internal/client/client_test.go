@@ -71,7 +71,7 @@ func fakeAPI(t *testing.T) http.Handler {
 			},
 		})
 	})
-	mux.HandleFunc("/api/v1/library/import-jobs/active", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/library/import-jobs/active", func(w http.ResponseWriter, _ *http.Request) {
 		writeEnvelope(w, http.StatusOK, map[string]any{
 			"items": []map[string]any{{"id": "job1", "library_id": "lib1", "status": "running", "total_items": 4, "done_items": 2, "stage": "importing"}},
 		})
