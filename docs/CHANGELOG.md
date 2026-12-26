@@ -27,6 +27,9 @@ do not promise stability.
   media on the client using its presigned URL and saved position. Local
   playback with mpv no longer fails on resume because of an invalid start
   offset.
+- Desktop (native UI): the Profile page places its primary Save button below
+  the preferred audio/subtitle language fields. The same action saves the
+  interface, audio and subtitle language preferences.
 
 ## [v26.12.25] - 2026-12-25
 

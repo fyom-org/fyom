@@ -80,55 +80,56 @@ func (a *App) profilePage() {
 				subtitleLangs.Set(user.PreferredSubtitleLangs)
 			}
 			langErr := ui.NewSignal("")
+			savePreferences := func() {
+				wantLang := lang.Peek()
+				wantAudio := audioLangs.Peek()
+				wantSub := subtitleLangs.Peek()
+				if !validAudioLangList(wantAudio) {
+					langErr.Set(a.T("profile.audioLangsInvalid"))
+					return
+				}
+				if !validAudioLangList(wantSub) {
+					langErr.Set(a.T("profile.subtitleLangsInvalid"))
+					return
+				}
+				a.mutate(func() error {
+					updated, err := a.api.UpdatePreferences(context.Background(), wantLang, wantAudio, wantSub)
+					if err == nil && updated != nil {
+						a.pendingUser = updated
+					}
+					return err
+				}, func(err error) {
+					if err != nil {
+						langErr.Set(a.errText(err))
+						return
+					}
+					langErr.Set("")
+					if a.pendingUser != nil {
+						a.user.Set(a.pendingUser)
+						if a.pendingUser.PreferredAudioLangs != "" {
+							audioLangs.Set(a.pendingUser.PreferredAudioLangs)
+						}
+						if a.pendingUser.PreferredSubtitleLangs != "" {
+							subtitleLangs.Set(a.pendingUser.PreferredSubtitleLangs)
+						}
+					}
+					a.locale.Set(wantLang)
+					a.toast(a.T("common.saved"))
+				})
+			}
 			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true)).Children(func() {
 				ui.Text(func() string { return a.T("profile.language") }).Style(fieldLbl)
 				ui.SelectNamed(lang, SupportedLocales, localeName).Label("Language").Style(s.Width(180), tapTarget())
-				ui.Button(func() string { return a.T("common.save") }).Label("Save language").Style(tapTarget()).
-					OnClick(func() {
-						wantLang := lang.Peek()
-						wantAudio := audioLangs.Peek()
-						wantSub := subtitleLangs.Peek()
-						if !validAudioLangList(wantAudio) {
-							langErr.Set(a.T("profile.audioLangsInvalid"))
-							return
-						}
-						if !validAudioLangList(wantSub) {
-							langErr.Set(a.T("profile.subtitleLangsInvalid"))
-							return
-						}
-						a.mutate(func() error {
-							updated, err := a.api.UpdatePreferences(context.Background(), wantLang, wantAudio, wantSub)
-							if err == nil && updated != nil {
-								a.pendingUser = updated
-							}
-							return err
-						}, func(err error) {
-							if err != nil {
-								langErr.Set(a.errText(err))
-								return
-							}
-							langErr.Set("")
-							if a.pendingUser != nil {
-								a.user.Set(a.pendingUser)
-								if a.pendingUser.PreferredAudioLangs != "" {
-									audioLangs.Set(a.pendingUser.PreferredAudioLangs)
-								}
-								if a.pendingUser.PreferredSubtitleLangs != "" {
-									subtitleLangs.Set(a.pendingUser.PreferredSubtitleLangs)
-								}
-							}
-							a.locale.Set(wantLang)
-							a.toast(a.T("common.saved"))
-						})
-					})
 			})
-			ui.Text(langErr).Style(errorStyle)
 			if user != nil && !user.IsGuest() {
 				ui.TextInput(audioLangs).Placeholder("ja, en").Label("Preferred audio languages").Style(tapTarget())
 				ui.Text(func() string { return a.T("profile.audioLangsHint") }).Style(smallMuted)
 				ui.TextInput(subtitleLangs).Placeholder("zh, en").Label("Preferred subtitle languages").Style(tapTarget())
 				ui.Text(func() string { return a.T("profile.subtitleLangsHint") }).Style(smallMuted)
 			}
+			ui.PrimaryButton(func() string { return a.T("common.save") }).Label("Save preferences").
+				Style(tapTarget()).OnClick(savePreferences)
+			ui.Text(langErr).Style(errorStyle)
 			if user != nil && !user.IsGuest() {
 				a.passwordSection()
 			}

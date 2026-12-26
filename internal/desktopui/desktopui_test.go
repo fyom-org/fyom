@@ -630,7 +630,7 @@ func TestGuestButtonHiddenWhenDisabled(t *testing.T) {
 	}
 }
 
-func TestProfileAudioLangsSave(t *testing.T) {
+func TestProfileLanguagePreferencesSave(t *testing.T) {
 	fake := &fakeAPI{}
 	app := NewApp(fake, &MemoryTokenStore{})
 	tt := ui.NewTester(app.View, 1000, 800)
@@ -645,7 +645,7 @@ func TestProfileAudioLangsSave(t *testing.T) {
 		t.Fatalf("focus subtitle langs: %v texts=%q", err, tt.Texts())
 	}
 	tt.Type("zh, ja")
-	clickWithScroll(t, tt, "Save language")
+	clickWithScroll(t, tt, "Save preferences")
 	waitFor(t, tt, "track prefs saved", func() bool { return fake.audioPref == "ja, en" && fake.subtitlePref == "zh, ja" })
 }
 
