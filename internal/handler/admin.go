@@ -315,10 +315,10 @@ func (h *AdminHandler) ListMedia(w http.ResponseWriter, r *http.Request) {
 			whereArgs = append(whereArgs, libraryID)
 		}
 
-		// Episode versions share one logical episode; show one row per
-		// group in flat episode mode. Movie version rows keep their
-		// existing admin behavior.
-		whereClauses = append(whereClauses, "(type != 'episode' OR "+repository.VisibleVersionPredicate("media_items")+")")
+		// Every version group is one logical item in admin listings too.
+		// The shared predicate picks the available default (or a visible
+		// sibling) and keeps count/pagination consistent with the rows.
+		whereClauses = append(whereClauses, repository.VisibleVersionPredicate("media_items"))
 
 		if len(whereClauses) == 0 {
 			return "", nil

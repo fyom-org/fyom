@@ -28,6 +28,9 @@ do not promise stability.
   media details. Watch status remains available through the status selector.
 
 ### Fixed
+- Admin Media: multiple versions of one movie now appear as one logical row
+  and one paginated result, using the same representative-version rule as
+  the media library. Version details and playback are unchanged.
 - Desktop (native UI): Library clears its Loading indicator after the page
   request finishes. The footer indicator now follows the reactive busy
   signal instead of remaining mounted from the initial render.
