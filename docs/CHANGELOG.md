@@ -8,6 +8,8 @@ do not promise stability.
 
 ## [Unreleased]
 
+## [v26.12.26] - 2026-12-26
+
 ### Added
 - Admin System: Recent Imports can clear completed, failed, and cancelled
   history after confirmation. Pending/running imports are preserved and the

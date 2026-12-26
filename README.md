@@ -17,7 +17,7 @@
 
 > ✅ **Current Release**
 >
-> fyom `v26.12.25` is the latest release, published on 2026-12-25.
+> fyom `v26.12.26` is the latest release, published on 2026-12-26.
 > The first formal release was `v26.12.24` (2026-12-24).
 >
 > Core features are working; expect rough edges, breaking changes, and missing polish as development continues.
@@ -114,7 +114,8 @@ The result? A beautiful, snappy library interface that lets you decide **what to
   and the first registered account becomes admin
 
 **Import Pipeline**
-- Context-driven scan pipeline: filesystem snapshot → classify → parse → reconcile
+- Context-driven scan pipeline: filesystem snapshot → classify → parse → reconcile, with pre-parse signatures that skip NFO reads for unchanged non-versioned candidates
+- Batched commits make ordinary media visible during scans; Web and native Libraries refresh loaded cards while imports are active and reconcile once more on completion
 - Re-import idempotent (INSERT OR IGNORE with stable show IDs)
 - Grouping/container directory traversal
 - Import job progress with real-time polling (scaleX progress bar)
@@ -122,7 +123,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 
 **Admin**
 - Dedicated `/admin` layout (visually decoupled from user experience)
-- System health panel (library stats, import job history, storage distribution)
+- System health overview with responsive metrics, import/storage status, and confirmed clearing of finished import history while preserving active jobs
 - Provider management (CRUD, enable/disable)
 - User management (list, promote/demote, delete, last-admin protection)
 - Library CRUD with missing-item detection
