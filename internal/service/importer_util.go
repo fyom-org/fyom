@@ -204,15 +204,43 @@ func subtitlesToJSON(subs []model.NFOSubtitle) string {
 
 // ── NFO discovery helpers ────────────────────────────────────────────────
 
-// findMovieNFO looks for a .nfo file in dir that contains a <movie> root element.
-// It prefers "movie.nfo" (the Kodi/Jellyfin standard name), and only falls back to
-// other .nfo files if movie.nfo does not exist or fails to parse.
+// findMovieNFO prefers the standard movie.nfo without reading it when the
+// directory contains video: such a directory is already a movie candidate via
+// the filename fallback. Validation is deferred to parseMovieMetadata so an
+// unchanged movie needs no NFO read during classification.
 func (imp *Importer) findMovieNFO(ctx context.Context, dir string) string {
 	entries, err := imp.fs.ReadDir(ctx, dir)
 	if err != nil {
 		return ""
 	}
+	hasVideo := false
+	for _, entry := range entries {
+		if !entry.IsDir && imp.classifyNodeFile(entry.Name) == ImportNodeVideo {
+			hasVideo = true
+			break
+		}
+	}
+	if hasVideo {
+		for _, entry := range entries {
+			if !entry.IsDir && strings.EqualFold(entry.Name, "movie.nfo") {
+				return imp.fs.Join(dir, entry.Name)
+			}
+		}
+	}
+	return imp.findValidMovieNFOEntries(ctx, dir, entries)
+}
 
+// findValidMovieNFO looks for a .nfo file with a valid <movie> root. It
+// prefers movie.nfo and falls back to other NFO files when it is invalid.
+func (imp *Importer) findValidMovieNFO(ctx context.Context, dir string) string {
+	entries, err := imp.fs.ReadDir(ctx, dir)
+	if err != nil {
+		return ""
+	}
+	return imp.findValidMovieNFOEntries(ctx, dir, entries)
+}
+
+func (imp *Importer) findValidMovieNFOEntries(ctx context.Context, dir string, entries []DirEntry) string {
 	// First pass: look for the standard "movie.nfo"
 	for _, entry := range entries {
 		if entry.IsDir {

@@ -9,6 +9,10 @@ do not promise stability.
 ## [Unreleased]
 
 ### Added
+- Import: unchanged shows and non-versioned movies/episodes now skip NFO
+  parsing on rescans through pre-parse signature checks. Full snapshots and
+  missing-item reconciliation still run; version groups intentionally keep
+  the existing full reconcile path in this increment.
 - Desktop (native UI): the mouse pointer hides with the playback controls
   after an idle period and reappears when the mouse moves.
 

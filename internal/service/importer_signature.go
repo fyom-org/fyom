@@ -31,6 +31,7 @@ func (imp *Importer) statToken(ctx context.Context, path string) string {
 // the signature even when its stat does not.
 func (imp *Importer) computeImportSignature(ctx context.Context, nfoPath string, videoPaths, imagePaths []string) string {
 	var b strings.Builder
+	b.WriteString("import-signature-v2\n")
 	if nfoPath != "" {
 		fmt.Fprintf(&b, "nfo=%s|%s\n", nfoPath, imp.statToken(ctx, nfoPath))
 	}

@@ -92,6 +92,7 @@ type ImportCandidate struct {
 
 	ParentID      string
 	ShowID        string
+	ShowRootPath  string
 	SeasonNumber  *int
 	EpisodeNumber *int
 

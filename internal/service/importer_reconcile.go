@@ -26,7 +26,7 @@ const reconcileConcurrency = 4
 // candidate order regardless of completion order.
 //
 //nolint:unparam
-func (imp *Importer) reconcileCandidates(ctx context.Context, candidates []ImportCandidate, onProgress func(done, total int)) (*ReconcileResult, error) {
+func (imp *Importer) reconcileCandidates(ctx context.Context, candidates []ImportCandidate, unchanged map[string]ResolvedItem, onProgress func(done, total int)) (*ReconcileResult, error) {
 	result := &ReconcileResult{
 		Accepted:        make([]ResolvedItem, 0),
 		Rejected:        make([]RejectedItem, 0),
@@ -60,6 +60,11 @@ func (imp *Importer) reconcileCandidates(ctx context.Context, candidates []Impor
 
 	runOne := func(i int) {
 		c := &candidates[i]
+		if skipped, ok := unchanged[c.ID]; ok {
+			outcomes[i].resolved = &skipped
+			bump()
+			return
+		}
 		var resolved *ResolvedItem
 		var err error
 		switch c.Kind {
@@ -250,7 +255,7 @@ func (imp *Importer) reconcileShow(ctx context.Context, c *ImportCandidate) (*Re
 		showItem.LogoPath = logoPath
 	}
 
-	sig := imp.computeImportSignature(ctx, c.NFOPath, nil, []string{posterPath, backdropPath, showItem.LogoPath})
+	sig := imp.candidateImportSignature(ctx, c, []string{posterPath, backdropPath, showItem.LogoPath})
 	if existingID != "" {
 		storedSig, _ := imp.mediaRepo.GetImportSignature(ctx, existingID)
 		if signatureUnchanged(storedSig, sig) {
@@ -418,7 +423,12 @@ func (imp *Importer) reconcileMovie(ctx context.Context, c *ImportCandidate) (*R
 	} else {
 		videoPaths = []string{videoPath}
 	}
-	sig := imp.computeImportSignature(ctx, c.NFOPath, videoPaths, []string{posterPath, backdropPath, movieItem.LogoPath})
+	sig := ""
+	if grouped {
+		sig = imp.computeImportSignature(ctx, c.NFOPath, videoPaths, []string{posterPath, backdropPath, movieItem.LogoPath})
+	} else {
+		sig = imp.candidateImportSignature(ctx, c, []string{posterPath, backdropPath, movieItem.LogoPath})
+	}
 	if existingID != "" && !grouped {
 		storedSig, _ := imp.mediaRepo.GetImportSignature(ctx, existingID)
 		if signatureUnchanged(storedSig, sig) {
@@ -622,7 +632,12 @@ func (imp *Importer) reconcileEpisode(ctx context.Context, c *ImportCandidate) (
 			videoPaths = append(videoPaths, v.Path)
 		}
 	}
-	sig := imp.computeImportSignature(ctx, c.NFOPath, videoPaths, []string{thumbPath})
+	sig := ""
+	if grouped {
+		sig = imp.computeImportSignature(ctx, c.NFOPath, videoPaths, []string{thumbPath})
+	} else {
+		sig = imp.candidateImportSignature(ctx, c, []string{thumbPath})
+	}
 	if existingID != "" && !grouped {
 		storedSig, _ := imp.mediaRepo.GetImportSignature(ctx, existingID)
 		if signatureUnchanged(storedSig, sig) {

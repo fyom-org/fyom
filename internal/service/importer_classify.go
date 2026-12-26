@@ -39,14 +39,8 @@ func (imp *Importer) classifyTree(ctx context.Context, node *FSNode, walkCtx *Wa
 		return result
 	}
 
-	// Check if this directory contains a movie NFO
-	movieNFOPath := imp.findMovieNFO(ctx, node.Path)
-	if movieNFOPath != "" {
-		imp.classifyMovieDir(ctx, node, movieNFOPath, walkCtx, result)
-		return result
-	}
-
-	// If we're inside a show context, look for season directories and episode files
+	// Show/season context takes precedence: episode NFO files are not
+	// movie candidates and must not be opened for movie validation.
 	if walkCtx.ParentKind == ImportEntityShow || walkCtx.ParentKind == ImportEntitySeason {
 		if seasonDirPattern.MatchString(node.Name) {
 			imp.classifySeasonDir(ctx, node, walkCtx, result)
@@ -56,6 +50,13 @@ func (imp *Importer) classifyTree(ctx context.Context, node *FSNode, walkCtx *Wa
 			imp.classifyEpisodeDir(ctx, node, walkCtx, result)
 			return result
 		}
+	}
+
+	// Check if this directory contains a movie NFO
+	movieNFOPath := imp.findMovieNFO(ctx, node.Path)
+	if movieNFOPath != "" {
+		imp.classifyMovieDir(ctx, node, movieNFOPath, walkCtx, result)
+		return result
 	}
 
 	// Check if this directory is a transparent container (grouping/wrapper directory).
@@ -427,6 +428,7 @@ func (imp *Importer) classifyEpisodeFile(ctx context.Context, node *FSNode, walk
 		PrimaryPath:        node.Path,
 		NFOPath:            nfoPath,
 		ShowID:             walkCtx.ShowID,
+		ShowRootPath:       walkCtx.ShowRootPath,
 		SeasonNumber:       repository.IntPtr(season),
 		EpisodeNumber:      repository.IntPtr(episode),
 		SeasonRootPath:     walkCtx.SeasonRootPath,

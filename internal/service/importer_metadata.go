@@ -12,12 +12,15 @@ import (
 // ensure io is used
 var _ = io.Discard
 
-func (imp *Importer) parseCandidateMetadata(ctx context.Context, candidates []ImportCandidate) {
+func (imp *Importer) parseCandidateMetadata(ctx context.Context, candidates []ImportCandidate, unchanged map[string]ResolvedItem) {
 	for i := range candidates {
 		if ctx.Err() != nil {
 			return
 		}
 		c := &candidates[i]
+		if _, ok := unchanged[c.ID]; ok {
+			continue
+		}
 
 		switch c.Kind {
 		case ImportEntityShow:
@@ -60,15 +63,22 @@ func (imp *Importer) parseMovieMetadata(ctx context.Context, c *ImportCandidate)
 	if c.NFOPath == "" {
 		return
 	}
-	f, err := imp.fs.Open(ctx, c.NFOPath)
+	movieNFO, err := imp.readMovieNFO(ctx, c.NFOPath)
 	if err != nil {
-		return
-	}
-	defer func() { _ = f.Close() }()
-
-	movieNFO, err := ParseMovieNFO(f)
-	if err != nil {
-		return
+		// Classification can defer validation of a standard movie.nfo in
+		// a directory that already contains video. Preserve the original
+		// fallback behavior here, after the unchanged precheck.
+		original := c.NFOPath
+		fallback := imp.findValidMovieNFO(ctx, c.RootPath)
+		replaceMovieNFOPath(c, original, fallback)
+		if fallback == "" {
+			return
+		}
+		movieNFO, err = imp.readMovieNFO(ctx, fallback)
+		if err != nil {
+			replaceMovieNFOPath(c, fallback, "")
+			return
+		}
 	}
 
 	c.MovieNFO = movieNFO
@@ -103,6 +113,24 @@ func (imp *Importer) parseEpisodeMetadata(ctx context.Context, c *ImportCandidat
 		Weight:  100,
 		Message: fmt.Sprintf("episode title: %s", episodes[0].Title),
 	})
+}
+
+func (imp *Importer) readMovieNFO(ctx context.Context, path string) (*model.NFOMovie, error) {
+	f, err := imp.fs.Open(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	return ParseMovieNFO(f)
+}
+
+func replaceMovieNFOPath(c *ImportCandidate, oldPath, newPath string) {
+	c.NFOPath = newPath
+	for i := range c.Versions {
+		if c.Versions[i].NFOPath == oldPath {
+			c.Versions[i].NFOPath = newPath
+		}
+	}
 }
 
 // ── Metadata enrichment helpers ──────────────────────────────────────────
