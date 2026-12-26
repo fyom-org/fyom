@@ -53,7 +53,27 @@ func NewSigner(secret string, expirySeconds int64) *Signer {
 //   - exp: unix timestamp
 //   - sig: HMAC-SHA256 signature
 func (s *Signer) Generate(basePath string) string {
-	exp := time.Now().Unix() + s.expirySeconds
+	return s.generate(basePath, time.Now().Unix()+s.expirySeconds)
+}
+
+// GenerateWithTimeBucket creates a presigned URL whose expiry is rounded down
+// to a time bucket. URLs generated within the same bucket are identical.
+// Buckets longer than the configured expiry are ignored so the URL cannot be
+// expired at creation time.
+func (s *Signer) GenerateWithTimeBucket(basePath string, bucket time.Duration) string {
+	return s.generate(basePath, expiryWithTimeBucket(time.Now(), s.expirySeconds, bucket))
+}
+
+func expiryWithTimeBucket(now time.Time, expirySeconds int64, bucket time.Duration) int64 {
+	exp := now.Unix() + expirySeconds
+	bucketSeconds := int64(bucket / time.Second)
+	if bucketSeconds <= 0 || expirySeconds < bucketSeconds {
+		return exp
+	}
+	return exp - exp%bucketSeconds
+}
+
+func (s *Signer) generate(basePath string, exp int64) string {
 	sig := s.Sign("GET", basePath, exp)
 
 	separator := "?"

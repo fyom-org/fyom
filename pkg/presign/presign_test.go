@@ -82,6 +82,51 @@ func TestSigner_URLDeterministicWithinExpiry(t *testing.T) {
 	}
 }
 
+func TestSigner_TimeBucketStableAcrossRefreshTimes(t *testing.T) {
+	signer := NewSigner("test-secret", 86400)
+	firstRefresh := time.Date(2026, time.December, 26, 12, 5, 0, 0, time.UTC)
+	sameBucketRefresh := firstRefresh.Add(50 * time.Minute)
+	nextBucketRefresh := firstRefresh.Add(time.Hour)
+
+	firstExp := expiryWithTimeBucket(firstRefresh, signer.expirySeconds, time.Hour)
+	sameBucketExp := expiryWithTimeBucket(sameBucketRefresh, signer.expirySeconds, time.Hour)
+	nextBucketExp := expiryWithTimeBucket(nextBucketRefresh, signer.expirySeconds, time.Hour)
+
+	firstURL := signer.generate("/api/v1/media/m1/poster", firstExp)
+	sameBucketURL := signer.generate("/api/v1/media/m1/poster", sameBucketExp)
+	nextBucketURL := signer.generate("/api/v1/media/m1/poster", nextBucketExp)
+	if firstURL != sameBucketURL {
+		t.Fatalf("URLs within one bucket differ:\n  %s\n  %s", firstURL, sameBucketURL)
+	}
+	if firstURL == nextBucketURL {
+		t.Fatal("URLs in different buckets should differ")
+	}
+	if firstExp%3600 != 0 {
+		t.Fatalf("expiry %d is not aligned to an hour", firstExp)
+	}
+}
+
+func TestSigner_TimeBucketDoesNotExpireShortLivedURLs(t *testing.T) {
+	now := time.Date(2026, time.December, 26, 12, 5, 0, 0, time.UTC)
+	tests := []struct {
+		name   string
+		bucket time.Duration
+	}{
+		{name: "zero bucket", bucket: 0},
+		{name: "bucket longer than expiry", bucket: time.Hour},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			const expirySeconds = int64(30)
+			got := expiryWithTimeBucket(now, expirySeconds, tt.bucket)
+			want := now.Unix() + expirySeconds
+			if got != want {
+				t.Fatalf("expiryWithTimeBucket() = %d, want %d", got, want)
+			}
+		})
+	}
+}
+
 func TestSigner_DifferentPathsDifferentURLs(t *testing.T) {
 	signer := NewSigner("test-secret-3", 3600)
 
