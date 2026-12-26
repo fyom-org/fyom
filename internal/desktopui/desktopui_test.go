@@ -164,6 +164,7 @@ func (f *fakeAPI) MediaDetail(_ context.Context, id string) (*client.MediaItem, 
 			m.MPAA = "PG-13"
 			m.UserRating = new(4.5)
 			m.Genres = []string{"Drama"}
+			m.Actors = []client.Actor{{Name: "Ada Lovelace", Role: "Lead", Type: "Actor"}}
 			m.Versions = []client.MediaVersion{{ID: "m1", Label: "1080p", IsDefault: true}}
 			return &m, nil
 		}
@@ -419,6 +420,28 @@ func TestLoginRejectsBadCredentials(t *testing.T) {
 	waitForText(t, tt, "Incorrect username or password.")
 	if app.User() != nil {
 		t.Fatalf("user must stay anonymous, got %+v", app.User())
+	}
+}
+
+func TestMovieDetailShowsCast(t *testing.T) {
+	app := newTestApp()
+	tt := ui.NewTester(app.View, 1000, 760)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/media/m1")
+	waitForText(t, tt, "A film about things.")
+	settle(tt, 90)
+	for range 12 {
+		if actor, ok := tt.AccessNamed("Ada Lovelace"); ok && !actor.Bounds.Empty() {
+			break
+		}
+		tt.Scroll(ui.Point{X: 600, Y: 500}, 0, 500)
+		settle(tt, 2)
+	}
+	for _, label := range []string{"Cast", "Ada Lovelace", "Lead"} {
+		access, ok := tt.AccessNamed(label)
+		if !ok || access.Bounds.Empty() {
+			t.Fatalf("%q is not visible: bounds=%+v ok=%v texts=%q", label, access.Bounds, ok, tt.Texts())
+		}
 	}
 }
 

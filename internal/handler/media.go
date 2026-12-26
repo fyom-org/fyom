@@ -257,11 +257,11 @@ func decodeActors(s string) []ActorResponse {
 	sort.SliceStable(all, func(i, j int) bool {
 		return all[i].SortOrder < all[j].SortOrder
 	})
-	// Filter: only Actor or GuestStar types
+	// NFO producers vary the casing and padding of actor types.
 	var mainCast []ActorResponse
 	for _, a := range all {
-		switch a.Type {
-		case "Actor", "":
+		switch strings.ToLower(strings.TrimSpace(a.Type)) {
+		case "actor", "":
 			mainCast = append(mainCast, a)
 		}
 	}
@@ -287,7 +287,7 @@ func decodeGuestStars(s string) []ActorResponse {
 	// Filter: only GuestStar type
 	var guests []ActorResponse
 	for _, a := range all {
-		if a.Type == "GuestStar" {
+		if strings.EqualFold(strings.TrimSpace(a.Type), "GuestStar") {
 			guests = append(guests, a)
 		}
 	}

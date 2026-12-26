@@ -163,3 +163,14 @@ func TestDecodeActorsStableOrderForEqualSortOrder(t *testing.T) {
 	// Equal sort orders keep NFO order (stable sort).
 	require.Equal(t, []string{"b", "c", "d", "a"}, names)
 }
+
+func TestDecodeActorsAcceptsNFOTypeVariants(t *testing.T) {
+	raw := `[
+		{"name":"Director","type":"Director","sort_order":0},
+		{"name":"Lowercase","type":"actor","sort_order":1},
+		{"name":"Padded","type":" Actor ","sort_order":2},
+		{"name":"Guest","type":" gueststar ","sort_order":3}
+	]`
+	require.Equal(t, []string{"Lowercase", "Padded"}, guestNames(decodeActors(raw)))
+	require.Equal(t, []string{"Guest"}, guestNames(decodeGuestStars(raw)))
+}

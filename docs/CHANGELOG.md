@@ -24,6 +24,9 @@ do not promise stability.
   media details. Watch status remains available through the status selector.
 
 ### Fixed
+- Desktop (native UI): movie Cast now appears for NFO actor types with casing
+  or whitespace variations. Media responses accept those variants when
+  splitting cast and guest stars instead of filtering every actor out.
 - Desktop (native UI): saving Profile preferences preserves the administrator
   role and Admin navigation. The native API client now unwraps the updated
   user returned by the preferences endpoint.
