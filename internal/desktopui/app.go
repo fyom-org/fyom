@@ -29,6 +29,7 @@ type API interface {
 	UpdatePreferences(ctx context.Context, language, audioLangs, subtitleLangs string) (*client.User, error)
 	OIDCConfig(ctx context.Context) (*client.OIDCConfig, error)
 	ListMedia(ctx context.Context, p client.ListParams) (*client.MediaList, error)
+	ActiveImportJobs(ctx context.Context) ([]client.ImportJob, error)
 	ListByStatus(ctx context.Context, status string, page, pageSize int, libraryID string) (*client.MediaList, error)
 	Genres(ctx context.Context, p client.ListParams) ([]string, error)
 	ContinueWatching(ctx context.Context) ([]client.MediaItem, error)

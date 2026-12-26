@@ -33,7 +33,9 @@ type fakeAPI struct {
 	// fetchBytes, when set, serves image bytes per URL (hero tests).
 	fetchBytes func(url string) ([]byte, error)
 	// items, when set, replace fakeItems in list responses.
-	items []client.MediaItem
+	items           []client.MediaItem
+	activeJobs      []client.ImportJob
+	activeJobsCalls int
 	// continueItems, when set, replace the Continue Watching response.
 	continueItems []client.MediaItem
 
@@ -125,6 +127,11 @@ func (f *fakeAPI) ListMedia(_ context.Context, p client.ListParams) (*client.Med
 
 func (f *fakeAPI) ListByStatus(context.Context, string, int, int, string) (*client.MediaList, error) {
 	return &client.MediaList{}, nil
+}
+
+func (f *fakeAPI) ActiveImportJobs(context.Context) ([]client.ImportJob, error) {
+	f.activeJobsCalls++
+	return f.activeJobs, nil
 }
 
 func (f *fakeAPI) Genres(context.Context, client.ListParams) ([]string, error) {

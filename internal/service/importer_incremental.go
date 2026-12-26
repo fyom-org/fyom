@@ -5,12 +5,20 @@ import (
 	"path/filepath"
 )
 
-// unchangedCandidateSkips finds non-versioned candidates whose source stat
-// state is unchanged. It runs before NFO parsing; the returned ResolvedItems
-// are fed through reconciliation so progress and missing-item detection still
-// see the complete candidate set.
-func (imp *Importer) unchangedCandidateSkips(ctx context.Context, candidates []ImportCandidate) (map[string]ResolvedItem, error) {
-	skips := make(map[string]ResolvedItem)
+type candidatePrecheck struct {
+	unchanged map[string]ResolvedItem
+	versioned map[string]bool
+}
+
+// precheckCandidates finds non-versioned candidates whose source stat state
+// is unchanged and identifies groups that must stay on the full reconcile
+// path. It runs before NFO parsing and keeps the complete candidate set for
+// progress and missing-item detection.
+func (imp *Importer) precheckCandidates(ctx context.Context, candidates []ImportCandidate) (*candidatePrecheck, error) {
+	result := &candidatePrecheck{
+		unchanged: make(map[string]ResolvedItem),
+		versioned: make(map[string]bool),
+	}
 	episodeCounts := episodeIdentityCounts(candidates)
 	for i := range candidates {
 		if err := ctx.Err(); err != nil {
@@ -22,6 +30,7 @@ func (imp *Importer) unchangedCandidateSkips(ctx context.Context, candidates []I
 			return nil, err
 		}
 		if versioned {
+			result.versioned[c.ID] = true
 			continue
 		}
 
@@ -62,9 +71,9 @@ func (imp *Importer) unchangedCandidateSkips(ctx context.Context, candidates []I
 		if c.Kind != ImportEntityEpisode {
 			resolved.RootPath = c.RootPath
 		}
-		skips[c.ID] = resolved
+		result.unchanged[c.ID] = resolved
 	}
-	return skips, nil
+	return result, nil
 }
 
 func (imp *Importer) candidateExistingID(ctx context.Context, c *ImportCandidate) (string, error) {

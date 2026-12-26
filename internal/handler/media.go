@@ -1398,6 +1398,23 @@ func (h *MediaHandler) Import(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// ListActiveImportJobs returns pending/running imports visible to the caller.
+// It lets library clients refresh rows while an import is still committing.
+func (h *MediaHandler) ListActiveImportJobs(w http.ResponseWriter, r *http.Request) {
+	jobs, err := h.jobRepo.ListActive(r.Context())
+	if err != nil {
+		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
+		return
+	}
+	visible := make([]model.ImportJob, 0, len(jobs))
+	for _, job := range jobs {
+		if middleware.IsLibraryAllowed(r, job.LibraryID) {
+			visible = append(visible, job)
+		}
+	}
+	response.Success(w, map[string]any{"items": visible})
+}
+
 // GetJob returns the status and progress of an import job.
 func (h *MediaHandler) GetJob(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")

@@ -294,6 +294,32 @@ func TestLibraryLocalizedStatusPillsFitCompactPhone(t *testing.T) {
 	}
 }
 
+func TestLibraryRefreshesDuringAndAfterImport(t *testing.T) {
+	fake := &fakeAPI{
+		items: []client.MediaItem{{ID: "m1", Type: "movie", Title: "Initial Film"}},
+		activeJobs: []client.ImportJob{
+			{ID: "job1", LibraryID: "lib1", Status: "running"},
+		},
+	}
+	app := NewApp(fake, &MemoryTokenStore{})
+	tt := ui.NewTester(app.View, 1000, 760)
+	t.Cleanup(tt.Close)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/library")
+	waitForText(t, tt, "Initial Film")
+
+	fake.items = append(fake.items, client.MediaItem{ID: "m2", Type: "movie", Title: "Imported Film"})
+	tt.Advance(libraryImportPollInterval)
+	waitFor(t, tt, "first active import poll", func() bool { return fake.activeJobsCalls >= 1 })
+	waitForText(t, tt, "Imported Film")
+
+	fake.activeJobs = nil
+	fake.items = append(fake.items, client.MediaItem{ID: "m3", Type: "movie", Title: "Final Film"})
+	tt.Advance(libraryImportPollInterval)
+	waitFor(t, tt, "final active import poll", func() bool { return fake.activeJobsCalls >= 2 })
+	waitForText(t, tt, "Final Film")
+}
+
 func TestLibraryLoadingClearsAfterInitialRequest(t *testing.T) {
 	fake := &libraryPageAPI{
 		fakeAPI: &fakeAPI{},

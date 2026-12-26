@@ -103,20 +103,15 @@ func (imp *Importer) ImportLibrary(ctx context.Context, libraryID string) (*mode
 	}
 	classResult := imp.classifyTree(ctx, rootNode, walkCtx)
 
-	// Stage 3: Skip unchanged non-versioned candidates before parsing NFO.
-	unchanged, err := imp.unchangedCandidateSkips(ctx, classResult.Candidates)
+	// Stage 3: Parse and commit non-versioned candidates in small batches.
+	// Version groups stay on the existing full reconcile path at the end.
+	precheck, err := imp.precheckCandidates(ctx, classResult.Candidates)
 	if err != nil {
 		return nil, err
 	}
-	imp.parseCandidateMetadata(ctx, classResult.Candidates, unchanged)
-
-	// Stage 3b: group same-episode files into multi-version candidates.
-	// Runs after metadata parsing so NFO season/episode overrides and
-	// per-version NFO payloads are available.
-	classResult.Candidates = groupEpisodeVersions(classResult.Candidates)
 
 	// Stage 4: Reconcile candidates into DB writes
-	reconResult, err := imp.reconcileCandidates(ctx, classResult.Candidates, unchanged, nil)
+	reconResult, err := imp.reconcileCandidatesProgressively(ctx, classResult.Candidates, precheck, nil)
 
 	summary := imp.buildImportSummary(startTime, classResult, reconResult, err)
 	imp.applyMissingReconciliation(ctx, classResult.Candidates, failedDirs, summary)
@@ -257,9 +252,9 @@ func (imp *Importer) runImport(ctx context.Context, jobID, sourcePath string) {
 		return
 	}
 
-	// Stage 3: Skip unchanged non-versioned candidates before parsing NFO.
+	// Stage 3: Parse and commit non-versioned candidates in small batches.
 	_ = imp.jobRepo.UpdateProgress(dbCtx, jobID, total, 0, "running", ImportStageParsing)
-	unchanged, err := imp.unchangedCandidateSkips(ctx, classResult.Candidates)
+	precheck, err := imp.precheckCandidates(ctx, classResult.Candidates)
 	if err != nil {
 		if ctx.Err() != nil {
 			markCancelled(0)
@@ -268,11 +263,7 @@ func (imp *Importer) runImport(ctx context.Context, jobID, sourcePath string) {
 		}
 		return
 	}
-	imp.parseCandidateMetadata(ctx, classResult.Candidates, unchanged)
-
-	// Stage 3b: group same-episode files into multi-version candidates.
-	classResult.Candidates = groupEpisodeVersions(classResult.Candidates)
-	total = len(classResult.Candidates)
+	total = progressiveCandidateTotal(classResult.Candidates, precheck.versioned)
 
 	if ctx.Err() != nil {
 		markCancelled(0)
@@ -281,7 +272,7 @@ func (imp *Importer) runImport(ctx context.Context, jobID, sourcePath string) {
 
 	// Stage 4: Reconcile candidates into DB writes, reporting progress.
 	_ = imp.jobRepo.UpdateProgress(dbCtx, jobID, total, 0, "running", ImportStageImporting)
-	reconResult, err := imp.reconcileCandidates(ctx, classResult.Candidates, unchanged, func(done, total int) {
+	reconResult, err := imp.reconcileCandidatesProgressively(ctx, classResult.Candidates, precheck, func(done, total int) {
 		_ = imp.jobRepo.UpdateProgress(dbCtx, jobID, total, done, "running", ImportStageImporting)
 	})
 	if err != nil {

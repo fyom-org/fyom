@@ -9,6 +9,10 @@ do not promise stability.
 ## [Unreleased]
 
 ### Added
+- Import: ordinary candidates are parsed and committed in small batches, so
+  Library readers can see new media before the whole scan finishes. Web and
+  native Libraries poll permission-filtered active imports, refresh loaded
+  cards during the scan, and reconcile once more when the import ends.
 - Import: unchanged shows and non-versioned movies/episodes now skip NFO
   parsing on rescans through pre-parse signature checks. Full snapshots and
   missing-item reconciliation still run; version groups intentionally keep

@@ -37,6 +37,7 @@ export interface ImportResponse {
 
 export interface JobStatus {
   id: string;
+  library_id?: string;
   source_path?: string;
   status: JobStatusValue;
   /** Import stage: scanning / parsing / importing / done ('' when unknown). */
@@ -942,6 +943,16 @@ export async function setMediaProgress(id: string, payload: MediaProgressInput):
 /* =========================
    Library CRUD APIs
    ========================= */
+
+export async function getActiveImportJobs(): Promise<JobStatus[]> {
+  const response = await authRequest.get<ApiEnvelope<{ items?: JobStatus[] }>>(
+    '/library/import-jobs/active',
+    { authFailureMode: 'soft' }
+  );
+  const data = unwrapUnknownEnvelope(response.data);
+  if (!isRecord(data) || !Array.isArray(data.items)) return [];
+  return data.items.filter((job): job is JobStatus => isRecord(job) && typeof job.id === 'string');
+}
 
 export async function getLibraries(): Promise<Library[]> {
   return unwrap(

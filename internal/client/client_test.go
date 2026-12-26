@@ -71,6 +71,11 @@ func fakeAPI(t *testing.T) http.Handler {
 			},
 		})
 	})
+	mux.HandleFunc("/api/v1/library/import-jobs/active", func(w http.ResponseWriter, r *http.Request) {
+		writeEnvelope(w, http.StatusOK, map[string]any{
+			"items": []map[string]any{{"id": "job1", "library_id": "lib1", "status": "running", "total_items": 4, "done_items": 2, "stage": "importing"}},
+		})
+	})
 	mux.HandleFunc("/api/v1/library", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("page") != "2" {
 			t.Errorf("page=%q want 2", r.URL.Query().Get("page"))
@@ -184,6 +189,17 @@ func TestLoginStoresTokenAndMeSendsAuth(t *testing.T) {
 	}
 	if me.Username != "alice" || !me.IsAdmin() || me.PreferredLanguage != "zh" {
 		t.Fatalf("unexpected me: %+v", me)
+	}
+}
+
+func TestActiveImportJobs(t *testing.T) {
+	c := NewInProcess(fakeAPI(t))
+	jobs, err := c.ActiveImportJobs(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 1 || jobs[0].ID != "job1" || jobs[0].LibraryID != "lib1" || jobs[0].DoneItems != 2 {
+		t.Fatalf("active jobs = %+v", jobs)
 	}
 }
 

@@ -10,7 +10,8 @@ import (
 )
 
 const (
-	libraryPageSize = 60
+	libraryPageSize           = 60
+	libraryImportPollInterval = 2500 * time.Millisecond
 	// Grid cells hold a 2:3 poster, title, metadata and a status badge,
 	// plus the grid's own cell padding. Their height follows the actual
 	// column width, which changes with the window and sidebar.
@@ -246,6 +247,41 @@ func (a *App) libraryPage() {
 			}
 		})
 	})
+
+	// Poll active imports only while this page is mounted. A transition
+	// back to zero active jobs triggers one final reconciliation refresh.
+	hadActiveImport := false
+	var pollImports func()
+	pollImports = func() {
+		if ui.Untrack(a.router.Path) != "/library" {
+			return
+		}
+		var jobs []client.ImportJob
+		a.mutate(func() error {
+			var err error
+			jobs, err = a.api.ActiveImportJobs(context.Background())
+			return err
+		}, func(err error) {
+			if ui.Untrack(a.router.Path) != "/library" {
+				return
+			}
+			if err == nil {
+				active := false
+				for _, job := range jobs {
+					if st.library.Peek() == "" || job.LibraryID == st.library.Peek() {
+						active = true
+						break
+					}
+				}
+				if active || hadActiveImport {
+					reload()
+				}
+				hadActiveImport = active
+			}
+			ctx.After(libraryImportPollInterval, pollImports)
+		})
+	}
+	ctx.After(libraryImportPollInterval, pollImports)
 
 	ui.Column().Style(s.Grow(1), a.pagePadStyle(), s.Gap(14), s.MinWidth(0)).Children(func() {
 		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {

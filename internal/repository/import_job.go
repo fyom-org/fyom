@@ -40,6 +40,27 @@ func (r *ImportJobRepository) Create(ctx context.Context, sourcePath, libraryID 
 	return job, nil
 }
 
+// ListActive returns pending/running jobs for library-facing refresh
+// indicators. Callers still apply per-library permission filtering.
+func (r *ImportJobRepository) ListActive(ctx context.Context) ([]model.ImportJob, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT id, library_id, status, total_items, done_items, stage, created_at, updated_at
+		FROM import_jobs WHERE status IN ('pending', 'running') ORDER BY created_at ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	jobs := make([]model.ImportJob, 0)
+	for rows.Next() {
+		var job model.ImportJob
+		if err := rows.Scan(&job.ID, &job.LibraryID, &job.Status, &job.TotalItems, &job.DoneItems, &job.Stage, &job.CreatedAt, &job.UpdatedAt); err != nil {
+			return nil, err
+		}
+		jobs = append(jobs, job)
+	}
+	return jobs, rows.Err()
+}
+
 // Get returns a single import job by ID.
 func (r *ImportJobRepository) Get(ctx context.Context, id string) (*model.ImportJob, error) {
 	var j model.ImportJob

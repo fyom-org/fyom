@@ -157,6 +157,17 @@ func (c *Client) ListMedia(ctx context.Context, p ListParams) (*MediaList, error
 	return &out, nil
 }
 
+// ActiveImportJobs fetches pending/running imports visible to this user.
+func (c *Client) ActiveImportJobs(ctx context.Context) ([]ImportJob, error) {
+	var out struct {
+		Items []ImportJob `json:"items"`
+	}
+	if err := c.call(ctx, http.MethodGet, "/api/v1/library/import-jobs/active", nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Items, nil
+}
+
 // Genres fetches the genre facet list for the given filters.
 func (c *Client) Genres(ctx context.Context, p ListParams) ([]string, error) {
 	var out struct {

@@ -22,8 +22,13 @@ import (
 
 type countingImportFS struct {
 	ImportFS
-	mu    sync.Mutex
-	opens map[string]int
+	mu        sync.Mutex
+	opens     map[string]int
+	calls     int
+	blockAt   int
+	started   chan struct{}
+	release   chan struct{}
+	blockOnce sync.Once
 }
 
 func newCountingImportFS(base ImportFS) *countingImportFS {
@@ -33,7 +38,19 @@ func newCountingImportFS(base ImportFS) *countingImportFS {
 func (f *countingImportFS) Open(ctx context.Context, name string) (io.ReadCloser, error) {
 	f.mu.Lock()
 	f.opens[name]++
+	f.calls++
+	call := f.calls
+	started := f.started
+	release := f.release
 	f.mu.Unlock()
+	if f.blockAt == call {
+		f.blockOnce.Do(func() { close(started) })
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 	return f.ImportFS.Open(ctx, name)
 }
 
@@ -199,6 +216,63 @@ func TestIncrementalImportPreservesInvalidStandardNFOFallback(t *testing.T) {
 	second, err := importer.ImportLibrary(ctx, lib.ID)
 	require.NoError(t, err)
 	require.Equal(t, 1, second.UnchangedItems)
+}
+
+func TestImportCommitsBatchesBeforeWholeScanFinishes(t *testing.T) {
+	root := t.TempDir()
+	for i := range 9 {
+		dir := filepath.Join(root, fmt.Sprintf("Movie %02d", i))
+		writeFileHelper(t, filepath.Join(dir, "movie.nfo"), movieNFOFixture)
+		writeFileHelper(t, filepath.Join(dir, "movie.mkv"), "")
+	}
+	fs := newCountingImportFS(NewLocalImportFS())
+	fs.blockAt = 9
+	fs.started = make(chan struct{})
+	fs.release = make(chan struct{})
+	var unblockOnce sync.Once
+	unblock := func() { unblockOnce.Do(func() { close(fs.release) }) }
+	t.Cleanup(unblock)
+
+	db := openImporterTestDB(t)
+	lib := createImporterTestLibrary(t, db, root)
+	jobRepo := repository.NewImportJobRepository(db)
+	mediaRepo := repository.NewMediaRepository(db)
+	importer := NewImporter(fs, "local", db, mediaRepo, jobRepo)
+	importer.SetLibraryID(lib.ID)
+	job, err := importer.ImportRequest(context.Background(), root)
+	require.NoError(t, err)
+
+	select {
+	case <-fs.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the ninth NFO was not reached")
+	}
+	visibleTotal := 0
+	for range 100 {
+		_, visibleTotal, err = mediaRepo.ListPaged(context.Background(), 1, 100, repository.MediaListFilter{
+			AllowedLibraryIDs: []string{lib.ID}, HideMissing: true,
+		})
+		require.NoError(t, err)
+		if visibleTotal == 8 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	require.Equal(t, 8, visibleTotal, "the first committed batch is visible while the ninth NFO is blocked")
+	running, err := jobRepo.Get(context.Background(), job.ID)
+	require.NoError(t, err)
+	require.Equal(t, "running", running.Status)
+
+	unblock()
+	waitForJob(t, jobRepo, job.ID)
+	finished, err := jobRepo.Get(context.Background(), job.ID)
+	require.NoError(t, err)
+	require.Equal(t, "done", finished.Status)
+	_, visibleTotal, err = mediaRepo.ListPaged(context.Background(), 1, 100, repository.MediaListFilter{
+		AllowedLibraryIDs: []string{lib.ID}, HideMissing: true,
+	})
+	require.NoError(t, err)
+	require.Equal(t, 9, visibleTotal)
 }
 
 func TestIncrementalImportS3SkipsUnchangedNFODownloads(t *testing.T) {

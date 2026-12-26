@@ -56,6 +56,9 @@ beforeEach(() => {
   mockApiRequest.mockReset();
   mockApiRequest.mockResolvedValue(envelope([{ id: 'lib-1', name: 'Movies', type: 'movie' }]));
   mockGet.mockImplementation((url: string) => {
+    if (url === '/library/import-jobs/active') {
+      return Promise.resolve(envelope({ items: [] }));
+    }
     if (url === '/library/genres') {
       return Promise.resolve(envelope({ genres: ['Drama'] }));
     }
@@ -69,6 +72,41 @@ beforeEach(() => {
 });
 
 describe('LibraryView presentation', () => {
+  it('refreshes loaded cards while an import is active', async () => {
+    vi.useFakeTimers();
+    const importedMovie = { ...movie, id: 'm2', title: 'Imported Movie' };
+    let visibleItems = [movie];
+    mockGet.mockImplementation((url: string) => {
+      if (url === '/library/import-jobs/active') {
+        return Promise.resolve(
+          envelope({ items: [{ id: 'job1', library_id: 'lib-1', status: 'running' }] })
+        );
+      }
+      if (url === '/library/genres') return Promise.resolve(envelope({ genres: ['Drama'] }));
+      if (url === '/library') {
+        return Promise.resolve(
+          envelope({
+            items: visibleItems,
+            total: visibleItems.length,
+            page: 1,
+            page_size: 20,
+            total_pages: 1,
+          })
+        );
+      }
+      return Promise.reject(new Error(`unexpected GET ${url}`));
+    });
+
+    const wrapper = await mountView();
+    expect(wrapper.text()).toContain('A Movie');
+    visibleItems = [movie, importedMovie];
+    await vi.advanceTimersByTimeAsync(2500);
+    await flushPromises();
+    await flushPromises();
+    expect(wrapper.text()).toContain('Imported Movie');
+    wrapper.unmount();
+    vi.useRealTimers();
+  });
   it('shows a skeleton until the first page arrives', async () => {
     let resolveList: ((value: unknown) => void) | undefined;
     mockGet.mockImplementation((url: string) => {

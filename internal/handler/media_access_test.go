@@ -195,6 +195,7 @@ func setupMediaAccessRouter(t *testing.T) *mediaAccessFixtures {
 		r.Get("/api/v1/library/continue", mediaHandler.GetContinueWatching)
 		r.Get("/api/v1/library/by-status", mediaHandler.GetByStatus)
 		r.Get("/api/v1/library/genres", mediaHandler.ListGenres)
+		r.Get("/api/v1/library/import-jobs/active", mediaHandler.ListActiveImportJobs)
 		r.Get("/api/v1/library/jobs/{id}", mediaHandler.GetJob)
 		r.Get("/api/v1/library/{id}/episodes", mediaHandler.ListEpisodes)
 		r.Get("/api/v1/library/{id}", mediaHandler.Get)
@@ -490,6 +491,21 @@ func TestMediaAccess_ContinueWatchingFiltersForbiddenLibraries(t *testing.T) {
 }
 
 // ─── Job endpoint ────────────────────────────────────────────────────────────
+
+func TestMediaAccess_ActiveImportJobsFilterForbiddenLibraries(t *testing.T) {
+	f := setupMediaAccessRouter(t)
+	rec := doReq(t, f.router, http.MethodGet, "/api/v1/library/import-jobs/active", f.normalToken, "")
+	require.Equal(t, http.StatusOK, rec.Code)
+	var payload struct {
+		Data struct {
+			Items []model.ImportJob `json:"items"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
+	require.Len(t, payload.Data.Items, 1)
+	require.Equal(t, f.jobAllowed, payload.Data.Items[0].ID)
+	require.Equal(t, "lib-allowed", payload.Data.Items[0].LibraryID)
+}
 
 // Scenario 9: GetJob returns 404 for a job belonging to a forbidden library.
 func TestMediaAccess_GetJobForbiddenLibraryReturns404(t *testing.T) {

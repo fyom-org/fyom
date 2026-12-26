@@ -234,7 +234,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { getMediaByStatus, getMediaGenres, getMediaList } from '@/api/library';
+import { getActiveImportJobs, getMediaByStatus, getMediaGenres, getMediaList } from '@/api/library';
 import { apiRequest } from '@/api/request';
 import { getSafeApiErrorMessage, isRecord } from '@/lib/api/errors';
 import { useLocaleFormat } from '@/composables/useLocaleFormat';
@@ -264,6 +264,7 @@ interface MediaListResponse {
 }
 
 const PAGE_SIZE = 20;
+const IMPORT_POLL_INTERVAL_MS = 2500;
 const DENSITY_KEY = 'fyom-library-density';
 type Density = 'comfortable' | 'compact';
 
@@ -340,6 +341,7 @@ const total = ref(0);
 const loading = ref(false);
 const hasFetched = ref(false);
 const allLoaded = ref(false);
+const loadedPages = ref(0);
 const error = ref('');
 
 const searchQuery = ref('');
@@ -401,11 +403,16 @@ const canLoadMore = computed(() => {
 onMounted(async () => {
   await loadLibraries();
   resetAndFetch();
+  void pollImportJobs();
 });
 
 onBeforeUnmount(() => {
+  importPollStopped = true;
   if (searchTimer) {
     window.clearTimeout(searchTimer);
+  }
+  if (importPollTimer) {
+    window.clearTimeout(importPollTimer);
   }
 
   fetchGeneration++;
@@ -473,6 +480,7 @@ function resetAndFetch() {
   page.value = 1;
   total.value = 0;
   allLoaded.value = false;
+  loadedPages.value = 0;
   hasFetched.value = false;
   fetchPage();
 }
@@ -506,6 +514,7 @@ async function fetchPage() {
 
     items.value = mergeUniqueItems(items.value, nextItems);
     total.value = nextTotal || items.value.length;
+    loadedPages.value = Math.max(loadedPages.value, page.value);
 
     if (items.value.length >= total.value) {
       allLoaded.value = true;
@@ -525,7 +534,7 @@ async function fetchPage() {
   }
 }
 
-async function fetchLibraryItems(): Promise<MediaListResponse> {
+async function fetchLibraryItems(targetPage = page.value): Promise<MediaListResponse> {
   const params: Record<string, string | undefined> = {
     type: activeType.value,
     q: searchQuery.value || undefined,
@@ -534,7 +543,7 @@ async function fetchLibraryItems(): Promise<MediaListResponse> {
     library_id: currentLibraryId.value || undefined,
   };
 
-  return await getMediaList(page.value, PAGE_SIZE, params);
+  return await getMediaList(targetPage, PAGE_SIZE, params);
 }
 
 async function loadGenreFacets(generation: number) {
@@ -551,13 +560,80 @@ async function loadGenreFacets(generation: number) {
   }
 }
 
-async function fetchStatusItems(): Promise<MediaListResponse> {
+async function fetchStatusItems(targetPage = page.value): Promise<MediaListResponse> {
   return await getMediaByStatus(
     activeStatus.value,
     PAGE_SIZE,
-    page.value,
+    targetPage,
     currentLibraryId.value || undefined
   );
+}
+
+let importPollTimer: number | undefined;
+let importPollStopped = false;
+let hadActiveImport = false;
+
+async function refreshVisibleItems() {
+  if (loading.value || !hasFetched.value || loadedPages.value === 0) return;
+  const generation = ++fetchGeneration;
+  const pages = loadedPages.value;
+  loading.value = true;
+
+  try {
+    if (!activeStatus.value) {
+      void loadGenreFacets(generation);
+    }
+    const refreshed: MediaItem[] = [];
+    let nextTotal = 0;
+    let sawEmptyPage = false;
+    for (let targetPage = 1; targetPage <= pages; targetPage++) {
+      const data = activeStatus.value
+        ? await fetchStatusItems(targetPage)
+        : await fetchLibraryItems(targetPage);
+      if (generation !== fetchGeneration) return;
+      nextTotal = Number.isFinite(data.total) ? Number(data.total) : 0;
+      const pageItems = Array.isArray(data.items) ? data.items : [];
+      refreshed.push(...pageItems);
+      if (pageItems.length === 0) {
+        sawEmptyPage = true;
+        break;
+      }
+    }
+
+    items.value = mergeUniqueItems([], refreshed);
+    total.value = nextTotal;
+    allLoaded.value = sawEmptyPage || items.value.length >= nextTotal;
+    if (!allLoaded.value) {
+      page.value = pages + 1;
+    }
+  } catch {
+    // Keep the current cards; the next active-job poll retries.
+  } finally {
+    if (generation === fetchGeneration) {
+      loading.value = false;
+    }
+  }
+}
+
+async function pollImportJobs() {
+  if (importPollStopped) return;
+  try {
+    const jobs = await getActiveImportJobs();
+    if (importPollStopped) return;
+    const active = jobs.some(
+      (job) => !currentLibraryId.value || job.library_id === currentLibraryId.value
+    );
+    if ((active || hadActiveImport) && document.visibilityState !== 'hidden') {
+      await refreshVisibleItems();
+    }
+    hadActiveImport = active;
+  } catch {
+    // Polling is best-effort; normal Library navigation remains usable.
+  } finally {
+    if (!importPollStopped) {
+      importPollTimer = window.setTimeout(pollImportJobs, IMPORT_POLL_INTERVAL_MS);
+    }
+  }
 }
 
 async function loadLibraries() {
