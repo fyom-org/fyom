@@ -9,6 +9,9 @@ do not promise stability.
 ## [Unreleased]
 
 ### Added
+- Admin System: Recent Imports can clear completed, failed, and cancelled
+  history after confirmation. Pending/running imports are preserved and the
+  statistics/list refresh immediately after deletion.
 - Import: ordinary candidates are parsed and committed in small batches, so
   Library readers can see new media before the whole scan finishes. Web and
   native Libraries poll permission-filtered active imports, refresh loaded

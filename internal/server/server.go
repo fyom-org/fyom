@@ -316,6 +316,7 @@ func registerAdminRoutes(
 
 		r.Get("/stats", adminHandler.GetStats)
 		r.Get("/import-jobs", adminHandler.ListImportJobs)
+		r.Delete("/import-jobs", adminHandler.ClearFinishedImportJobs)
 
 		r.Get("/settings", adminHandler.GetSettings)
 		r.Put("/settings", adminHandler.UpdateSettings)

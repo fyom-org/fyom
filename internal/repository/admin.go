@@ -149,6 +149,17 @@ func (r *AdminRepository) GetStats(ctx context.Context) (*AdminStats, error) {
 	return stats, nil
 }
 
+// DeleteFinishedJobs removes terminal import history while preserving every
+// pending/running job. The status predicate is evaluated atomically by SQLite.
+func (r *AdminRepository) DeleteFinishedJobs(ctx context.Context) (int64, error) {
+	result, err := r.db.ExecContext(ctx,
+		"DELETE FROM import_jobs WHERE status IN ('done', 'completed', 'success', 'error', 'failed', 'cancelled')")
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 // ListJobs returns a paginated list of import jobs sorted by created_at DESC.
 func (r *AdminRepository) ListJobs(ctx context.Context, page, limit int) ([]model.ImportJob, int, error) {
 	if page < 1 {

@@ -131,6 +131,8 @@ func setupAdminMediaTestRouter(t *testing.T) (*repository.DB, *repository.MediaR
 	r.Route("/api/v1/admin", func(r chi.Router) {
 		r.Use(middleware.AuthMiddleware("test-secret"))
 		r.Use(middleware.RequireAdmin)
+		r.Get("/import-jobs", adminHandler.ListImportJobs)
+		r.Delete("/import-jobs", adminHandler.ClearFinishedImportJobs)
 		r.Get("/media", adminHandler.ListMedia)
 		r.Delete("/media/{id}", adminHandler.DeleteMedia)
 		r.Get("/media/missing", adminHandler.ListMissing)

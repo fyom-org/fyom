@@ -68,6 +68,17 @@ func (h *AdminHandler) ListImportJobs(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// ClearFinishedImportJobs deletes terminal history without interrupting or
+// deleting pending/running imports.
+func (h *AdminHandler) ClearFinishedImportJobs(w http.ResponseWriter, r *http.Request) {
+	deleted, err := h.repo.DeleteFinishedJobs(r.Context())
+	if err != nil {
+		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
+		return
+	}
+	response.Success(w, map[string]int64{"deleted": deleted})
+}
+
 // GetSettings returns all system settings as a flat object.
 func (h *AdminHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.settingRepo.List(r.Context())

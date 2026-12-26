@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 
 const mockGet = vi.fn();
+const mockDelete = vi.fn();
 
 vi.mock('@/api/request', () => ({
   authRequest: {
     get: (...args: unknown[]) => mockGet(...args),
+    delete: (...args: unknown[]) => mockDelete(...args),
   },
 }));
 
@@ -32,16 +34,26 @@ const runningJob = {
   updated_at: '2026-12-26T10:01:00Z',
 };
 
+const finishedJob = {
+  ...runningJob,
+  id: 'job-finished',
+  status: 'done',
+  stage: 'done',
+  done_items: 100,
+  progress: 100,
+};
+
 function envelope(payload: unknown) {
   return { data: { code: 0, message: 'ok', data: payload }, status: 200, statusText: 'OK' };
 }
 
 beforeEach(() => {
   mockGet.mockReset();
+  mockDelete.mockReset();
   mockGet.mockImplementation((url: string) => {
     if (url === '/admin/stats') return Promise.resolve(envelope(stats));
     if (url === '/admin/import-jobs') {
-      return Promise.resolve(envelope({ items: [runningJob], total: 1 }));
+      return Promise.resolve(envelope({ items: [runningJob, finishedJob], total: 2 }));
     }
     return Promise.reject(new Error(`unexpected GET ${url}`));
   });
@@ -64,6 +76,53 @@ describe('Admin SystemView', () => {
     wrapper.unmount();
   });
 
+  it('clears finished history after confirmation and keeps active jobs', async () => {
+    let cleared = false;
+    mockDelete.mockImplementation(() => {
+      cleared = true;
+      return Promise.resolve(envelope({ deleted: 1 }));
+    });
+    mockGet.mockImplementation((url: string) => {
+      if (url === '/admin/stats') {
+        return Promise.resolve(
+          envelope({
+            ...stats,
+            imports: cleared ? { total: 1, done: 0, running: 1, error: 0 } : stats.imports,
+          })
+        );
+      }
+      if (url === '/admin/import-jobs') {
+        return Promise.resolve(
+          envelope(
+            cleared
+              ? { items: [runningJob], total: 1 }
+              : { items: [runningJob, finishedJob], total: 2 }
+          )
+        );
+      }
+      return Promise.reject(new Error(`unexpected GET ${url}`));
+    });
+
+    const wrapper = mount(SystemView, { global: { plugins: [i18n] } });
+    await flushPromises();
+    expect(wrapper.findAll('.job-card')).toHaveLength(2);
+
+    await wrapper.find('.clear-history-btn').trigger('click');
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(wrapper.find('.clear-confirmation').text()).toContain('Active imports will be kept');
+
+    await wrapper.find('.confirm-clear-btn').trigger('click');
+    await flushPromises();
+
+    expect(mockDelete).toHaveBeenCalledWith('/admin/import-jobs', { authFailureMode: 'soft' });
+    expect(wrapper.findAll('.job-card')).toHaveLength(1);
+    expect(wrapper.find('.job-status').text()).toBe('Running');
+    expect(wrapper.find('.section-count').text()).toContain('1');
+    expect(wrapper.find('.clear-jobs-notice').text()).toBe('1 finished import record(s) cleared.');
+    expect(wrapper.find('.clear-history-btn').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('keeps loaded statistics visible when a refresh fails', async () => {
     const wrapper = mount(SystemView, { global: { plugins: [i18n] } });
     await flushPromises();
@@ -72,7 +131,7 @@ describe('Admin SystemView', () => {
     mockGet.mockImplementation((url: string) => {
       if (url === '/admin/stats') return Promise.reject(new Error('offline'));
       if (url === '/admin/import-jobs') {
-        return Promise.resolve(envelope({ items: [runningJob], total: 1 }));
+        return Promise.resolve(envelope({ items: [runningJob, finishedJob], total: 2 }));
       }
       return Promise.reject(new Error(`unexpected GET ${url}`));
     });

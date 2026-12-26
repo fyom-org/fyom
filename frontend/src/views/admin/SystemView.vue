@@ -14,8 +14,8 @@
         <button
           type="button"
           class="refresh-btn"
-          :disabled="loading"
-          :aria-busy="loading"
+          :disabled="loading || clearingJobs"
+          :aria-busy="loading || clearingJobs"
           @click="loadSystemData"
         >
           <span class="refresh-icon" :class="{ spinning: loading }" aria-hidden="true">↻</span>
@@ -117,10 +117,51 @@
               <h2 id="recent-imports-title">{{ $t('admin.system.recentImports') }}</h2>
               <p class="section-subtitle">{{ $t('admin.system.recentImportsHint') }}</p>
             </div>
-            <span class="section-count"
-              >{{ formatNumber(jobsTotal) }} {{ $t('admin.system.total') }}</span
-            >
+            <div class="section-actions">
+              <span class="section-count"
+                >{{ formatNumber(jobsTotal) }} {{ $t('admin.system.total') }}</span
+              >
+              <button
+                v-if="clearableJobsCount > 0 && !confirmingClear"
+                type="button"
+                class="clear-history-btn"
+                :disabled="clearingJobs || loading"
+                @click="openClearConfirmation"
+              >
+                {{ $t('admin.system.clearHistory') }}
+              </button>
+            </div>
           </div>
+
+          <div v-if="confirmingClear" class="clear-confirmation" role="alert">
+            <p>{{ $t('admin.system.clearHistoryConfirm') }}</p>
+            <div class="clear-confirmation-actions">
+              <button
+                type="button"
+                class="clear-cancel-btn"
+                :disabled="clearingJobs"
+                @click="confirmingClear = false"
+              >
+                {{ $t('common.cancel') }}
+              </button>
+              <button
+                type="button"
+                class="confirm-clear-btn"
+                :disabled="clearingJobs"
+                @click="clearFinishedJobs"
+              >
+                {{
+                  clearingJobs
+                    ? $t('admin.system.clearingHistory')
+                    : $t('admin.system.clearHistory')
+                }}
+              </button>
+            </div>
+          </div>
+          <p v-if="clearJobsNotice" class="clear-jobs-notice" role="status">
+            {{ clearJobsNotice }}
+          </p>
+          <p v-if="clearJobsError" class="clear-jobs-error" role="alert">{{ clearJobsError }}</p>
 
           <div v-if="jobsError" class="inline-warning" role="status">{{ jobsError }}</div>
 
@@ -275,6 +316,10 @@ const loading = ref(true);
 const error = ref('');
 const jobsError = ref('');
 const lastUpdated = ref('');
+const clearingJobs = ref(false);
+const confirmingClear = ref(false);
+const clearJobsError = ref('');
+const clearJobsNotice = ref('');
 
 const JOBS_POLL_INTERVAL_MS = 2500;
 
@@ -330,6 +375,9 @@ const health = computed(() => {
     badge: t('admin.system.healthy'),
   };
 });
+const clearableJobsCount = computed(
+  () => jobs.value.filter((job) => isFinishedJobStatus(job.status)).length
+);
 const healthTone = computed(() => health.value.tone);
 const healthTitle = computed(() => health.value.title);
 const healthDescription = computed(() => health.value.description);
@@ -362,19 +410,20 @@ onBeforeUnmount(() => {
   stopJobsPolling();
 });
 
-function hasActiveImportJob(): boolean {
-  return jobs.value.some(
-    (job) =>
-      !['done', 'completed', 'success', 'error', 'failed', 'cancelled'].includes(
-        job.status.toLowerCase()
-      )
+function isFinishedJobStatus(status: string): boolean {
+  return ['done', 'completed', 'success', 'error', 'failed', 'cancelled'].includes(
+    status.toLowerCase()
   );
+}
+
+function hasActiveImportJob(): boolean {
+  return jobs.value.some((job) => !isFinishedJobStatus(job.status));
 }
 
 // While any listed import is still running, keep the recent-imports list
 // (and the import counters above it) fresh instead of freezing at load.
 function syncJobsPolling(): void {
-  if (systemViewDisposed || !hasActiveImportJob()) {
+  if (systemViewDisposed || clearingJobs.value || !hasActiveImportJob()) {
     stopJobsPolling();
     return;
   }
@@ -392,18 +441,63 @@ function stopJobsPolling(): void {
 }
 
 async function pollJobs(): Promise<void> {
+  if (clearingJobs.value) return;
   try {
-    stats.value = await fetchStats();
+    const nextStats = await fetchStats();
     const recentJobs = await fetchRecentJobs();
-    if (systemViewDisposed) return;
+    if (systemViewDisposed || clearingJobs.value) return;
+    stats.value = nextStats;
     jobs.value = recentJobs.items;
     jobsTotal.value = recentJobs.total;
     lastUpdated.value = new Date().toISOString();
   } catch {
-    stopJobsPolling();
+    if (!clearingJobs.value) stopJobsPolling();
     return;
   }
   syncJobsPolling();
+}
+
+function openClearConfirmation(): void {
+  clearJobsError.value = '';
+  clearJobsNotice.value = '';
+  confirmingClear.value = true;
+}
+
+async function clearFinishedJobs(): Promise<void> {
+  if (clearingJobs.value) return;
+  clearingJobs.value = true;
+  confirmingClear.value = false;
+  clearJobsError.value = '';
+  clearJobsNotice.value = '';
+  stopJobsPolling();
+
+  try {
+    const response = await authRequest.delete<ApiEnvelope<{ deleted: number }>>(
+      '/admin/import-jobs',
+      { authFailureMode: 'soft' }
+    );
+    const payload = unwrapUnknownEnvelope(response.data);
+    const deleted = isRecord(payload) ? toNumber(payload.deleted) : 0;
+    jobs.value = jobs.value.filter((job) => !isFinishedJobStatus(job.status));
+    jobsTotal.value = Math.max(0, jobsTotal.value - deleted);
+    clearJobsNotice.value = t('admin.system.clearHistorySuccess', {
+      count: formatNumber(deleted),
+    });
+    await loadSystemData();
+  } catch (unknownError) {
+    if (isUnauthorizedOrForbidden(unknownError)) {
+      clearJobsError.value = t('admin.system.noPermission');
+    } else {
+      console.error('[fyom] clear import history failed:', unknownError);
+      clearJobsError.value = getSafeApiErrorMessage(
+        unknownError,
+        'admin.system.clearHistoryFailed'
+      );
+    }
+  } finally {
+    clearingJobs.value = false;
+    syncJobsPolling();
+  }
 }
 
 async function loadSystemData(): Promise<void> {
@@ -1010,6 +1104,15 @@ h1 {
   line-height: 1.5;
 }
 
+.section-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .section-count {
   flex: 0 0 auto;
   padding: 3px 8px;
@@ -1018,6 +1121,82 @@ h1 {
   border-radius: 999px;
   font-size: 11px;
   white-space: nowrap;
+}
+
+.clear-history-btn,
+.clear-cancel-btn,
+.confirm-clear-btn {
+  min-height: 30px;
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.clear-history-btn,
+.confirm-clear-btn {
+  color: #ff9b9b;
+  background: rgb(255 107 107 / 7%);
+  border: 1px solid var(--color-danger-border);
+}
+
+.clear-history-btn:hover:not(:disabled),
+.confirm-clear-btn:hover:not(:disabled) {
+  background: rgb(255 107 107 / 14%);
+  border-color: #8a3a3a;
+}
+
+.clear-cancel-btn {
+  color: var(--color-muted);
+  background: transparent;
+  border: 1px solid var(--color-border);
+}
+
+.clear-history-btn:disabled,
+.clear-cancel-btn:disabled,
+.confirm-clear-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.clear-confirmation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 11px 12px;
+  background: rgb(255 107 107 / 5%);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-sm);
+}
+
+.clear-confirmation p {
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.clear-confirmation-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 7px;
+}
+
+.clear-jobs-notice,
+.clear-jobs-error {
+  margin-bottom: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.clear-jobs-notice {
+  color: var(--color-success);
+}
+
+.clear-jobs-error {
+  color: var(--color-danger);
 }
 
 .inline-warning {
@@ -1278,6 +1457,15 @@ h1 {
     padding: 16px;
   }
 
+  .clear-confirmation {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .clear-confirmation-actions {
+    justify-content: flex-end;
+  }
+
   .error-card {
     align-items: stretch;
     flex-direction: column;
@@ -1287,6 +1475,9 @@ h1 {
 @media (prefers-reduced-motion: reduce) {
   .refresh-btn,
   .error-action,
+  .clear-history-btn,
+  .clear-cancel-btn,
+  .confirm-clear-btn,
   .storage-bar-fill {
     transition: none;
   }
