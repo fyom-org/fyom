@@ -6,7 +6,7 @@
 **軽量でセルフホストできるメディアカタログ —— トランスコードなし、スクレイプなし、手間なし。**
 
 [![License](https://img.shields.io/badge/LICENSE-GPL--3.0--only-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Stable-green.svg)]()
+[![Status](https://img.shields.io/badge/Status-Stable-green.svg)](https://github.com/fyom-org/fyom/releases)
 [![Go](https://img.shields.io/badge/Go-v1.27+-00add8.svg?logo=go)](https://go.dev)
 [![Vue](https://img.shields.io/badge/Vue-v3-42b883.svg?logo=vuedotjs)](https://vuejs.org)
 [![MyGo](https://img.shields.io/badge/MyGo-blue)](https://github.com/egoist/mygo)
@@ -15,50 +15,43 @@
 
 ---
 
-> ✅ **現在のリリース**
->
-> fyom `v26.12.26` は 2026-12-26 に公開された最新リリースです。
-> 初の正式リリースは `v26.12.24`（2026-12-24）です。
->
-> コア機能は動作しますが、開発の継続に伴い、荒い部分や破壊的な変更、洗練の足りない箇所が出てくることを想定してください。
->
-> 何かが壊れたら issue を開いてください。あなたはこのプロジェクトの構築を手伝っているのです。
-
----
-
 ## fyom とは？
 
-**fyom はメディアサーバーではありません。メディアカタログであり、リソースディスパッチャーです。**
+**fyom はメディアカタログと再生プラットフォームであり、トランスコードサーバーではありません。**
 
-あなたのメディアファイルはすでに整理され、NFO メタデータにもすでにタグが付いています。fyom はそれを尊重します。トランスコードもしません。プロキシもしません。スクレイプもしません。手持ちのコンテンツをカタログ化し、有効期限付きの署名付き URL をメディアプレーヤーに渡して、ソースから直接ストリーミングさせるだけです。
+メディアファイルはすでに整理され、NFO メタデータにもタグが付いています。fyom はそれを尊重し、トランスコード、プロキシ、スクレイプを行いません。手持ちのコンテンツをカタログ化し、有効期限付きの署名付き URL をメディアプレーヤーに渡して、ソースから直接ストリーミングさせます。
 
 その結果は？**3 秒未満で何を見るか決められる**、美しく軽快なライブラリインターフェースです。そして、そのまま実際に視聴できます。
 
-**2 つのモード、1 つのバイナリ：**
+**1 つの Go コードベース、3 つの利用形態：**
 
-- **サーバー / ヘッドレス** —— `./dist/fyom`（デフォルトは `--mode serve`）。ブラウザで `http://your-server:27402` を開けば完了です。
-- **デスクトップ** —— MyGo ネイティブ UI をデフォルトでネイティブウィンドウに表示（コンシューマーページと管理者ページを含み、WebView は使用しません。libmpv ベースの内蔵プレーヤーは字幕・音声トラック選択に対応し、外部プレーヤーもワンクリックで起動できます）。デスクトップアプリは既定でスタンドアロン動作し、同じシェルからネットワーク上の fyom サーバーを追加して切り替えることもできます。`FYOM_DESKTOP_UI=web` を設定すると、ローカル専用の WebView 内 Vue シェル（ブラウザと同じ UI、対応環境ではページ内で Liberika 再生）に切り替わります。
+- **fyom Server** —— ヘッドレスのメディアカタログとリソースディスパッチャー。NFO ベースのライブラリをインポートし、ユーザーと再生進捗を管理し、Vue Web UI を提供して、ソースアクセス用の署名付き URL を発行します。`./dist/fyom`（デフォルトは `--mode serve`）を実行し、`http://your-server:27402` を開きます。
+- **fyom Desktop** —— MyGo ネイティブ UI と mygo-player/libmpv による内蔵再生を備えます。デフォルトではスタンドアロンで動作し、リモートの fyom サーバーにも接続できます。`FYOM_DESKTOP_UI=web` により、オプションの Vue WebView シェルも利用できます。
+- **fyom Mobile（Android・iOS）** —— fyom サーバーのライブラリを閲覧・再生するクライアント専用の MyGo ネイティブアプリです。libmpv による内蔵再生とモバイル向けの操作画面を備えます。
 
 ---
 
 ## アーキテクチャ概要
 
 ```
-┌──────────────────────────────────────────────────────────────────┐
-│                                                                  │
-│  ┌────────────┐    ┌──────────────┐    ┌──────────────────────┐  │
-│  │  Vue 3 UI  │◄──►│  Go Backend  │◄──►│  Liberika Player     │  │
-│  │  (embedded)│    │              │    │                      │  │
-│  └────────────┘    └──────┬───────┘    └──────────────────────┘  │
-│                           │                                      │
-└───────────────────────────┼──────────────────────────────────────┘
-                            │ SQLite (fyom.db)
-                    ┌───────▼───────┐
-                    │  Media Items  │
-                    │  Users        │
-                    │  Libraries    │
-                    │  Import Jobs  │
-                    └───────────────┘
+┌────────────────────────┐      ┌─────────────────────────────┐
+│ Vue 3 Web UI           │      │ MyGo Native UI              │
+│ Browser · Liberika     │      │ Desktop · Android · iOS     │
+│                        │      │ mygo-player · libmpv        │
+└───────────┬────────────┘      └──────────────┬──────────────┘
+            │ HTTP                             │ HTTP / in-process
+            └──────────────────┬───────────────┘
+                               ▼
+                  ┌─────────────────────────────┐
+                  │ Go / Chi                    │
+                  │ Catalog · Auth · Source URLs│
+                  └──────────────┬──────────────┘
+                                 │ SQLite
+                         ┌───────▼────────┐
+                         │ fyom.db        │
+                         │ Media · Users  │
+                         │ Libraries·Jobs │
+                         └────────────────┘
 ```
 
 **十分に価値のある技術選定：**
@@ -67,10 +60,12 @@
 |---|---|---|
 | バックエンド | Go | 単一バイナリ、高速、優れた標準ライブラリ |
 | HTTP | Chi | 軽量、組み合わせ可能、標準ライブラリ互換 |
-| フロントエンド | Vue   + Vite | リアクティブ、優れた開発体験、埋め込みが容易 |
-| デスクトップ | MyGo   | 純 Go（cgo なし）、デフォルトでネイティブ UI（`FYOM_DESKTOP_UI=web` で Vue のシステム WebView シェル）、ウィンドウとトレイのライフサイクル管理 |
+| Web UI | Vue 3 + Vite | リアクティブ、優れた開発体験、埋め込みが容易 |
+| ネイティブ UI | MyGo | デスクトップとモバイルで共有する宣言型ネイティブ UI。デスクトップでは Vue WebView シェルも選択可能 |
+| Web 再生 | Liberika | FFmpeg WASM、WebCodecs、libass によるブラウザネイティブ再生 |
+| ネイティブ再生 | mygo-player | MyGo デスクトップ/モバイル向けの libmpv 再生。トラック、字幕、チャプターに対応 |
 | データベース | SQLite (modernc) | ゼロ設定、ファイルベース、CGO への依存なし |
-| 認証 | JWT | ステートレス、ユーザーを DB に照会して再確認、両方のモードで動作 |
+| 認証 | JWT | ステートレスセッション。サーバーとスタンドアロンデスクトップで DB によるユーザー再検証を実施 |
 | ビルド | Taskfile | 使いやすく、すべてをまとめる `task` ひとつ |
 | i18n | vue-i18n | en、zh、ja —— 更新なしでホットスワップ |
 
@@ -221,55 +216,6 @@ task test:smoke
 ```
 
 ---
-## ダウンロード
-
-GitHub のタグ付きリリースには、次のプラットフォーム向けのデスクトップバイナリが含まれます。
-
-| プラットフォーム | アセット |
-|---|---|
-| Linux amd64 / arm64 | `fyom-server-VERSION-linux-ARCH.tar.gz`（サーバー）· `fyom-desktop-VERSION-linux-ARCH.tar.gz` と `fyom-desktop-VERSION-linux-ARCH.deb`（デスクトップ） |
-| macOS arm64 / Intel (x64) | `fyom-server-VERSION-macos-ARCH.zip`（サーバー単体のバイナリ）· `fyom-desktop-VERSION-macos-ARCH.zip` / `.dmg`（`fyom.app` バンドル） |
-| Windows x64 | `fyom-server-VERSION-windows-x64.zip`（`fyom.exe`）· `fyom-desktop-VERSION-windows-x64.zip`（`fyom-desktop.exe`） |
-
-サーバーとデスクトップは別々のパッケージです。必要なものだけをダウンロードしてください。サーバーパッケージの `fyom` バイナリはデフォルトで serve モードになり、デスクトップパッケージの `fyom-desktop` バイナリはデフォルトでデスクトップウィンドウを開きます（macOS：`fyom.app` 内）。Linux のデスクトップパッケージは、`fyom-desktop` を起動するデスクトップエントリもインストールします。macOS のバンドルは**未署名**です。初回起動時に Gatekeeper が警告します（右クリックで「開く」により回避できます）。Windows の SmartScreen の警告も同様に想定される動作です。
-
-### モバイル
-
-タグ付きリリースには、同じ Go アプリからビルドしたモバイルパッケージが
-含まれます（`v26.12.20-alpha-12` で最初に公開）：
-
-| プラットフォーム | アセット |
-|---|---|
-| Android スマートフォン（arm64-v8a） | `fyom-android-VERSION-arm64-v8a.apk` |
-| Android エミュレーター（x86_64） | `fyom-android-VERSION-x86_64.apk` |
-| Google Play | `fyom-android-VERSION.aab`（両 ABI を収録し、Play が端末ごとに配信） |
-| iOS arm64 | `fyom-ios-VERSION.ipa` |
-
-スマートフォン幅のウィンドウでは、同じ UI がコンパクトなレイアウトに
-切り替わります：戻るボタン付きの上部バー、下部のホーム/ライブラリ/
-プロフィール/管理タブ、ボトムシートの再生設定。プレーヤーはタッチ
-ジェスチャーに対応し、左右スワイプでシーク、左半分の上下スワイプで
-明るさ、右半分で音量を変え、長押しで倍速再生します。全画面では
-システムバーを隠して横向きに固定し、映像を切り欠きの下まで広げ、
-コントロールは安全領域に収めます。タップでコントロールを表示し、
-素早く 2 回タップすると再生/一時停止、次のエピソードも全画面のまま
-始まり、戻る操作はまず全画面を終了します。
-
-モバイルアプリは LAN クライアントです：複数の fyom サーバーを保存し、
-サーバーごとのセッションで接続します。ライブラリは端末ではなく
-サーバー側で作成・スキャンします（[docs/mobile-client.md](docs/mobile-client.md)
-を参照）。「外部プレイヤーで再生」はサーバーのマシン上でプログラムを
-起動するため、サーバーはローカルからのリクエストにのみ応答します。
-スマートフォンでは代わりに、プレイヤーの設定シート（およびフォール
-バック画面）の **再生 URL をコピー** と **他のアプリで開く** で
-端末上のアプリに URL を渡します。
-
-Android 8.0（API 26）と iOS 17.0 を対象とし、セッショントークンは OS の
-資格情報ストア（Android Keystore、iOS Keychain）に保存します。平文 HTTP
-は信頼できる LAN 向けです。HTTPS では公開証明書なら追加設定は不要で、
-自己署名証明書はサーバーごとの**自己署名証明書を許可**が必要です。
-
-Android APK はデバッグキーで署名され、iOS パッケージは未署名です。サイドロードとテスト用であり、ストアへのアップロードには使えません。スマートフォンには `arm64-v8a` APK をインストールしてください（ユニバーサル版の約半分のサイズ）。`x86_64` APK はエミュレーター用です。ローカルでは `task mobile:android`（Android SDK/NDK、JDK 17、jq が必要）、または `task mobile:android:arm64` / `task mobile:android:x86_64` で単一 ABI をビルドできます。`task mobile:ios` には macOS と Xcode が必要です。いずれも固定バージョンの libmpv ランタイムを同梱します。
 
 ### Docker
 
@@ -528,7 +474,7 @@ fyom/
 - メディアファイルのプロービング（ffprobe なし）
 - ライブ TV / DVR
 - プラグインシステム
-- メディアファイルや NFO サイドカーの変更 —— それらは読み取り専用の入力です（現時点では）。管理者によるメタデータの編集は fyom のカタログ DB のみを変更するものであり、再インポート時に上書きされます
+- メディアファイルや NFO サイドカーの変更 —— それらは読み取り専用の入力です
 
 ---
 
@@ -544,12 +490,12 @@ fyom/
 
 ```bash
 # Minimal development workflow
-nix develop       # Setup nix develop environment
-task build        # Build fyom binary
-task dev          # Go backend with Air hot-reload
-task dev:frontend      # Vite dev server (separate terminal)
-task lint         # Lint code by `golangci-lint`
-task test         # Go test suite
+nix develop         # Setup nix develop environment
+task build          # Build fyom binary
+task dev            # Go backend with Air hot-reload
+task dev:frontend   # Vite dev server (separate terminal)
+task lint           # Lint code by `golangci-lint`
+task test           # Go test suite
 ```
 
 ---
@@ -562,8 +508,11 @@ fyom は [GPL-3.0-only](LICENSE) ライセンスの下でライセンスされ�
 
 ## 謝辞
 
+- [Liberika](https://github.com/AimesSoft/liberika)
 - [Jellyfin](https://github.com/jellyfin/jellyfin)
 - [Kyoo](https://github.com/zoriya/Kyoo)
 - [Kodi](https://github.com/xbmc/xbmc)
 - [mpv](https://github.com/mpv-player/mpv)
+- [MyGo](https://github.com/egoist/mygo)
+- [mygo-player](https://github.com/arixbit/mygo-player)
 - [tinyMediaManager](https://www.tinymediamanager.org)

@@ -6,7 +6,7 @@
 **轻量、自托管的媒体目录 —— 不转码、不刮削、不折腾。**
 
 [![License](https://img.shields.io/badge/LICENSE-GPL--3.0--only-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Stable-green.svg)]()
+[![Status](https://img.shields.io/badge/Status-Stable-green.svg)](https://github.com/fyom-org/fyom/releases)
 [![Go](https://img.shields.io/badge/Go-v1.27+-00add8.svg?logo=go)](https://go.dev)
 [![Vue](https://img.shields.io/badge/Vue-v3-42b883.svg?logo=vuedotjs)](https://vuejs.org)
 [![MyGo](https://img.shields.io/badge/MyGo-blue)](https://github.com/egoist/mygo)
@@ -15,50 +15,43 @@
 
 ---
 
-> ✅ **当前版本**
->
-> fyom `v26.12.26` 已于 2026-12-26 发布，是当前最新版本。
-> 首个正式版本为 `v26.12.24`（2026-12-24）。
->
-> 核心功能已经可用，但随着持续开发，仍可能出现粗糙之处、破坏性变更和细节缺失。
->
-> 如果遇到问题，欢迎提交 issue —— 你正在帮助构建这个项目。
-
----
-
 ## fyom 是什么？
 
-**fyom 不是媒体服务器 —— 它是媒体目录和资源调度器。**
+**fyom 是媒体目录与播放平台，而不是转码服务器。**
 
-你的媒体文件已经整理好了，你的 NFO 元数据也已经打好了标签，fyom 尊重这一点。它不转码，不代理，也不刮削。它只是为你拥有的内容建立目录，然后交给你的媒体播放器一个带时效的签名 URL，让其直接从源站串流。
+你的媒体文件已经整理好了，NFO 元数据也已经打好了标签，fyom 尊重这一点。它不转码、不代理，也不刮削。它为已有内容建立目录，并向媒体播放器提供带时效的签名 URL，让其直接从源站串流。
 
 结果如何？一个漂亮、流畅的媒体库界面，让你**在 3 秒内决定看什么** —— 然后真正开始观看。
 
-**两种模式，一个二进制文件：**
+**同一套 Go 代码，三种使用方式：**
 
-- **服务器/无头模式** —— `./dist/fyom`（默认 `--mode serve`），用浏览器打开 `http://your-server:27402`，搞定。
-- **桌面模式** —— 默认使用 MyGo 原生 UI，显示在原生窗口中（包含普通用户页面和管理员页面，不使用 WebView；内置基于 libmpv 的播放器，支持字幕/音轨选择，外部播放器一键即达）。桌面端默认独立运行，也能在同一外壳中添加并切换到网络中的 fyom 服务器；设置 `FYOM_DESKTOP_UI=web` 可切换为仅独立运行的 WebView Vue 外壳（与浏览器中相同的 UI，在支持的情况下进行页面内 Liberika 播放）。
+- **fyom Server** —— 无头媒体目录和资源调度服务。导入基于 NFO 的媒体库，管理用户与观看进度，提供 Vue Web UI，并签发源站访问 URL。运行 `./dist/fyom`（默认 `--mode serve`），然后打开 `http://your-server:27402`。
+- **fyom Desktop** —— 使用 MyGo 原生 UI，内置 mygo-player/libmpv 播放。默认独立运行，也可以连接远程 fyom 服务器；设置 `FYOM_DESKTOP_UI=web` 可切换为可选的 Vue WebView 外壳。
+- **fyom Mobile（Android 和 iOS）** —— 纯客户端 MyGo 原生应用，连接 fyom 服务器浏览和播放媒体库，内置 libmpv 播放器与移动端操作界面。
 
 ---
 
 ## 架构一览
 
 ```
-┌──────────────────────────────────────────────────────────────────┐
-│                                                                  │
-│  ┌────────────┐    ┌──────────────┐    ┌──────────────────────┐  │
-│  │  Vue 3 UI  │◄──►│  Go Backend  │◄──►│  Liberika Player     │  │
-│  │  (embedded)│    │              │    │                      │  │
-│  └────────────┘    └──────┬───────┘    └──────────────────────┘  │
-│                           │                                      │
-└───────────────────────────┼──────────────────────────────────────┘
-                            │ SQLite (fyom.db)
-                    ┌───────▼───────┐
-                    │  Media Items  │
-                    │  Users        │
-                    │  Libraries    │
-                    │  Import Jobs  │
-                    └───────────────┘
+┌────────────────────────┐      ┌─────────────────────────────┐
+│ Vue 3 Web UI           │      │ MyGo Native UI              │
+│ Browser · Liberika     │      │ Desktop · Android · iOS     │
+│                        │      │ mygo-player · libmpv        │
+└───────────┬────────────┘      └──────────────┬──────────────┘
+            │ HTTP                             │ HTTP / in-process
+            └──────────────────┬───────────────┘
+                               ▼
+                  ┌─────────────────────────────┐
+                  │ Go / Chi                    │
+                  │ Catalog · Auth · Source URLs│
+                  └──────────────┬──────────────┘
+                                 │ SQLite
+                         ┌───────▼────────┐
+                         │ fyom.db        │
+                         │ Media · Users  │
+                         │ Libraries·Jobs │
+                         └────────────────┘
 ```
 
 **物有所值的技术选型：**
@@ -67,10 +60,12 @@
 |---|---|---|
 | 后端 | Go | 单一二进制文件、快速、标准库出色 |
 | HTTP | Chi | 轻量、可组合、与标准库兼容 |
-| 前端 | Vue   + Vite | 响应式、开发体验优秀、易于嵌入 |
-| 桌面 | MyGo   | 纯 Go（无 cgo），默认原生 UI（通过 `FYOM_DESKTOP_UI=web` 使用 Vue 系统 WebView 外壳），窗口/托盘生命周期管理 |
+| Web UI | Vue 3 + Vite | 响应式、开发体验优秀、易于嵌入 |
+| 原生 UI | MyGo | 桌面与移动端共享的声明式原生 UI，桌面端另可选 Vue WebView 外壳 |
+| Web 播放 | Liberika | 通过 FFmpeg WASM、WebCodecs 和 libass 实现浏览器原生播放 |
+| 原生播放 | mygo-player | 为 MyGo 桌面与移动端提供 libmpv 播放，支持音轨、字幕和章节 |
 | 数据库 | SQLite (modernc) | 零配置、基于文件、不依赖 CGO |
-| 认证 | JWT | 无状态、每次都对数据库重新校验用户、两种模式下均可用 |
+| 认证 | JWT | 无状态会话，服务器和独立桌面端均通过数据库重新校验用户 |
 | 构建 | Taskfile | 易于使用，一个 `task` 统管一切 |
 | i18n | vue-i18n | en、zh、ja —— 无需刷新即可热切换 |
 
@@ -220,50 +215,6 @@ task test:smoke
 ```
 
 ---
-## 下载
-
-GitHub 上的带标签发布版本包含以下平台的桌面二进制文件：
-
-| 平台 | 资源 |
-|---|---|
-| Linux amd64 / arm64 | `fyom-server-VERSION-linux-ARCH.tar.gz`（服务器）· `fyom-desktop-VERSION-linux-ARCH.tar.gz` 和 `fyom-desktop-VERSION-linux-ARCH.deb`（桌面） |
-| macOS arm64 / Intel (x64) | `fyom-server-VERSION-macos-ARCH.zip`（纯服务器二进制文件）· `fyom-desktop-VERSION-macos-ARCH.zip` / `.dmg`（`fyom.app` 捆绑包） |
-| Windows x64 | `fyom-server-VERSION-windows-x64.zip`（`fyom.exe`）· `fyom-desktop-VERSION-windows-x64.zip`（`fyom-desktop.exe`） |
-
-服务器和桌面是分开的软件包 —— 只需下载你需要的那个。服务器软件包中的 `fyom` 二进制文件默认以 serve 模式运行；桌面软件包中的 `fyom-desktop` 二进制文件默认打开桌面窗口（macOS：位于 `fyom.app` 内）。Linux 桌面软件包还会安装一个启动 `fyom-desktop` 的桌面项。macOS 捆绑包**未签名**：Gatekeeper 会在首次启动时发出警告（右键点击、打开即可绕过）。Windows 的 SmartScreen 警告同样属于预期行为。
-
-### 移动端
-
-带标签的发布版本包含由同一套 Go 应用构建的移动端软件包（自
-`v26.12.20-alpha-12` 起）：
-
-| 平台 | 资源 |
-|---|---|
-| Android 手机（arm64-v8a） | `fyom-android-VERSION-arm64-v8a.apk` |
-| Android 模拟器（x86_64） | `fyom-android-VERSION-x86_64.apk` |
-| Google Play | `fyom-android-VERSION.aab`（含两种 ABI，Play 按设备下发） |
-| iOS arm64 | `fyom-ios-VERSION.ipa` |
-
-在手机宽度的窗口中，界面会切换为紧凑布局：带返回按钮的顶部栏、
-底部的首页/媒体库/个人资料/管理标签，以及底部面板中的播放器设置。
-播放器支持触屏手势：左右滑动调整进度，左半屏上下滑动调节亮度，
-右半屏上下滑动调节音量，长按倍速播放，松开恢复。全屏会隐藏系统栏、
-锁定横屏，画面延伸到挖孔下方，控件自动避让；单击唤出控件，快速连点
-两下暂停或继续，下一集自动保持全屏，返回键先退出全屏再离开播放器。
-
-移动端是局域网客户端：保存多个 fyom 服务器，每个服务器使用各自的
-会话，媒体库在服务器上创建与扫描，而不是在手机上创建（见
-[docs/mobile-client.md](docs/mobile-client.md)）。“用外部播放器播放”
-会在服务器所在机器上启动程序，因此服务器只对本机请求应答；手机改为
-在播放器设置面板（以及回退界面）中通过 **复制播放地址** 和
-**用其他应用打开** 把地址交给手机上的应用。
-
-它们面向 Android 8.0（API 26）与 iOS 17.0；会话令牌保存在系统凭据
-存储中（Android Keystore、iOS Keychain）。明文 HTTP 仅用于可信局域网；
-HTTPS 使用公有证书时无需额外配置，自签名证书则需按服务器开启
-**允许自签名证书**。
-
-Android APK 使用调试密钥签名，iOS 软件包未签名：它们用于侧载和测试，不能直接上传应用商店。手机请安装 `arm64-v8a` APK（体积约为通用包的一半），`x86_64` APK 用于模拟器。可在本地使用 `task mobile:android`（需要 Android SDK/NDK、JDK 17 与 jq），或用 `task mobile:android:arm64` / `task mobile:android:x86_64` 只构建单一 ABI；`task mobile:ios` 需要 macOS 与 Xcode。所有包都会捆绑固定版本的 libmpv 运行时。
 
 ### Docker
 
@@ -519,7 +470,7 @@ fyom/
 - 媒体文件探测（没有 ffprobe）
 - 直播电视 / DVR
 - 插件系统
-- 修改你的媒体文件或 NFO 旁车文件 —— 它们是只读输入（目前如此）；管理员的元数据编辑只会更改 fyom 的目录数据库，并会在重新导入时被覆盖
+- 修改你的媒体文件或 NFO 旁车文件 —— 它们是只读输入
 
 ---
 
@@ -535,12 +486,12 @@ fyom/
 
 ```bash
 # Minimal development workflow
-nix develop       # Setup nix develop environment
-task build        # Build fyom binary
-task dev          # Go backend with Air hot-reload
-task dev:frontend      # Vite dev server (separate terminal)
-task lint         # Lint code by `golangci-lint`
-task test         # Go test suite
+nix develop         # Setup nix develop environment
+task build          # Build fyom binary
+task dev            # Go backend with Air hot-reload
+task dev:frontend   # Vite dev server (separate terminal)
+task lint           # Lint code by `golangci-lint`
+task test           # Go test suite
 ```
 
 ---
@@ -553,8 +504,11 @@ fyom 基于 [GPL-3.0-only](LICENSE) 许可证授权。
 
 ## 致谢
 
+- [Liberika](https://github.com/AimesSoft/liberika)
 - [Jellyfin](https://github.com/jellyfin/jellyfin)
 - [Kyoo](https://github.com/zoriya/Kyoo)
 - [Kodi](https://github.com/xbmc/xbmc)
 - [mpv](https://github.com/mpv-player/mpv)
+- [MyGo](https://github.com/egoist/mygo)
+- [mygo-player](https://github.com/arixbit/mygo-player)
 - [tinyMediaManager](https://www.tinymediamanager.org)

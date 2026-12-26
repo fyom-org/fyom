@@ -6,7 +6,7 @@
 **A lightweight, self-hosted media catalog — no transcoding, no scraping, no fuss.**
 
 [![License](https://img.shields.io/badge/LICENSE-GPL--3.0--only-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Stable-green.svg)]()
+[![Status](https://img.shields.io/badge/Status-Stable-green.svg)](https://github.com/fyom-org/fyom/releases)
 [![Go](https://img.shields.io/badge/Go-v1.27+-00add8.svg?logo=go)](https://go.dev)
 [![Vue](https://img.shields.io/badge/Vue-v3-42b883.svg?logo=vuedotjs)](https://vuejs.org)
 [![MyGo](https://img.shields.io/badge/MyGo-blue)](https://github.com/egoist/mygo)
@@ -15,50 +15,43 @@
 
 ---
 
-> ✅ **Current Release**
->
-> fyom `v26.12.26` is the latest release, published on 2026-12-26.
-> The first formal release was `v26.12.24` (2026-12-24).
->
-> Core features are working; expect rough edges, breaking changes, and missing polish as development continues.
->
-> If something breaks, open an issue — you're helping build this thing.
-
----
-
 ## What Is fyom?
 
-**fyom is not a media server — it's a media catalog and resource dispatcher.**
+**fyom is a media catalog and playback platform, not a transcoding server.**
 
-Your media files are already organized. Your NFO metadata is already tagged. fyom respects that. It doesn't transcode. It doesn't proxy. It doesn't scrape. It catalogs what you have and hands your media player a time-limited, signed URL to stream directly from the source.
+Your media files are already organized. Your NFO metadata is already tagged. fyom respects that. It doesn't transcode, proxy, or scrape. It catalogs what you have and hands your media player a time-limited, signed URL to stream directly from the source.
 
 The result? A beautiful, snappy library interface that lets you decide **what to watch in under 3 seconds** — and then actually watches it.
 
-**Two modes, one binary:**
+**One Go codebase, three ways to use it:**
 
-- **Server/Headless** — `./dist/fyom` (default `--mode serve`), browser opens `http://your-server:27402`, done.
-- **Desktop** — MyGo native UI in a native window by default (consumer and admin pages, no WebView; built-in libmpv-based player with subtitle/audio track selection, external player one click away). The desktop app runs standalone by default and can also add and switch to fyom servers on the network from the same shell; set `FYOM_DESKTOP_UI=web` for the standalone-only Vue-in-WebView shell (the same UI as the browser, in-page Liberika playback where supported).
+- **fyom Server** — the headless catalog and resource dispatcher. It imports NFO-based libraries, manages users and playback progress, serves the Vue Web UI, and issues signed source URLs. Run `./dist/fyom` (default `--mode serve`) and open `http://your-server:27402`.
+- **fyom Desktop** — a MyGo native UI with embedded mygo-player/libmpv playback. It runs standalone by default and can also connect to remote fyom servers. An optional Vue-in-WebView shell is available with `FYOM_DESKTOP_UI=web`.
+- **fyom Mobile (Android & iOS)** — a client-only MyGo native app for browsing and playing libraries from a fyom server, with embedded libmpv playback and mobile-oriented controls.
 
 ---
 
 ## Architecture at a Glance
 
 ```
-┌──────────────────────────────────────────────────────────────────┐
-│                                                                  │
-│  ┌────────────┐    ┌──────────────┐    ┌──────────────────────┐  │
-│  │  Vue 3 UI  │◄──►│  Go Backend  │◄──►│  Liberika Player     │  │
-│  │  (embedded)│    │              │    │                      │  │
-│  └────────────┘    └──────┬───────┘    └──────────────────────┘  │
-│                           │                                      │
-└───────────────────────────┼──────────────────────────────────────┘
-                            │ SQLite (fyom.db)
-                    ┌───────▼───────┐
-                    │  Media Items  │
-                    │  Users        │
-                    │  Libraries    │
-                    │  Import Jobs  │
-                    └───────────────┘
+┌────────────────────────┐      ┌─────────────────────────────┐
+│ Vue 3 Web UI           │      │ MyGo Native UI              │
+│ Browser · Liberika     │      │ Desktop · Android · iOS     │
+│                        │      │ mygo-player · libmpv        │
+└───────────┬────────────┘      └──────────────┬──────────────┘
+            │ HTTP                             │ HTTP / in-process
+            └──────────────────┬───────────────┘
+                               ▼
+                  ┌─────────────────────────────┐
+                  │ Go / Chi                    │
+                  │ Catalog · Auth · Source URLs│
+                  └──────────────┬──────────────┘
+                                 │ SQLite
+                         ┌───────▼────────┐
+                         │ fyom.db        │
+                         │ Media · Users  │
+                         │ Libraries·Jobs │
+                         └────────────────┘
 ```
 
 **Technology choices that earn their keep:**
@@ -67,10 +60,12 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 |---|---|---|
 | Backend | Go | Single binary, fast, great stdlib |
 | HTTP | Chi | Lightweight, composable, stdlib-compatible |
-| Frontend | Vue   + Vite | Reactive, great DX, trivially embeddable |
-| Desktop | MyGo   | Pure Go (no cgo), native UI by default (Vue system-webview shell via `FYOM_DESKTOP_UI=web`), window/tray lifecycle |
+| Web UI | Vue 3 + Vite | Reactive, great DX, trivially embeddable |
+| Native UI | MyGo | Declarative native UI shared by desktop and mobile, with an optional Vue WebView desktop shell |
+| Web playback | Liberika | Browser-native playback through FFmpeg WASM, WebCodecs, and libass |
+| Native playback | mygo-player | libmpv-backed playback for MyGo desktop/mobile, including tracks, subtitles, and chapters |
 | Database | SQLite (modernc) | Zero-config, file-based, no CGO dependency |
-| Auth | JWT | Stateless, user re-checked against DB, works in both modes |
+| Auth | JWT | Stateless sessions with DB-backed user revalidation across server and standalone desktop |
 | Build | Taskfile | Easy to use, one `task` to rule them all |
 | i18n | vue-i18n | en, zh, ja — hot-swap without refresh |
 
@@ -221,57 +216,6 @@ task test:smoke
 ```
 
 ---
-## Downloads
-
-Tagged releases on GitHub include desktop binaries for:
-
-| Platform | Assets |
-|---|---|
-| Linux amd64 / arm64 | `fyom-server-VERSION-linux-ARCH.tar.gz` (server) · `fyom-desktop-VERSION-linux-ARCH.tar.gz` and `fyom-desktop-VERSION-linux-ARCH.deb` (desktop) |
-| macOS arm64 / Intel (x64) | `fyom-server-VERSION-macos-ARCH.zip` (bare server binary) · `fyom-desktop-VERSION-macos-ARCH.zip` / `.dmg` (`fyom.app` bundle) |
-| Windows x64 | `fyom-server-VERSION-windows-x64.zip` (`fyom.exe`) · `fyom-desktop-VERSION-windows-x64.zip` (`fyom-desktop.exe`) |
-
-Server and desktop are separate packages — download only the one you need. The server package's `fyom` binary defaults to serve mode; the desktop package's `fyom-desktop` binary defaults to the desktop window (macOS: inside `fyom.app`). Linux desktop packages also install a desktop entry launching `fyom-desktop`. macOS bundles are **unsigned**: Gatekeeper warns on first launch (right-click, Open, bypasses). Windows SmartScreen warnings are likewise expected.
-
-### Mobile
-
-Tagged releases include mobile packages built from the same Go app (first
-shipped in `v26.12.20-alpha-12`):
-
-| Platform | Assets |
-|---|---|
-| Android phones (arm64-v8a) | `fyom-android-VERSION-arm64-v8a.apk` |
-| Android emulators (x86_64) | `fyom-android-VERSION-x86_64.apk` |
-| Google Play | `fyom-android-VERSION.aab` (both ABIs; Play serves per device) |
-| iOS arm64 | `fyom-ios-VERSION.ipa` |
-
-On a phone-width window the same UI switches to a compact layout: a top
-bar with a back button, Home/Library/Profile/Admin tabs at the bottom, and
-player settings in a bottom sheet. In the player, a horizontal swipe
-seeks, a vertical swipe on the left half dims the picture, a vertical
-swipe on the right half changes the volume, and a long press plays faster
-until released. Fullscreen hides the system bars, turns the phone on its
-side and runs the video under the cutout, with the controls padded clear
-of it; a tap reveals the controls and a quick second tap pauses or
-resumes, the next episode opens fullscreen too, and Back leaves
-fullscreen before it leaves the player.
-
-The mobile apps are LAN clients: they keep a list of fyom servers, each
-with its own session, and libraries are created and scanned on the
-server rather than on the device (see
-[docs/mobile-client.md](docs/mobile-client.md)). Because "play in an
-external player" starts a program on the server's machine, the server
-answers it only for local callers; the phone hands the stream address to
-an app on the phone instead, through **Copy stream URL** and **Open in
-another app** in the player's settings sheet (and in the fallback view).
-
-They target Android 8.0 (API 26) and iOS 17.0; session tokens are kept in
-the platform credential store (Android Keystore, iOS Keychain). Plain
-HTTP is for a trusted LAN; over HTTPS a public certificate needs nothing
-extra, and a self-signed one needs the per-server **Allow a self-signed
-certificate** option.
-
-The Android APKs are signed with the debug key and the iOS package is unsigned: they are for sideloading and testing, not store uploads. Install the `arm64-v8a` APK on phones (about half the universal size); the `x86_64` APK is for emulators. Build them locally with `task mobile:android` (Android SDK/NDK + JDK 17 + jq) or a single ABI with `task mobile:android:arm64` / `task mobile:android:x86_64`; `task mobile:ios` needs macOS + Xcode. All bundle the pinned libmpv runtime.
 
 ### Docker
 
@@ -530,7 +474,7 @@ fyom/
 - Media file probing (no ffprobe)
 - Live TV / DVR
 - Plugin system
-- Modify your media files or NFO sidecars — they are read-only inputs (for now); admin metadata edits change only the fyom catalog database and are overwritten on re-import
+- Modify your media files or NFO sidecars — they are read-only inputs
 
 ---
 
@@ -546,12 +490,12 @@ Contributions are welcome — especially in:
 
 ```bash
 # Minimal development workflow
-nix develop       # Setup nix develop environment
-task build        # Build fyom binary
-task dev          # Go backend with Air hot-reload
-task dev:frontend      # Vite dev server (separate terminal)
-task lint         # Lint code by `golangci-lint`
-task test         # Go test suite
+nix develop         # Setup nix develop environment
+task build          # Build fyom binary
+task dev            # Go backend with Air hot-reload
+task dev:frontend   # Vite dev server (separate terminal)
+task lint           # Lint code by `golangci-lint`
+task test           # Go test suite
 ```
 
 ---
@@ -564,8 +508,11 @@ fyom is licensed under the [GPL-3.0-only](LICENSE) license.
 
 ## Acknowledgements
 
+- [Liberika](https://github.com/AimesSoft/liberika)
 - [Jellyfin](https://github.com/jellyfin/jellyfin)
 - [Kyoo](https://github.com/zoriya/Kyoo)
 - [Kodi](https://github.com/xbmc/xbmc)
 - [mpv](https://github.com/mpv-player/mpv)
+- [MyGo](https://github.com/egoist/mygo)
+- [mygo-player](https://github.com/arixbit/mygo-player)
 - [tinyMediaManager](https://www.tinymediamanager.org)
