@@ -331,10 +331,14 @@ func TestLibraryLoadingClearsAfterInitialRequest(t *testing.T) {
 	loginAs(t, tt, "alice", "secret")
 	app.router.Push("/library")
 	waitForText(t, tt, "Loaded Film")
-	settle(tt, 90)
-	if tt.HasText("Loading…") {
-		t.Fatalf("library still shows Loading after items loaded; texts=%q", tt.Texts())
-	}
+	// Cross the initial query watcher's debounce window, then wait for
+	// every scheduled reload to finish instead of assuming a fixed number
+	// of frames gives the API goroutines enough time to post their results.
+	tt.Advance(350 * time.Millisecond)
+	waitFor(t, tt, "library loading to clear", func() bool {
+		return !tt.HasText("Loading…")
+	})
+	waitForText(t, tt, "Loaded Film")
 }
 
 func TestLibraryFilterReloadCoalescesWhileBusy(t *testing.T) {
