@@ -12,6 +12,13 @@ do not promise stability.
 - Desktop (native UI): the mouse pointer hides with the playback controls
   after an idle period and reappears when the mouse moves.
 
+### Changed
+- Local artwork URLs stay stable within one-hour signing windows instead of
+  changing on every API response. Poster, backdrop and logo URLs include an
+  artwork revision so library refreshes can reuse browser/native caches while
+  artwork updates still produce a new URL; actor thumbnails use the same
+  hourly signing window.
+
 ### Fixed
 - Desktop (native UI): external subtitle labels match the web player,
   including language, title, default/forced/hearing-impaired flags and the
