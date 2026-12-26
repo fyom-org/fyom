@@ -194,7 +194,6 @@ func (f *fakeAPI) SetProgress(context.Context, string, client.Progress) error { 
 func (f *fakeAPI) GetProgress2(context.Context, string) (*client.Progress, error) {
 	return &client.Progress{}, nil
 }
-func (f *fakeAPI) MarkPlayed(context.Context, string) error { return nil }
 func (f *fakeAPI) ExternalPlay(_ context.Context, id, _ string) (*client.ExternalPlayResult, error) {
 	f.extPlayID = id
 	return &client.ExternalPlayResult{Launched: true, Player: "mpv"}, nil

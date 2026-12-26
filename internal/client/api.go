@@ -256,13 +256,6 @@ func (c *Client) SetProgress(ctx context.Context, id string, p Progress) error {
 	return c.call(ctx, http.MethodPut, path, nil, body, nil)
 }
 
-// MarkPlayed uses the {played:true} shorthand (watching, not finished).
-func (c *Client) MarkPlayed(ctx context.Context, id string) error {
-	body := map[string]any{"played": true}
-	path := "/api/v1/media/" + url.PathEscape(id) + "/progress"
-	return c.call(ctx, http.MethodPut, path, nil, body, nil)
-}
-
 // ExternalPlayers lists detected external players (desktop runtime only).
 func (c *Client) ExternalPlayers(ctx context.Context) ([]ExternalPlayer, error) {
 	var out struct {

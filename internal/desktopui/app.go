@@ -41,7 +41,6 @@ type API interface {
 	SetStatus(ctx context.Context, id, status string) error
 	GetProgress(ctx context.Context, id string) (*client.Progress, error)
 	SetProgress(ctx context.Context, id string, p client.Progress) error
-	MarkPlayed(ctx context.Context, id string) error
 	ExternalPlayers(ctx context.Context) ([]client.ExternalPlayer, error)
 	ExternalPlay(ctx context.Context, id, player string) (*client.ExternalPlayResult, error)
 	FetchBytes(ctx context.Context, rawurl string) ([]byte, error)

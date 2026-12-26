@@ -147,10 +147,6 @@ func (a *App) detailBody(b *detailBundle) {
 		return
 	}
 	item := b.item
-	isGuest := false
-	if u := a.user.Peek(); u != nil && u.IsGuest() {
-		isGuest = true
-	}
 	statusIx := ui.NewSignal(statusIndex(item.UserStatus))
 	versionID := ui.NewSignal(defaultVersionID(item))
 	playBusy := ui.NewSignal(false)
@@ -198,21 +194,7 @@ func (a *App) detailBody(b *detailBundle) {
 		}
 		a.router.Push("/play/" + target)
 	}
-	var markPlayed func()
-	if !isGuest && item.Type != "show" {
-		markPlayed = func() {
-			a.mutate(func() error {
-				return a.api.MarkPlayed(context.Background(), item.ID)
-			}, func(err error) {
-				if err != nil {
-					a.toast(a.errText(err))
-					return
-				}
-				a.toast(a.T("common.saved"))
-			})
-		}
-	}
-	a.detailHero(item, playBusy, playInternal, playExternal, markPlayed)
+	a.detailHero(item, playBusy, playInternal, playExternal)
 
 	ui.Column().Style(s.Gap(16), s.MaxWidth(980), s.Padding(func() s.Edges {
 		if a.compact() {
@@ -264,7 +246,7 @@ func (a *App) detailBody(b *detailBundle) {
 		if len(foundPlayers) != 0 {
 			ui.Text(strings.Join(foundPlayers, " · ")).Style(smallMuted)
 		}
-		if isGuest {
+		if u := a.user.Peek(); u != nil && u.IsGuest() {
 			ui.Text(func() string { return a.T("profile.guestNote") }).Style(muted)
 		} else {
 			ui.Text(func() string { return a.T("detail.status") }).Style(fieldLbl)
@@ -339,9 +321,8 @@ func (a *App) detailBody(b *detailBundle) {
 // blurred backdrop fades into the page background (backdropLayers),
 // with the poster, title logo (or image, when loaded), tagline,
 // facts, and playback actions anchored to its bottom edge — the
-// native counterpart of the web's fixed .backdrop hero. onMarkPlayed
-// is nil when marking played does not apply (guests, shows).
-func (a *App) detailHero(item *client.MediaItem, playBusy *ui.Signal[bool], onPlay, onExternal, onMarkPlayed func()) {
+// native counterpart of the web's fixed .backdrop hero.
+func (a *App) detailHero(item *client.MediaItem, playBusy *ui.Signal[bool], onPlay, onExternal func()) {
 	ui.Box().Style(s.Width(s.Fill), s.Height(func() s.Length {
 		if a.compact() {
 			return 360
@@ -411,10 +392,6 @@ func (a *App) detailHero(item *client.MediaItem, playBusy *ui.Signal[bool], onPl
 								}
 								return a.T("detail.playExternal")
 							}).Label("Play with external player").Style(tapTarget()).Disabled(playBusy.Get).OnClick(onExternal)
-						}
-						if onMarkPlayed != nil {
-							ui.Button(func() string { return a.T("detail.markPlayed") }).Label("Mark played").
-								Style(tapTarget()).OnClick(onMarkPlayed)
 						}
 					})
 				})

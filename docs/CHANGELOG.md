@@ -19,6 +19,10 @@ do not promise stability.
   artwork updates still produce a new URL; actor thumbnails use the same
   hourly signing window.
 
+### Removed
+- Desktop (native UI): removed the redundant **Mark as played** button from
+  media details. Watch status remains available through the status selector.
+
 ### Fixed
 - Desktop (native UI): saving Profile preferences preserves the administrator
   role and Admin navigation. The native API client now unwraps the updated
