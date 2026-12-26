@@ -24,6 +24,9 @@ do not promise stability.
   media details. Watch status remains available through the status selector.
 
 ### Fixed
+- Desktop (native UI): Library clears its Loading indicator after the page
+  request finishes. The footer indicator now follows the reactive busy
+  signal instead of remaining mounted from the initial render.
 - Desktop (native UI): movie Cast now appears for NFO actor types with casing
   or whitespace variations. Media responses accept those variants when
   splitting cast and guest stars instead of filtering every actor out.

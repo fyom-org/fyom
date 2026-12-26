@@ -364,9 +364,9 @@ func (a *App) libraryPage() {
 				Style(tapTarget()).Disabled(func() bool {
 				return st.busy.Get() || st.total.Get()-len(st.items.Get()) == 0
 			}).OnClick(loadMore)
-			if st.busy.Get() {
+			ui.Show(st.busy.Get, func() {
 				ui.Text(func() string { return a.T("common.loading") }).Style(smallMuted)
-			}
+			})
 		})
 	})
 }

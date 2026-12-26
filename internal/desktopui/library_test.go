@@ -294,6 +294,23 @@ func TestLibraryLocalizedStatusPillsFitCompactPhone(t *testing.T) {
 	}
 }
 
+func TestLibraryLoadingClearsAfterInitialRequest(t *testing.T) {
+	fake := &libraryPageAPI{
+		fakeAPI: &fakeAPI{},
+		items:   []client.MediaItem{{ID: "m1", Type: "movie", Title: "Loaded Film"}},
+		total:   1,
+	}
+	app := NewApp(fake, &MemoryTokenStore{})
+	tt := ui.NewTester(app.View, 1000, 760)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/library")
+	waitForText(t, tt, "Loaded Film")
+	settle(tt, 90)
+	if tt.HasText("Loading…") {
+		t.Fatalf("library still shows Loading after items loaded; texts=%q", tt.Texts())
+	}
+}
+
 func TestLibraryFilterReloadCoalescesWhileBusy(t *testing.T) {
 	block := make(chan struct{})
 	fake := &libraryPageAPI{
