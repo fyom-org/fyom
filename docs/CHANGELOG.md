@@ -21,6 +21,9 @@ do not promise stability.
   after an idle period and reappears when the mouse moves.
 
 ### Changed
+- Admin System: redesigned health overview with actionable status, clearer
+  metric cards, responsive import/storage panels, storage percentages, and
+  refresh timestamps. Refresh failures now preserve already loaded data.
 - Local artwork URLs stay stable within one-hour signing windows instead of
   changing on every API response. Poster, backdrop and logo URLs include an
   artwork revision so library refreshes can reuse browser/native caches while
