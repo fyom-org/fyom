@@ -106,7 +106,8 @@ type MediaItem struct {
 	VersionIsDefault     bool    `json:"version_is_default,omitempty" db:"version_is_default"`
 	// ImportSignature is the importer change-detection hash over the
 	// item's NFO, video file(s), and artwork stats (see
-	// importer_signature.go). Internal bookkeeping: never exposed.
+	// importer_signature.go). It is omitted from JSON directly, but local
+	// artwork URLs expose it as an opaque cache version.
 	ImportSignature string `json:"-" db:"import_signature"`
 }
 
