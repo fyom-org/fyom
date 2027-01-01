@@ -8,6 +8,12 @@ do not promise stability.
 
 ## [Unreleased]
 
+### Fixed
+- Desktop: quitting works again from Cmd+Q, the app menu, the Dock and the
+  tray menu. Close-to-tray no longer cancels the quit by keeping the window
+  open; closing the window still hides it.
+- Desktop (macOS): clicking the Dock icon brings the hidden window back.
+
 ## [v26.12.26] - 2026-12-26
 
 ### Added

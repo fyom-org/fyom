@@ -111,10 +111,7 @@ func runNativeDesktop(rt *app.DesktopRuntime) error {
 			Content:   ui.View(lan.View),
 		})
 		lan.BindWindow(win)
-		win.OnClose(func(e *mygo.CloseEvent) {
-			e.PreventDefault()
-			win.Hide()
-		})
+		bindCloseToTray(win)
 		tray, err := mygo.NewTray(mygo.TrayOptions{
 			Icon:    trayIcon,
 			ToolTip: "fyom",
@@ -198,11 +195,7 @@ func runDesktopWithRuntime(_ context.Context, rt *app.DesktopRuntime) error {
 				log.Print("desktop page did finish load")
 			})
 		}
-		// Close-to-tray: closing the window hides it; quit from the tray.
-		win.OnClose(func(e *mygo.CloseEvent) {
-			e.PreventDefault()
-			win.Hide()
-		})
+		bindCloseToTray(win)
 
 		tray, err := mygo.NewTray(mygo.TrayOptions{
 			Icon:    trayIcon,
