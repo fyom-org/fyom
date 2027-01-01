@@ -36,7 +36,8 @@ fi
 for pkg in \
     github.com/fyom-org/fyom/internal/desktopui \
     github.com/fyom-org/fyom/internal/client \
-    github.com/fyom-org/fyom/internal/discovery/mobileplugin; do
+    github.com/fyom-org/fyom/internal/discovery/mobileplugin \
+    github.com/fyom-org/fyom/internal/tvplatform; do
     if ! grep -Fxq -- "$pkg" <<<"$deps"; then
         echo "error: mobile client is missing required package $pkg" >&2
         failed=1

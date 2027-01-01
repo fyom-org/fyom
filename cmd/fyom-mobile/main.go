@@ -7,6 +7,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/fyom-org/fyom/internal/desktopui"
+	"github.com/fyom-org/fyom/internal/tvplatform"
 )
 
 func main() {
@@ -23,11 +25,16 @@ func main() {
 			log.Printf("resolve user data directory: %v", err)
 			dataDir = "."
 		}
-		lan := desktopui.NewLAN(desktopui.LANOptions{
+		opts := desktopui.LANOptions{
 			Servers:     desktopui.NewFileServerStore(dataDir),
 			Tokens:      desktopui.NewSecretsTokenStoreIn(dataDir),
 			Preferences: desktopui.NewUserPreferencesStore(),
-		})
+		}
+		if tvplatform.IsTV(context.Background()) {
+			opts.TV = true
+			opts.MediaSession = tvplatform.NewMediaSession()
+		}
+		lan := desktopui.NewLAN(opts)
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:     "fyom",
 			Width:     1280,
