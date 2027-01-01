@@ -410,8 +410,8 @@ GitHub Releases 中：
 | Linux 服务器 tarball（`fyom-server-VERSION-linux-ARCH.tar.gz`，二进制 `fyom`；ARCH 为 amd64/arm64） | `FYOM_VARIANT=server task build:tarball` | nix CI 任务（交叉编译，关闭 CGO） |
 | Linux 桌面 tarball（`fyom-desktop-VERSION-linux-ARCH.tar.gz`，`fyom-desktop` + 桌面入口 + 图标） | `FYOM_VARIANT=desktop task build:tarball` | nix CI 任务（交叉编译，关闭 CGO） |
 | Linux 桌面 `.deb`（`fyom-desktop-VERSION-linux-ARCH.deb`，`/usr/bin/fyom-desktop` + 桌面入口 + 图标） | `task package:linux:deb`（需要 `dpkg-deb`，位于 Nix shell 中） | nix CI 任务（交叉编译，关闭 CGO） |
-| macOS 服务器 zip（`fyom-server-VERSION-macos-ARCH.zip`，裸 `fyom` 二进制） | `task package:macos:server` | macOS CI 任务（交叉编译，关闭 CGO） |
-| macOS 桌面 zip + dmg（`fyom-desktop-VERSION-macos-ARCH.zip/.dmg`，`fyom.app` 捆绑包） | `task package:macos:app` | macOS CI 任务（交叉编译，关闭 CGO） |
+| macOS 服务器 zip（`fyom-server-VERSION-macos-ARCH.zip`，裸 `fyom` 二进制） | `task package:macos:server` | Linux CI 任务（交叉编译，关闭 CGO） |
+| macOS 桌面 zip + dmg（`fyom-desktop-VERSION-macos-ARCH.zip/.dmg`，`fyom.app` 捆绑包） | `task package:macos:app` | Linux CI 任务（交叉编译，关闭 CGO；有打包工具时才生成 dmg） |
 | Windows zip（`fyom-server-...zip` / `fyom-desktop-...zip`，各含一个二进制） | `FYOM_VARIANT=... task package:windows:zip` | Windows CI 任务 |
 
 产物文件名中内嵌 `VERSION`（Taskfile 变量，CI 中来自 git 标签；`.deb`

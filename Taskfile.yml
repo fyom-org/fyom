@@ -263,8 +263,7 @@ tasks:
         chmod 755 "$app/Contents/MacOS/fyom-desktop"
         sed "s/__VERSION__/${ver}/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
 
-        # Custom icon needs macOS iconutil+sips; elsewhere the bundle
-        # still launches normally, just without a custom icon.
+        # macOS iconutil+sips when present; Linux CI uses ImageMagick.
         if command -v iconutil >/dev/null 2>&1 && command -v sips >/dev/null 2>&1; then
           iconset="$(mktemp -d)/fyom.iconset"
           mkdir -p "$iconset"
@@ -280,8 +279,10 @@ tasks:
           sips -z 1024 1024 build/appicon.png --out "$iconset/icon_512x512@2x.png" >/dev/null
           iconutil -c icns "$iconset" -o "$app/Contents/Resources/fyom.icns"
           rm -rf "$(dirname "$iconset")"
+        elif command -v python3 >/dev/null 2>&1 && { command -v magick >/dev/null 2>&1 || command -v convert >/dev/null 2>&1; }; then
+          python3 packaging/scripts/make_icns.py build/appicon.png "$app/Contents/Resources/fyom.icns"
         else
-          echo "iconutil/sips not found; skipping .icns generation"
+          echo "no iconutil/sips or ImageMagick; skipping .icns generation"
         fi
 
         if [ "${FYOM_BUNDLE_LIBMPV:-1}" != "0" ]; then

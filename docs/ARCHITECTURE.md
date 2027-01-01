@@ -447,8 +447,8 @@ staged into tagged GitHub Releases:
 | Linux server tarball (`fyom-server-VERSION-linux-ARCH.tar.gz`, binary `fyom`; ARCH is amd64/arm64) | `FYOM_VARIANT=server task build:tarball` | nix CI job (cross-compiled, CGO off) |
 | Linux desktop tarball (`fyom-desktop-VERSION-linux-ARCH.tar.gz`, `fyom-desktop` + desktop entry + icon) | `FYOM_VARIANT=desktop task build:tarball` | nix CI job (cross-compiled, CGO off) |
 | Linux desktop `.deb` (`fyom-desktop-VERSION-linux-ARCH.deb`, `/usr/bin/fyom-desktop` + desktop entry + icon) | `task package:linux:deb` (needs `dpkg-deb`, in the Nix shell) | nix CI job (cross-compiled, CGO off) |
-| macOS server zip (`fyom-server-VERSION-macos-ARCH.zip`, bare `fyom` binary) | `task package:macos:server` | macOS CI job (cross-compiled, CGO off) |
-| macOS desktop zip + dmg (`fyom-desktop-VERSION-macos-ARCH.zip/.dmg`, `fyom.app` bundle) | `task package:macos:app` | macOS CI job (cross-compiled, CGO off) |
+| macOS server zip (`fyom-server-VERSION-macos-ARCH.zip`, bare `fyom` binary) | `task package:macos:server` | Linux CI job (cross-compiled, CGO off) |
+| macOS desktop zip + dmg (`fyom-desktop-VERSION-macos-ARCH.zip/.dmg`, `fyom.app` bundle) | `task package:macos:app` | Linux CI job (cross-compiled, CGO off; dmg only when a packager is available) |
 | Windows zips (`fyom-server-...zip` / `fyom-desktop-...zip`, one binary each) | `FYOM_VARIANT=... task package:windows:zip` | Windows CI job |
 
 Artifact file names embed `VERSION` (Taskfile var, from the git tag

@@ -196,9 +196,9 @@ jobs:
 
   build-macos:
     name: build-macos (${{ matrix.goarch }})
-    runs-on: macos-15
-    # Cross-compiled (CGO off, pure Go): both architectures build on the
-    # same macOS runner; the collect step verifies the Mach-O architecture.
+    runs-on: ubuntu-latest
+    # Cross-compiled on Linux (CGO off, pure Go). The collect step
+    # verifies the Mach-O architecture.
     strategy:
       fail-fast: false
       matrix:
@@ -243,6 +243,13 @@ jobs:
 
       - name: Setup Task
         uses: go-task/setup-task@v1
+
+      - name: Install ImageMagick
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends imagemagick
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -299,7 +306,6 @@ jobs:
           rm -rf release-assets
           mkdir -p release-assets
 
-          # macOS ships Bash 3.2, which does not provide mapfile/readarray.
           shopt -s nullglob
 
           server_zips=(release/fyom-server-*-macos-*.zip)
@@ -563,91 +569,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  build-ios:
-    name: build-ios
-    runs-on: macos-15
-    needs:
-      - preflight
-      - lint-test-nix
-    if: >
-      needs.preflight.outputs.should_build == 'true' &&
-      needs.lint-test-nix.result == 'success' &&
-      (github.event_name == 'workflow_dispatch' ||
-       startsWith(github.ref, 'refs/tags/v'))
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-
-      - name: Record build time
-        id: build-time
-        shell: bash
-        run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-
-      - name: Configure mobile package
-        id: mobile
-        shell: bash
-        env:
-          REF: ${{ github.ref }}
-          TAG: ${{ github.ref_name }}
-          SHA: ${{ github.sha }}
-          BUILD_TIME: ${{ steps.build-time.outputs.value }}
-          RUN_NUMBER: ${{ github.run_number }}
-        run: |
-          set -euo pipefail
-
-          if [[ "$REF" == refs/tags/v* ]]; then
-            version="${TAG#v}"
-            numeric="${version%%-*}"
-            jq --arg v "$numeric" --argjson code "$RUN_NUMBER" \
-              '.version = $v | .android.versionCode = $code | .ios.buildNumber = ($code | tostring)' \
-              mygo.json > mygo.json.tmp
-            mv mygo.json.tmp mygo.json
-          else
-            version="$(jq -r '.version' mygo.json)"
-          fi
-
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          printf 'MYGO_LDFLAGS=-X github.com/fyom-org/fyom/internal/version.Version=%s -X github.com/fyom-org/fyom/internal/version.Commit=%s -X github.com/fyom-org/fyom/internal/version.BuildTime=%s\n' \
-            "$TAG" "$SHA" "$BUILD_TIME" >> "$GITHUB_ENV"
-
-      - name: Build iOS app
-        shell: bash
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/mobile-mpv/ios"
-          scripts/setup_mobile_runtime_libs.sh --platform ios --out "$out"
-          scripts/build_mobile_ios.sh --xcframework "$out/Libmpv.xcframework"
-
-      - name: Collect iOS assets
-        shell: bash
-        env:
-          VERSION: ${{ steps.mobile.outputs.version }}
-        run: |
-          set -euo pipefail
-          rm -rf release-assets
-          mkdir -p release-assets
-          src="$(find dist/ios-arm64 -maxdepth 1 -type f -name '*.ipa' | head -n 1)"
-          if [ -z "$src" ]; then
-            echo "No .ipa produced in dist/ios-arm64" >&2
-            exit 1
-          fi
-          cp "$src" "release-assets/fyom-ios-${VERSION}.ipa"
-          ls -lah release-assets
-
-      - name: Upload iOS artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-assets-mobile-ios
-          path: release-assets/*
-          if-no-files-found: error
-          retention-days: 7
-
   release:
     name: create-github-release
     runs-on: ubuntu-latest
@@ -658,7 +579,6 @@ jobs:
       - build-macos
       - build-windows
       - build-android
-      - build-ios
     if: >
       startsWith(github.ref, 'refs/tags/v') &&
       needs.preflight.outputs.should_build == 'true' &&
@@ -666,8 +586,7 @@ jobs:
       needs.build-linux-nix.result == 'success' &&
       needs.build-macos.result == 'success' &&
       needs.build-windows.result == 'success' &&
-      needs.build-android.result == 'success' &&
-      needs.build-ios.result == 'success'
+      needs.build-android.result == 'success'
 
     permissions:
       contents: write
@@ -702,7 +621,7 @@ jobs:
           while IFS= read -r -d '' file; do
             base_name="$(basename "$file")"
 
-            if [[ "$base_name" != "fyom-server-${version}-"* && "$base_name" != "fyom-desktop-${version}-"* && "$base_name" != "fyom-android-${version}"* && "$base_name" != "fyom-ios-${version}."* ]]; then
+            if [[ "$base_name" != "fyom-server-${version}-"* && "$base_name" != "fyom-desktop-${version}-"* && "$base_name" != "fyom-android-${version}"* ]]; then
               echo "Unexpected release asset name: $base_name"
               exit 1
             fi
@@ -720,10 +639,10 @@ jobs:
           # Core assets: linux server tar (amd64, arm64), linux desktop
           # deb+tar (amd64, arm64), windows server+desktop zip, macos
           # server+desktop zip (arm64, x64) = 12, Android arm64+x86_64
-          # apk and the universal aab, and the iOS ipa = 16; macOS desktop
-          # dmg is optional per arch (+0-2).
-          if [ "$asset_count" -lt 16 ] || [ "$asset_count" -gt 18 ]; then
-            echo "Expected 16 to 18 release assets, found $asset_count."
+          # apk and the universal aab = 15; macOS desktop dmg is
+          # optional per arch (+0-2).
+          if [ "$asset_count" -lt 15 ] || [ "$asset_count" -gt 17 ]; then
+            echo "Expected 15 to 17 release assets, found $asset_count."
             find staged -maxdepth 1 -type f -printf '%f\n'
             exit 1
           fi
@@ -744,7 +663,6 @@ jobs:
             "fyom-android-${version}-arm64-v8a.apk"
             "fyom-android-${version}-x86_64.apk"
             "fyom-android-${version}.aab"
-            "fyom-ios-${version}.ipa"
           )
 
           for asset in "${required_assets[@]}"; do

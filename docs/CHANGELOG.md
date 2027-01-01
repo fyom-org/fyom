@@ -17,6 +17,8 @@ do not promise stability.
 
 ### Changed
 - MyGo (native desktop/mobile UI) is upgraded to `v1.0.0-beta.20`.
+- Release: macOS server and desktop packages are cross-compiled on
+  Linux. Tagged releases no longer attach an unsigned iOS IPA.
 
 ### Fixed
 - Desktop: quitting works again from Cmd+Q, the app menu, the Dock and the

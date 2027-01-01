@@ -466,8 +466,8 @@ MyGo シェルは `desktop` ビルドタグ（`cmd/fyom/desktop.go`）の後ろ�
 | Linux サーバー tarball（`fyom-server-VERSION-linux-ARCH.tar.gz`、バイナリ `fyom`。ARCH は amd64/arm64） | `FYOM_VARIANT=server task build:tarball` | nix CI ジョブ（クロスコンパイル、CGO 無効） |
 | Linux デスクトップ tarball（`fyom-desktop-VERSION-linux-ARCH.tar.gz`、`fyom-desktop` + デスクトップエントリ + アイコン） | `FYOM_VARIANT=desktop task build:tarball` | nix CI ジョブ（クロスコンパイル、CGO 無効） |
 | Linux デスクトップ `.deb`（`fyom-desktop-VERSION-linux-ARCH.deb`、`/usr/bin/fyom-desktop` + デスクトップエントリ + アイコン） | `task package:linux:deb`（`dpkg-deb` が必要。Nix シェル内にあります） | nix CI ジョブ（クロスコンパイル、CGO 無効） |
-| macOS サーバー zip（`fyom-server-VERSION-macos-ARCH.zip`、単体の `fyom` バイナリ） | `task package:macos:server` | macOS CI ジョブ（クロスコンパイル、CGO 無効） |
-| macOS デスクトップ zip + dmg（`fyom-desktop-VERSION-macos-ARCH.zip/.dmg`、`fyom.app` バンドル） | `task package:macos:app` | macOS CI ジョブ（クロスコンパイル、CGO 無効） |
+| macOS サーバー zip（`fyom-server-VERSION-macos-ARCH.zip`、単体の `fyom` バイナリ） | `task package:macos:server` | Linux CI ジョブ（クロスコンパイル、CGO 無効） |
+| macOS デスクトップ zip + dmg（`fyom-desktop-VERSION-macos-ARCH.zip/.dmg`、`fyom.app` バンドル） | `task package:macos:app` | Linux CI ジョブ（クロスコンパイル、CGO 無効。dmg はパッカーがあるときだけ） |
 | Windows zip（`fyom-server-...zip` / `fyom-desktop-...zip`、それぞれバイナリ 1 つ） | `FYOM_VARIANT=... task package:windows:zip` | Windows CI ジョブ |
 
 成果物のファイル名には `VERSION` が埋め込まれます（Taskfile の変数で、CI
