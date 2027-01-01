@@ -83,7 +83,7 @@ func (a *App) adminMediaPage() {
 		a.adminReadOnlyNotice()
 		ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
 			ui.SearchField(query).Placeholder(func() string { return a.T("admin.media.search") }).Label("Search media").Style(s.Width(260))
-			ui.SelectNamed(typ, []string{"", "movie", "show", "episode"}, func(v string) string {
+			a.selectNamed(typ, []string{"", "movie", "show", "episode"}, func(v string) string {
 				switch v {
 				case "movie":
 					return a.T("library.typeMovie")
@@ -110,7 +110,7 @@ func (a *App) adminMediaPage() {
 					for _, l := range b.libs {
 						options = append(options, l.ID)
 					}
-					ui.SelectNamed(libSel, options, func(v string) string {
+					a.selectNamed(libSel, options, func(v string) string {
 						if v == "" {
 							return a.T("common.all")
 						}

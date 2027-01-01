@@ -65,7 +65,7 @@ func (a *App) continueRows(items []client.MediaItem) {
 // continueCard is a compact landscape card in the Continue Watching
 // strip. Episode thumbnails and movie backdrops are both 16:9 artwork;
 // the poster is the fallback when an item has no landscape image.
-func (a *App) continueCard(item client.MediaItem) {
+func (a *App) continueCard(item client.MediaItem) ui.Element {
 	art := item.Backdrop()
 	if art == "" {
 		art = item.Poster()
@@ -74,9 +74,16 @@ func (a *App) continueCard(item client.MediaItem) {
 	if item.Duration != nil {
 		dur = *item.Duration
 	}
-	ui.ButtonBase().Label("Continue "+item.Title).
+	card := ui.ButtonBase().Label("Continue " + item.Title)
+	if a.tv {
+		card.Style(tvCardStyle)
+	}
+	return card.
 		Style(
 			s.Width(func() s.Length {
+				if a.tv {
+					return 248
+				}
 				if a.compact() {
 					return 168
 				}

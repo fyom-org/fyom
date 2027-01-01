@@ -35,6 +35,10 @@ type LANOptions struct {
 	// ("this device") to the shell. Desktop starts there by default and
 	// can switch between it and saved remote servers.
 	LocalApp func() *App
+	// TV lays the shell and its apps out for a television and its remote,
+	// and MediaSession brings the remote's media keys to the player.
+	TV           bool
+	MediaSession MediaSession
 }
 
 // LAN is the root of the LAN client: it picks a saved server, shows the
@@ -48,6 +52,10 @@ type LAN struct {
 	localApp    func() *App
 	check       func(Server) error
 	browse      func(context.Context, func([]discovery.Candidate)) error
+	tv          bool
+	media       MediaSession
+	// scanned is set once a television looked for servers by itself.
+	scanned bool
 
 	active   *ui.Signal[*App]
 	managing *ui.Signal[bool]
@@ -85,6 +93,8 @@ func NewLAN(opts LANOptions) *LAN {
 		localApp:      opts.LocalApp,
 		check:         opts.Check,
 		browse:        opts.Browse,
+		tv:            opts.TV,
+		media:         opts.MediaSession,
 		active:        ui.NewSignal[*App](nil),
 		managing:      ui.NewSignal(false),
 		activeID:      ui.NewSignal(""),
@@ -156,6 +166,9 @@ func (l *LAN) T(key string, args ...any) string {
 
 // View is the window's root view.
 func (l *LAN) View() {
+	if l.tv {
+		useTV()
+	}
 	if c := ui.Current(); c != nil {
 		if loc := c.Locale(); loc != "" {
 			if normalized := NormalizeLocale(loc); normalized != l.locale.Peek() {
@@ -234,6 +247,7 @@ func (l *LAN) connect(server Server) {
 		return
 	}
 	app := l.newApp(server)
+	app.tv, app.mediaSession = l.tv, l.media
 	app.SetPreferencesStore(l.preferences)
 	app.SetManageServersHook(func() { l.managing.Set(true) })
 	if win := l.window(); win != nil {
@@ -370,6 +384,13 @@ func (l *LAN) serversPage() {
 		}()
 	}
 
+	// Typing an address with a remote is slow: with no server saved, a
+	// television looks for one by itself.
+	if l.tv && !l.scanned && len(servers) == 0 {
+		l.scanned = true
+		ui.Current().Post(scan)
+	}
+
 	addDiscovered := func(candidate discovery.Candidate) {
 		if busy.Peek() || candidate.DisplayName() == "" {
 			return
@@ -437,7 +458,14 @@ func (l *LAN) serversPage() {
 		}()
 	}
 
+	if l.tv && l.managing.Peek() && l.active.Peek() != nil {
+		ui.Shortcut(0, ui.KeyEscape, func() { l.managing.Set(false) })
+	}
+
 	pad := s.Of(s.Grow(1), s.Padding(func() s.Edges {
+		if l.tv {
+			return s.Pad(tvEdgeY, tvEdgeX)
+		}
 		if compactNow() {
 			return s.Pad(14, 16)
 		}
@@ -445,7 +473,12 @@ func (l *LAN) serversPage() {
 	}), s.Gap(14))
 
 	ui.ScrollView().Style(pad).Children(func() {
-		ui.Column().Style(s.Gap(14), s.MaxWidth(560)).Children(func() {
+		ui.Column().Style(s.Gap(14), s.MaxWidth(func() s.Length {
+			if l.tv {
+				return 640
+			}
+			return 560
+		})).Children(func() {
 			ui.Text(func() string { return l.T(title) }).Style(titleStyle)
 			ui.Text(func() string { return l.T(subtitle) }).Style(muted)
 			if l.localApp != nil {
@@ -472,12 +505,15 @@ func (l *LAN) serversPage() {
 
 			ui.Text(func() string { return l.T("servers.nearbyTitle") }).Style(sectionStyle)
 			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
-				ui.Button(func() string {
+				scanBtn := ui.Button(func() string {
 					if discovering.Get() {
 						return l.T("servers.scanning")
 					}
 					return l.T("servers.scan")
 				}).Label("Scan for servers").Disabled(discovering.Get).Style(tapTarget()).OnClick(scan)
+				if l.tv {
+					scanBtn.AutoFocus()
+				}
 			})
 			if msg := discoverErr.Get(); msg != "" {
 				ui.Text(msg).Style(errorStyle)

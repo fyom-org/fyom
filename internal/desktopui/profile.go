@@ -48,7 +48,12 @@ func localeName(code string) string {
 func (a *App) profilePage() {
 	user := a.user.Get()
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
-		ui.Column().Style(s.Gap(14), s.MaxWidth(520)).Children(func() {
+		ui.Column().Style(s.Gap(14), s.MaxWidth(func() s.Length {
+			if a.tv {
+				return 640
+			}
+			return 520
+		})).Children(func() {
 			ui.Text(func() string { return a.T("profile.title") }).Style(titleStyle)
 			if a.canManageServers() {
 				ui.Column().Style(s.Gap(4), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface)).Children(func() {
@@ -119,7 +124,7 @@ func (a *App) profilePage() {
 			}
 			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true)).Children(func() {
 				ui.Text(func() string { return a.T("profile.language") }).Style(fieldLbl)
-				ui.SelectNamed(lang, SupportedLocales, localeName).Label("Language").Style(s.Width(180), tapTarget())
+				a.selectNamed(lang, SupportedLocales, localeName).Label("Language").Style(s.Width(180), tapTarget())
 			})
 			if user != nil && !user.IsGuest() {
 				ui.TextInput(audioLangs).Placeholder("ja, en").Label("Preferred audio languages").Style(tapTarget())

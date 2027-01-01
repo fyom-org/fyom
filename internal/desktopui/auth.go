@@ -10,7 +10,12 @@ import (
 )
 
 var (
-	authCard = s.Of(s.Width(s.Fill), s.MaxWidth(360), s.Padding(func() s.Edges {
+	authCard = s.Of(s.Width(s.Fill), s.MaxWidth(func() s.Length {
+		if tvNow() {
+			return 480
+		}
+		return 360
+	}), s.Padding(func() s.Edges {
 		if compactNow() {
 			return s.Pad(20)
 		}
@@ -79,8 +84,11 @@ func (a *App) loginView() {
 			if key := a.authExpired.Get(); key != "" {
 				ui.Text(func() string { return a.T(key) }).Style(errorStyle)
 			}
-			ui.TextInput(username).Placeholder(func() string { return a.T("auth.username") }).
+			user := ui.TextInput(username).Placeholder(func() string { return a.T("auth.username") }).
 				OnSubmit(submit).Label("Username").Style(tapTarget())
+			if a.tv {
+				user.AutoFocus()
+			}
 			ui.TextInput(password).Password(true).Placeholder(func() string { return a.T("auth.password") }).
 				OnSubmit(submit).Label("Password").Style(tapTarget())
 			ui.Text(errText).Style(errorStyle)
@@ -209,8 +217,11 @@ func (a *App) registerView() {
 		ui.Column().Style(authCard).Children(func() {
 			ui.Text("fyom").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 			ui.Text(func() string { return a.T("auth.registerTitle") }).Style(authTitle)
-			ui.TextInput(username).Placeholder(func() string { return a.T("auth.username") }).
+			user := ui.TextInput(username).Placeholder(func() string { return a.T("auth.username") }).
 				OnSubmit(submit).Label("Username").Style(tapTarget())
+			if a.tv {
+				user.AutoFocus()
+			}
 			ui.TextInput(password).Password(true).Placeholder(func() string { return a.T("auth.password") }).
 				OnSubmit(submit).Label("Password").Style(tapTarget())
 			ui.TextInput(confirm).Password(true).Placeholder(func() string { return a.T("auth.confirmPassword") }).

@@ -120,21 +120,25 @@ type App struct {
 	// episodes: the next player page restores it.
 	playerFullscreen bool
 	screen           screenOps
-	oidcStart        *client.NativeOIDCStart
-	oidcState        string
-	oidcServer       *http.Server
-	oidcCloseOnce    *sync.Once
-	oidcTimeoutStop  func()
-	locale           *ui.Signal[string]
-	libraryDensity   *ui.Signal[string]
-	user             *ui.Signal[*client.User]
-	booted           *ui.Signal[bool]
-	system           *ui.Signal[*client.SystemStatus]
-	authMode         *ui.Signal[string] // "login" or "register"
-	authNotice       *ui.Signal[string] // shown on the login form after registration
-	authExpired      *ui.Signal[string] // i18n key for an expired-session login notice
-	authUser         *ui.Signal[string] // username to prefill on the login form
-	oidc             *ui.Signal[*client.OIDCConfig]
+	// tv lays the app out for a television and its remote; mediaSession
+	// brings the remote's media keys, where the platform has them.
+	tv              bool
+	mediaSession    MediaSession
+	oidcStart       *client.NativeOIDCStart
+	oidcState       string
+	oidcServer      *http.Server
+	oidcCloseOnce   *sync.Once
+	oidcTimeoutStop func()
+	locale          *ui.Signal[string]
+	libraryDensity  *ui.Signal[string]
+	user            *ui.Signal[*client.User]
+	booted          *ui.Signal[bool]
+	system          *ui.Signal[*client.SystemStatus]
+	authMode        *ui.Signal[string] // "login" or "register"
+	authNotice      *ui.Signal[string] // shown on the login form after registration
+	authExpired     *ui.Signal[string] // i18n key for an expired-session login notice
+	authUser        *ui.Signal[string] // username to prefill on the login form
+	oidc            *ui.Signal[*client.OIDCConfig]
 
 	// writeClipboard and shareLink carry the player's stream address to
 	// another app; tests replace them.
@@ -329,6 +333,9 @@ func (a *App) User() *client.User { return a.user.Peek() }
 
 // View is the window's native root view.
 func (a *App) View() {
+	if a.tv {
+		useTV()
+	}
 	a.start()
 	ui.Dynamic(func() {
 		a.locale.Get() // re-render strings on language change
@@ -341,6 +348,8 @@ func (a *App) View() {
 			a.connectionErrorView()
 		case a.user.Get() == nil:
 			a.authView()
+		case a.tv:
+			a.tvShell()
 		default:
 			a.shellView()
 		}
@@ -550,6 +559,14 @@ var (
 )
 
 func (a *App) centered(body func()) {
+	if a.tv {
+		// A form is taller than the window once the keyboard is up.
+		ui.ScrollView().Style(fill).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.MinHeight(s.Percent(100)), s.NoShrink(true),
+				s.Align(s.Center), s.Justify(s.Center), s.Padding(tvEdgeY, tvEdgeX)).Children(body)
+		})
+		return
+	}
 	ui.Column().Style(fill, s.Align(s.Center), s.Justify(s.Center), s.Gap(12), s.Padding(16)).Children(body)
 }
 
@@ -661,6 +678,10 @@ func (a *App) page(r *ui.Route) {
 	switch {
 	case r.Match("/"):
 		r.Title(a.T("nav.home"))
+		if a.tv {
+			a.tvDashboardPage()
+			return
+		}
 		a.dashboardPage()
 	case r.Match("/library"):
 		r.Title(a.T("nav.library"))

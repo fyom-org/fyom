@@ -245,7 +245,7 @@ func (a *App) libraryForm(b *adminLibBundle, fName, fType, fProvider, fSource, f
 		}).Style(sectionStyle)
 		ui.TextInput(fName).Placeholder(func() string { return a.T("admin.libraries.name") }).Label("Library name")
 		ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true)).Children(func() {
-			ui.SelectNamed(fType, []string{"mixed", "movie", "show"}, func(v string) string {
+			a.selectNamed(fType, []string{"mixed", "movie", "show"}, func(v string) string {
 				switch v {
 				case "movie":
 					return a.T("admin.libraries.typeMovie")
@@ -254,8 +254,8 @@ func (a *App) libraryForm(b *adminLibBundle, fName, fType, fProvider, fSource, f
 				}
 				return a.T("admin.libraries.typeMixed")
 			}).Label("Library type")
-			ui.SelectNamed(fProvider, providerIDs, func(v string) string { return v }).Label("Library provider")
-			ui.SelectNamed(fMeta, []string{"nfo", "filename"}, func(v string) string {
+			a.selectNamed(fProvider, providerIDs, func(v string) string { return v }).Label("Library provider")
+			a.selectNamed(fMeta, []string{"nfo", "filename"}, func(v string) string {
 				if v == "filename" {
 					return a.T("admin.libraries.metadataFilename")
 				}
@@ -350,7 +350,7 @@ func (a *App) libraryRow(b *adminLibBundle, lib client.AdminLibrary, jobText *ui
 				ui.Text(fmt.Sprintf("%s · %s · %s", lib.Type, lib.ProviderID, lib.SourcePath)).Style(smallMuted)
 				ui.Text(a.T("admin.libraries.itemsCount", "count", lib.ItemCount, "missing", lib.MissingCount)).Style(smallMuted)
 			})
-			ui.SelectNamed(schedule, scheduleOptions, a.scheduleName).Label("Schedule " + lib.Name).Disabled(a.lan)
+			a.selectNamed(schedule, scheduleOptions, a.scheduleName).Label("Schedule " + lib.Name).Disabled(a.lan)
 			ui.Button(func() string { return a.T("admin.libraries.refresh") }).Label("Refresh " + lib.Name).Disabled(a.lan).OnClick(func() {
 				if a.lan {
 					return

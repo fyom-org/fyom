@@ -310,6 +310,7 @@ var (
 	iconReplay   = svgIcon(`~path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/~` + `~path d="M3 3v5h5"/~`)
 	iconBack5    = svgIcon(`~path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/~` + `~path d="M3 3v5h5"/~`)
 	iconFwd5     = svgIcon(`~path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/~` + `~path d="M21 3v5h-5"/~`)
+	iconNext     = svgIcon(`~path fill="currentColor" stroke="none" d="M5 5.14v13.72a1 1 0 0 0 1.52.85l9.5-6.86a1 1 0 0 0 0-1.7L6.52 4.29A1 1 0 0 0 5 5.14z"/~` + `~path d="M19 5v14"/~`)
 	iconVolHigh  = svgIcon(`~path fill="currentColor" stroke="none" d="M11 5 6 9H2v6h4l5 4z"/~` + `~path d="M15.5 8.5a5 5 0 0 1 0 7"/~` + `~path d="M18.5 5.5a9.4 9.4 0 0 1 0 13"/~`)
 	iconVolLow   = svgIcon(`~path fill="currentColor" stroke="none" d="M11 5 6 9H2v6h4l5 4z"/~` + `~path d="M15.5 8.5a5 5 0 0 1 0 7"/~`)
 	iconVolMuted = svgIcon(`~path fill="currentColor" stroke="none" d="M11 5 6 9H2v6h4l5 4z"/~` + `~path d="m16 9 5 5M21 9l-5 5"/~`)
@@ -781,6 +782,9 @@ func (a *App) playerPage(id string) {
 		return n
 	}
 	ui.Watch(heldArrows, func(held, prev int) {
+		if a.tv {
+			return // a remote's arrows are tvPlayer's
+		}
 		if held > prev {
 			p := playerSig.Peek()
 			if p == nil || ctx.FocusTakesText() {
@@ -846,7 +850,7 @@ func (a *App) playerPage(id string) {
 		}
 	})
 	ui.Shortcut(0, ui.KeyUp, func() {
-		if !ctx.FocusTakesText() {
+		if !a.tv && !ctx.FocusTakesText() {
 			if p := playerSig.Peek(); p != nil {
 				v := min(p.Snapshot().Volume+5, 100)
 				volSig.Set(v)
@@ -856,7 +860,7 @@ func (a *App) playerPage(id string) {
 		}
 	})
 	ui.Shortcut(0, ui.KeyDown, func() {
-		if !ctx.FocusTakesText() {
+		if !a.tv && !ctx.FocusTakesText() {
 			if p := playerSig.Peek(); p != nil {
 				v := max(p.Snapshot().Volume-5, 0)
 				volSig.Set(v)
@@ -884,10 +888,17 @@ func (a *App) playerPage(id string) {
 			poke()
 			return
 		}
+		// A remote's Back clears the video before it leaves it.
+		if p := playerSig.Peek(); a.tv && p != nil && chromeSig.Peek() && !pinnedSnap(p.Snapshot()) {
+			chromeSig.Set(false)
+			return
+		}
 		closeAll()
 	})
 
+	var tv *tvPlayer
 	ui.Box().Style(s.Dynamic(a.playerStageStyle), a.playerCursorStyle(chromeSig)).
+		OnKey(func(k ui.KeyEvent) bool { return tv != nil && tv.key(k) }).
 		OnPointerMove(func(_, _ float32) { poke() }).
 		OnScroll(func(ev ui.ScrollEvent) bool {
 			p := playerSig.Peek()
@@ -939,17 +950,24 @@ func (a *App) playerPage(id string) {
 										ui.Text(errText).Style(smallMuted)
 									}
 									ui.Text(func() string {
-										if a.phone() {
+										switch {
+										case a.tv:
+											return a.T("player.tvLocalNote")
+										case a.phone():
 											return a.T("player.phoneLocalNote")
 										}
 										return a.T("player.localNote")
 									}).Style(s.TextColor(s.RGB(255, 255, 255)))
-									if a.phone() {
+									switch {
+									case a.tv:
+										// No clipboard, share sheet or host
+										// player a remote could use.
+									case a.phone():
 										ui.PrimaryButton(func() string { return a.T("player.copyURL") }).Label("Copy stream URL").
 											OnClick(func() { a.copyStreamURL(id) })
 										ui.Button(func() string { return a.T("player.share") }).Label("Open in another app").
 											OnClick(func() { a.shareStreamURL(id) })
-									} else {
+									default:
 										ui.PrimaryButton(func() string { return a.T("player.openExternal") }).Label("Open external player").
 											OnClick(external)
 									}
@@ -959,36 +977,60 @@ func (a *App) playerPage(id string) {
 							})
 							return
 						}
+						item := pb.detail.item
+						showID := showIDOf(item)
+						inShow := item.Type == "episode" && showID != ""
+						// playNext opens the next episode, or runs none
+						// where there is no other.
+						playNext := func(none func()) {
+							// Episodes are listed by their default version,
+							// so anchor next-episode lookup on that row.
+							curID := defaultVersionID(item)
+							a.mutate(func() error {
+								eps, err := a.api.Episodes(context.Background(), showID)
+								nextEps = eps
+								return err
+							}, func(err error) {
+								if err != nil {
+									return
+								}
+								if next := nextEpisodeID(curID, nextEps); next != "" {
+									a.router.Replace("/play/" + next)
+									return
+								}
+								none()
+							})
+						}
 						if !watchesDone {
 							watchesDone = true
 							onEnded := func() {
-								item := pb.detail.item
-								showID := showIDOf(item)
-								if item == nil || item.Type != "episode" || showID == "" {
-									return
+								if inShow {
+									playNext(func() {})
 								}
-								// Episodes are listed by their default version,
-								// so anchor next-episode lookup on that row.
-								curID := defaultVersionID(item)
-								a.mutate(func() error {
-									eps, err := a.api.Episodes(context.Background(), showID)
-									nextEps = eps
-									return err
-								}, func(err error) {
-									if err != nil {
-										return
-									}
-									if next := nextEpisodeID(curID, nextEps); next != "" {
-										a.router.Replace("/play/" + next)
-									}
-								})
 							}
 							a.setupPlayerWatches(p, ctx, playerSig, snapSig, durationSig, tracksSig, seekSig, subSel, audSel, chapterSel, speedSel, &subManual, &audManual, &chapterManual, &speedManual, chromeSig, &idleTicks, onEnded, pb.subtitles, a.userSubtitlePrefs(), pb.hasResolve, pb.detail.item.Language, a.userAudioPrefs(), a.locale.Peek(), saveProgress, &lastSaved)
 							poke()
 						}
 						ui.Box().Style(s.Size(s.Fill)).Children(func() {
 							mpvplayer.View(p).Style(s.Size(s.Fill))
-							ui.Box().Style(s.Position(s.Absolute), s.Size(s.Fill)).OnPointer(stagePointer)
+							stage := ui.Box().Style(s.Position(s.Absolute), s.Size(s.Fill)).OnPointer(stagePointer)
+							if a.tv {
+								tv = &tvPlayer{
+									a: a, p: p, ctx: ctx, snap: snapSig, chrome: chromeSig, idle: &idleTicks,
+									toggle: togglePlay, settings: ui.NewSignal(false), target: ui.NewSignal(-1.0),
+									stage: stage.Focusable().FocusRing(false).Label(item.Title),
+								}
+								if inShow {
+									tv.next = func() { playNext(func() { a.toast(a.T("player.lastEpisode")) }) }
+								}
+								tv.controls(item.Title, a.metaLine(item), tvSelections{
+									tracks: tracksSig, sub: subSel, aud: audSel, chapter: chapterSel, speed: speedSel, aspect: aspectSel,
+									subManual: &subManual, audManual: &audManual, chapManual: &chapterManual, speedManual: &speedManual,
+									subtitles: pb.subtitles,
+								})
+								tv.watch(item.Title, closeAll)
+								return
+							}
 							a.embeddedControls(p, snapSig, chromeSig, boostSig, brightnessSig, gestureLabel, gestureValue, durationSig, tracksSig, seekSig, volSig, subSel, audSel, chapterSel, speedSel, aspectSel, &subManual, &audManual, &chapterManual, &speedManual, togglePlay, toggleFs, closeAll, external, copyURL, shareURL, poke, pb.detail.item.Title, a.metaLine(pb.detail.item), pb.subtitles)
 						})
 					})
@@ -1145,6 +1187,10 @@ func (a *App) setupPlayerWatches(p *mpvplayer.Player, ctx *ui.Context, playerSig
 	wasEOF := false
 	policyDone := false
 	audioPolicyDone := false
+	hideAfter := hideChromeTicks
+	if a.tv {
+		hideAfter = tvHideChromeTicks
+	}
 	var tick func()
 	tick = func() {
 		if playerSig.Peek() != p {
@@ -1232,7 +1278,7 @@ func (a *App) setupPlayerWatches(p *mpvplayer.Player, ctx *ui.Context, playerSig
 			}
 		}
 		*idleTicks++
-		if *idleTicks >= hideChromeTicks && chromeSig.Peek() && !pinnedSnap(snap) {
+		if *idleTicks >= hideAfter && chromeSig.Peek() && !pinnedSnap(snap) {
 			chromeSig.Set(false)
 		}
 		if snap.EOF && !wasEOF {
@@ -1283,14 +1329,43 @@ func mpvAspectProperty(value string) string {
 }
 
 func (a *App) playerAspectSelect(p *mpvplayer.Player, aspectSel *ui.Signal[string], poke func()) {
-	ui.SelectNamed(aspectSel, aspectOptionValues, func(v string) string {
-		if v == "auto" {
-			return a.T("player.aspectAuto")
-		}
-		return v
-	}).Label("Aspect ratio").OnChange(func() {
-		_ = p.SetPropertyString("video-aspect-override", mpvAspectProperty(aspectSel.Peek()))
-		poke()
+	a.playerField("player.aspect", func() {
+		a.selectNamed(aspectSel, aspectOptionValues, func(v string) string {
+			if v == "auto" {
+				return a.T("player.aspectAuto")
+			}
+			return v
+		}).Label("Aspect ratio").OnChange(func() {
+			_ = p.SetPropertyString("video-aspect-override", mpvAspectProperty(aspectSel.Peek()))
+			poke()
+		})
+	})
+}
+
+// playerSpeedSelect picks the playback rate.
+func (a *App) playerSpeedSelect(p *mpvplayer.Player, speedSel *ui.Signal[string], speedManual *bool, poke func()) {
+	a.playerField("player.speed", func() {
+		a.selectNamed(speedSel, speedOptionLabels(), func(v string) string { return v + "x" }).
+			Label("Speed").OnChange(func() {
+			*speedManual = true
+			if f, err := strconv.ParseFloat(speedSel.Peek(), 64); err == nil {
+				_ = p.SetSpeed(f)
+			}
+			poke()
+		})
+	})
+}
+
+// playerField shows a setting of the player, named above it on a
+// television, whose panel lists them all.
+func (a *App) playerField(label string, field func()) {
+	if !a.tv {
+		field()
+		return
+	}
+	ui.Column().Style(s.Gap(6)).Children(func() {
+		ui.Text(a.T(label)).Style(fieldLbl)
+		field()
 	})
 }
 
@@ -1479,14 +1554,7 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 						poke()
 					})
 				ui.Spacer()
-				ui.SelectNamed(speedSel, speedOptionLabels(), func(v string) string { return v + "x" }).
-					Label("Speed").OnChange(func() {
-					*speedManual = true
-					if f, err := strconv.ParseFloat(speedSel.Peek(), 64); err == nil {
-						_ = p.SetSpeed(f)
-					}
-					poke()
-				})
+				a.playerSpeedSelect(p, speedSel, speedManual, poke)
 				a.playerAspectSelect(p, aspectSel, poke)
 				a.playerTrackSelects(p, snapSig, tracksSig, subSel, audSel, chapterSel, subManual, audManual, chapterManual, subtitles, poke)
 				// A phone has no server-side players to reach (a wide
@@ -1595,14 +1663,7 @@ func (a *App) embeddedControls(p *mpvplayer.Player, snapSig *ui.Signal[*mpvplaye
 						ui.Text(func() string { return strconv.Itoa(int(snapOf().Volume)) + "%" }).
 							Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
 					})
-					ui.SelectNamed(speedSel, speedOptionLabels(), func(v string) string { return v + "x" }).
-						Label("Speed").OnChange(func() {
-						*speedManual = true
-						if f, err := strconv.ParseFloat(speedSel.Peek(), 64); err == nil {
-							_ = p.SetSpeed(f)
-						}
-						poke()
-					})
+					a.playerSpeedSelect(p, speedSel, speedManual, poke)
 					a.playerAspectSelect(p, aspectSel, poke)
 					ui.Dynamic(func() {
 						a.playerTrackSelects(p, snapSig, tracksSig, subSel, audSel, chapterSel, subManual, audManual, chapterManual, subtitles, poke)
@@ -1718,27 +1779,29 @@ func (a *App) playerTrackSelects(p *mpvplayer.Player, snapSig *ui.Signal[*mpvpla
 		for _, t := range subs {
 			options = append(options, strconv.FormatInt(t.ID, 10))
 		}
-		ui.SelectNamed(subSel, options, func(v string) string {
-			if v == "-1" {
-				return a.T("player.subOff")
-			}
-			for _, t := range subs {
-				if strconv.FormatInt(t.ID, 10) == v {
-					if sub, ok := subtitlesByPath[t.ExternalFilename]; t.External && ok {
-						return a.externalSubtitleLabel(sub)
-					}
-					return trackLabel(t)
+		a.playerField("player.subtitles", func() {
+			a.selectNamed(subSel, options, func(v string) string {
+				if v == "-1" {
+					return a.T("player.subOff")
 				}
-			}
-			return v
-		}).Label("Subtitle track").OnChange(func() {
-			*subManual = true
-			if subSel.Peek() == "-1" {
-				_ = p.DisableSubtitleTrack()
-			} else if id, err := strconv.ParseInt(subSel.Peek(), 10, 64); err == nil {
-				_ = p.SelectSubtitleTrack(id)
-			}
-			poke()
+				for _, t := range subs {
+					if strconv.FormatInt(t.ID, 10) == v {
+						if sub, ok := subtitlesByPath[t.ExternalFilename]; t.External && ok {
+							return a.externalSubtitleLabel(sub)
+						}
+						return trackLabel(t)
+					}
+				}
+				return v
+			}).Label("Subtitle track").OnChange(func() {
+				*subManual = true
+				if subSel.Peek() == "-1" {
+					_ = p.DisableSubtitleTrack()
+				} else if id, err := strconv.ParseInt(subSel.Peek(), 10, 64); err == nil {
+					_ = p.SelectSubtitleTrack(id)
+				}
+				poke()
+			})
 		})
 	}
 	if len(auds) != 0 {
@@ -1746,19 +1809,21 @@ func (a *App) playerTrackSelects(p *mpvplayer.Player, snapSig *ui.Signal[*mpvpla
 		for _, t := range auds {
 			options = append(options, strconv.FormatInt(t.ID, 10))
 		}
-		ui.SelectNamed(audSel, options, func(v string) string {
-			for _, t := range auds {
-				if strconv.FormatInt(t.ID, 10) == v {
-					return trackLabel(t)
+		a.playerField("player.audio", func() {
+			a.selectNamed(audSel, options, func(v string) string {
+				for _, t := range auds {
+					if strconv.FormatInt(t.ID, 10) == v {
+						return trackLabel(t)
+					}
 				}
-			}
-			return v
-		}).Label("Audio track").OnChange(func() {
-			*audManual = true
-			if id, err := strconv.ParseInt(audSel.Peek(), 10, 64); err == nil {
-				_ = p.SelectAudioTrack(id)
-			}
-			poke()
+				return v
+			}).Label("Audio track").OnChange(func() {
+				*audManual = true
+				if id, err := strconv.ParseInt(audSel.Peek(), 10, 64); err == nil {
+					_ = p.SelectAudioTrack(id)
+				}
+				poke()
+			})
 		})
 	}
 	if len(snap.Chapters) != 0 {
@@ -1766,26 +1831,28 @@ func (a *App) playerTrackSelects(p *mpvplayer.Player, snapSig *ui.Signal[*mpvpla
 		for i := range snap.Chapters {
 			options = append(options, strconv.Itoa(i))
 		}
-		ui.SelectNamed(chapterSel, options, func(v string) string {
-			idx, err := strconv.Atoi(v)
-			if err != nil {
-				return v
-			}
-			if float64(idx) != math.Abs(float64(idx)) || min(idx, len(snap.Chapters)-1) != idx {
-				return v
-			}
-			ch := snap.Chapters[idx]
-			if ch.Title != "" {
-				return ch.Title
-			}
-			return clock(int(ch.Start.Seconds()))
-		}).Label("Chapter").OnChange(func() {
-			*chapterManual = true
-			idx, err := strconv.Atoi(chapterSel.Peek())
-			if err == nil && float64(idx) == math.Abs(float64(idx)) && min(idx, len(snap.Chapters)-1) == idx {
-				_ = p.Seek(snap.Chapters[idx].Start)
-			}
-			poke()
+		a.playerField("player.chapter", func() {
+			a.selectNamed(chapterSel, options, func(v string) string {
+				idx, err := strconv.Atoi(v)
+				if err != nil {
+					return v
+				}
+				if float64(idx) != math.Abs(float64(idx)) || min(idx, len(snap.Chapters)-1) != idx {
+					return v
+				}
+				ch := snap.Chapters[idx]
+				if ch.Title != "" {
+					return ch.Title
+				}
+				return clock(int(ch.Start.Seconds()))
+			}).Label("Chapter").OnChange(func() {
+				*chapterManual = true
+				idx, err := strconv.Atoi(chapterSel.Peek())
+				if err == nil && float64(idx) == math.Abs(float64(idx)) && min(idx, len(snap.Chapters)-1) == idx {
+					_ = p.Seek(snap.Chapters[idx].Start)
+				}
+				poke()
+			})
 		})
 	}
 }

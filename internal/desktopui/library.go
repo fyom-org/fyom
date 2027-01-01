@@ -69,6 +69,20 @@ func (a *App) mediaGridCellHeightFor(metrics libraryGridMetrics) float32 {
 	return max(metrics.minHeight, cellWidth*1.5+70)
 }
 
+// filterWidth sizes a library filter: across the page on a phone, and on a
+// television narrow enough for the filters to share a row.
+func (a *App) filterWidth(desktop, tv s.Length) s.Attr {
+	return s.Width(func() s.Length {
+		switch {
+		case a.tv:
+			return tv
+		case a.compact():
+			return s.Fill
+		}
+		return desktop
+	})
+}
+
 type libraryState struct {
 	query     *ui.Signal[string]
 	typeIx    *ui.Signal[int]
@@ -291,21 +305,20 @@ func (a *App) libraryPage() {
 				return a.T("library.count", "count", st.total.Get())
 			}).Style(smallMuted)
 		})
-		ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
+		filterRow := s.Of(s.Gap(12), s.Align(s.Center), s.Wrap(true))
+		if a.tv {
+			filterRow = s.Of(s.Gap(12), s.Align(s.Center), s.Overflow(s.ScrollX), s.Wrap(false), s.Padding(4, 2))
+		}
+		ui.Row().Style(filterRow).Children(func() {
 			ui.Show(func() bool { return st.status.Get() == "" }, func() {
-				ui.SearchField(st.query).Placeholder(func() string { return a.T("library.search") }).Label("Search").Style(s.Width(func() s.Length {
-					if a.compact() {
-						return s.Fill
-					}
-					return 280
-				}))
+				ui.SearchField(st.query).Placeholder(func() string { return a.T("library.search") }).Label("Search").Style(a.filterWidth(280, 180))
 			})
 			ui.Show(func() bool { return len(st.libraries.Get()) > 1 }, func() {
 				ids := make([]string, 1, 1+len(st.libraries.Get()))
 				for _, lib := range st.libraries.Get() {
 					ids = append(ids, lib.ID)
 				}
-				ui.SelectNamed(st.library, ids, func(v string) string {
+				a.selectNamed(st.library, ids, func(v string) string {
 					if v == "" {
 						return a.T("library.allLibraries")
 					}
@@ -315,39 +328,28 @@ func (a *App) libraryPage() {
 						}
 					}
 					return v
-				}).Label("Library").Style(s.Width(func() s.Length {
-					if a.compact() {
-						return s.Fill
-					}
-					return 170
-				}))
+				}).Label("Library").Style(a.filterWidth(170, 150))
 			})
-			ui.SelectNamed(st.status, []string{"", "watching", "want_to_watch", "watched", "dropped"}, func(v string) string {
+			a.selectNamed(st.status, []string{"", "watching", "want_to_watch", "watched", "dropped"}, func(v string) string {
 				if v == "" {
 					return a.T("library.typeAll")
 				}
 				return a.T("status." + v)
-			}).Label("Status").Style(s.Width(func() s.Length {
-				if a.compact() {
-					return s.Fill
-				}
-				return 160
-			}))
+			}).Label("Status").Style(a.filterWidth(160, 120))
 			ui.Show(func() bool { return st.status.Get() == "" }, func() {
-				ui.Segmented(st.typeIx,
-					a.T("library.typeAll"), a.T("library.typeMovie"), a.T("library.typeShow")).Label("Type")
-				ui.SelectNamed(st.genre, st.genres, func(v string) string {
+				if a.tv {
+					a.tvTypeSelect(st.typeIx)
+				} else {
+					ui.Segmented(st.typeIx,
+						a.T("library.typeAll"), a.T("library.typeMovie"), a.T("library.typeShow")).Label("Type")
+				}
+				a.selectNamed(st.genre, st.genres, func(v string) string {
 					if v == "" {
 						return a.T("library.allGenres")
 					}
 					return v
-				}).Label("Genre").Style(s.Width(func() s.Length {
-					if a.compact() {
-						return s.Fill
-					}
-					return 180
-				}))
-				ui.SelectNamed(st.sort, []string{"title_asc", "year_desc", "year_asc", "rating_desc", "created_desc"}, func(v string) string {
+				}).Label("Genre").Style(a.filterWidth(180, 130))
+				a.selectNamed(st.sort, []string{"title_asc", "year_desc", "year_asc", "rating_desc", "created_desc"}, func(v string) string {
 					switch v {
 					case "year_desc":
 						return a.T("library.sortYearDesc")
@@ -359,14 +361,18 @@ func (a *App) libraryPage() {
 						return a.T("library.sortRecent")
 					}
 					return a.T("library.sortTitleAsc")
-				}).Label("Sort").Style(s.Width(func() s.Length {
-					if a.compact() {
-						return s.Fill
-					}
-					return 170
-				}))
+				}).Label("Sort").Style(a.filterWidth(170, 130))
 			})
 		})
+		if a.tv {
+			ui.Text(st.errTxt).Style(errorStyle)
+			ui.Show(func() bool { return st.page.Get() == 0 && st.errTxt.Get() == "" }, a.loadingBox())
+			ui.Show(func() bool { return st.page.Get() > 0 && len(st.items.Get()) == 0 }, func() {
+				ui.Text(a.T("library.empty")).Style(muted)
+			})
+			a.tvLibraryGrid(st, loadMore)
+			return
+		}
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Spacer()
 			ui.Text(func() string { return a.T("library.density") }).Style(smallMuted)

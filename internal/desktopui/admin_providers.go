@@ -269,7 +269,7 @@ func (a *App) providerFormView(st *providerFormState, refreshIx *ui.Signal[int])
 			if st.editingID.Get() != "" {
 				ui.Text(a.providerTypeName(st.typ.Get()))
 			} else {
-				ui.SelectNamed(st.typ, []string{"s3", "remote_fyom"}, a.providerTypeName).Label("Provider type")
+				a.selectNamed(st.typ, []string{"s3", "remote_fyom"}, a.providerTypeName).Label("Provider type")
 			}
 		})
 		ui.Checkbox(st.enabled, a.T("admin.providers.enabled"))
@@ -286,7 +286,7 @@ func (a *App) providerFormView(st *providerFormState, refreshIx *ui.Signal[int])
 		field("admin.providers.cdnBaseUrl", st.cdn, "CDN base URL", "https://cdn.example.com")
 		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return a.T("admin.providers.forcePathStyle") }).Style(fieldLbl)
-			ui.SelectNamed(st.pathStyle, []string{"auto", "force", "off"}, func(v string) string {
+			a.selectNamed(st.pathStyle, []string{"auto", "force", "off"}, func(v string) string {
 				switch v {
 				case "force":
 					return a.T("admin.pathStyleForce")

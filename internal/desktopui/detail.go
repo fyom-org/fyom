@@ -197,6 +197,9 @@ func (a *App) detailBody(b *detailBundle) {
 	a.detailHero(item, playBusy, playInternal, playExternal)
 
 	ui.Column().Style(s.Gap(16), s.MaxWidth(980), s.Padding(func() s.Edges {
+		if a.tv {
+			return s.Pad(tvEdgeY, tvEdgeX)
+		}
 		if a.compact() {
 			return s.Pad(18, 16)
 		}
@@ -227,7 +230,7 @@ func (a *App) detailBody(b *detailBundle) {
 			}
 			ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 				ui.Text(func() string { return a.T("detail.version") }).Style(fieldLbl)
-				ui.SelectNamed(versionID, ids, func(v string) string {
+				a.selectNamed(versionID, ids, func(v string) string {
 					for _, ver := range item.Versions {
 						if ver.ID == v {
 							return ver.Label
@@ -265,8 +268,10 @@ func (a *App) detailBody(b *detailBundle) {
 					statusIx.Set(ix)
 				}
 			})
-			ui.Show(func() bool { return a.compact() }, func() {
-				ui.SelectNamed(statusStr, statusValues, func(v string) string {
+			// Segments follow the arrows, so a remote passing over them
+			// would change the status: a television picks from a list.
+			ui.Show(func() bool { return a.compact() || a.tv }, func() {
+				a.selectNamed(statusStr, statusValues, func(v string) string {
 					return a.T("status." + v)
 				}).Label("Status").Style(tapTarget())
 			}, func() {
@@ -301,10 +306,14 @@ func (a *App) detailBody(b *detailBundle) {
 		}
 		if len(item.Actors) != 0 {
 			ui.Text(func() string { return a.T("detail.cast") }).Style(sectionStyle)
-			ui.Row().Style(s.Gap(16), s.Wrap(true)).Children(func() {
+			castRow := s.Of(s.Gap(16), s.Wrap(true))
+			if a.tv {
+				castRow = s.Of(s.Gap(16), s.Overflow(s.ScrollX), s.Wrap(false), s.Padding(8, 4, 12))
+			}
+			ui.Row().Style(castRow).Children(func() {
 				for i := range item.Actors {
 					actor := item.Actors[i]
-					ui.Column().Style(s.Gap(4), s.Width(96)).Children(func() {
+					ui.Column().Style(s.Gap(4), s.Width(96), s.NoShrink(true)).Children(func() {
 						a.posterView(actor.Thumb, 160, 72, 72)
 						ui.Text(actor.Name).Style(s.FontSize(12), s.FontWeight(s.Bold), s.MaxLines(2))
 						if actor.Role != "" {
@@ -327,10 +336,16 @@ func (a *App) detailHero(item *client.MediaItem, playBusy *ui.Signal[bool], onPl
 		if a.compact() {
 			return 360
 		}
+		if a.tv {
+			return 360 // leaves the overview in view under it
+		}
 		return 430
 	}), s.Background(s.Palette.Background), s.Overflow(s.Clip)).Children(func() {
 		a.backdropLayers(item.Backdrop())
 		ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Padding(func() s.Edges {
+			if a.tv {
+				return s.Pad(tvEdgeY, tvEdgeX)
+			}
 			if a.compact() {
 				return s.Pad(16)
 			}
@@ -380,8 +395,11 @@ func (a *App) detailHero(item *client.MediaItem, playBusy *ui.Signal[bool], onPl
 						ui.Text(strings.Join(facts, " · ")).Style(muted)
 					}
 					ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true)).Children(func() {
-						ui.PrimaryButton(func() string { return a.T("player.play") }).Label("Play").
+						play := ui.PrimaryButton(func() string { return a.T("player.play") }).Label("Play").
 							Style(tapTarget()).OnClick(onPlay)
+						if a.tv {
+							play.AutoFocus()
+						}
 						// A phone cannot reach the server's players; it
 						// hands the stream address to another app instead
 						// (see the player page).
@@ -420,6 +438,10 @@ func (a *App) episodeList(eps []client.MediaItem) {
 	ui.Text(func() string { return a.T("detail.episodes") }).Style(sectionStyle)
 	if len(eps) == 0 {
 		ui.Text(func() string { return a.T("detail.noEpisodes") }).Style(muted)
+		return
+	}
+	if a.tv {
+		a.tvEpisodes(eps)
 		return
 	}
 	for i := range eps {

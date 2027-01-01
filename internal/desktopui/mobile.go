@@ -19,18 +19,19 @@ const compactWidth = 760
 // whose width alone would pass the breakpoint.
 func compactNow() bool {
 	c := ui.Current()
-	if c == nil {
+	if c == nil || tvNow() {
+		// A television's on-screen keyboard leaves a short window too.
 		return false
 	}
 	size := c.Size().Get()
 	return size.Width < compactWidth || size.Height < 500
 }
 
-// tapTarget keeps the controls a thumb presses at least 44 DIPs tall on
-// a phone.
+// tapTarget keeps the controls a thumb presses, or a remote reaches from
+// across the room, at least 44 DIPs tall.
 func tapTarget() s.Attr {
 	return s.MinHeight(func() s.Length {
-		if compactNow() {
+		if compactNow() || tvNow() {
 			return 44
 		}
 		return 0
@@ -39,9 +40,13 @@ func tapTarget() s.Attr {
 
 func (a *App) compact() bool { return compactNow() }
 
-// pagePadStyle is the page's outer padding, tighter on phones.
+// pagePadStyle is the page's outer padding, tighter on phones and clear of
+// the edges a television may cut.
 func (a *App) pagePadStyle() s.Attr {
 	return s.Padding(func() s.Edges {
+		if a.tv {
+			return s.Pad(tvEdgeY, tvEdgeX)
+		}
 		if a.compact() {
 			return s.Pad(14, 16)
 		}
@@ -95,7 +100,7 @@ func tabIndex(path string) int {
 }
 
 // adminPage lists the administration sections: links on a desktop, rows
-// a finger can tap on a phone.
+// a finger can tap on a phone and a remote can walk on a television.
 func (a *App) adminPage() {
 	entries := []struct{ label, path string }{
 		{a.T("admin.libraries"), "/admin/libraries"},
@@ -107,7 +112,7 @@ func (a *App) adminPage() {
 		{a.T("admin.system"), "/admin/system"},
 		{a.T("admin.settings"), "/admin/settings"},
 	}
-	ui.Show(a.compact, func() {
+	ui.Show(func() bool { return a.compact() || a.tv }, func() {
 		ui.ScrollView().Style(a.pagePadStyle(), s.Grow(1)).Children(func() {
 			ui.Text(func() string { return a.T("admin.title") }).Style(titleStyle)
 			mobile.Section("", func() {
@@ -133,9 +138,9 @@ type mobileTab struct {
 	icon  func(p *ui.Painter, r ui.Rect, color s.Color)
 }
 
-// mobileTabBar is the phone bottom bar: Home, Library, Profile and, for
+// sections are the app's top sections: Home, Library, Profile and, for
 // administrators, the Admin hub.
-func (a *App) mobileTabBar() {
+func (a *App) sections() []mobileTab {
 	tabs := []mobileTab{
 		{path: "/", label: a.T("nav.home"), icon: iconTabHome},
 		{path: "/library", label: a.T("nav.library"), icon: iconTabLibrary},
@@ -144,6 +149,12 @@ func (a *App) mobileTabBar() {
 	if u := a.user.Peek(); u != nil && u.IsAdmin() {
 		tabs = append(tabs, mobileTab{path: "/admin", label: a.T("nav.admin"), icon: iconTabAdmin})
 	}
+	return tabs
+}
+
+// mobileTabBar is the phone bottom bar over the sections.
+func (a *App) mobileTabBar() {
+	tabs := a.sections()
 	selected := ui.NewSignal(tabIndex(a.router.Path()))
 	ui.Watch(a.router.Path, func(path, _ string) {
 		if ix := tabIndex(path); ix >= 0 {

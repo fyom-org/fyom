@@ -153,7 +153,7 @@ func (a *App) settingsForm(m map[string]string) {
 		ui.Checkbox(guestEn, a.T("admin.settings.guestEnabled"))
 		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return a.T("admin.settings.defaultLocale") }).Style(fieldLbl)
-			ui.SelectNamed(locale, SupportedLocales, localeName).Label("Default language")
+			a.selectNamed(locale, SupportedLocales, localeName).Label("Default language")
 		})
 		ui.Text(func() string { return a.T("admin.settings.oidc") }).Style(sectionStyle)
 		ui.Checkbox(oidcOn, a.T("admin.settings.oidcEnabled"))
@@ -360,7 +360,7 @@ func (a *App) adminMissingPage() {
 					for _, l := range b.libs {
 						options = append(options, l.ID)
 					}
-					ui.SelectNamed(libSel, options, func(v string) string {
+					a.selectNamed(libSel, options, func(v string) string {
 						if v == "" {
 							return a.T("common.all")
 						}

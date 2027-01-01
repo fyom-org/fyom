@@ -281,7 +281,7 @@ func (a *App) adminUserCreateForm(form *adminUserFormState, refreshIx *ui.Signal
 			Placeholder("8-72 characters").Disabled(form.busy.Get)
 		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return a.T("admin.users.role") }).Style(fieldLbl)
-			ui.SelectNamed(form.role, []string{"user", "admin"}, a.adminUserRoleName).Label("User role").Disabled(form.busy.Get)
+			a.selectNamed(form.role, []string{"user", "admin"}, a.adminUserRoleName).Label("User role").Disabled(form.busy.Get)
 		})
 		ui.Text(form.errText).Style(errorStyle)
 		ui.Row().Style(s.Gap(10)).Children(func() {
@@ -327,7 +327,7 @@ func (a *App) adminUserEditForm(form *adminUserFormState, refreshIx *ui.Signal[i
 		ui.Text(func() string { return a.T("admin.users.editTitle", "name", form.username.Get()) }).Style(sectionStyle)
 		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return a.T("admin.users.role") }).Style(fieldLbl)
-			ui.SelectNamed(form.role, []string{"user", "admin"}, a.adminUserRoleName).Label("Edit user role").Disabled(form.busy.Get)
+			a.selectNamed(form.role, []string{"user", "admin"}, a.adminUserRoleName).Label("Edit user role").Disabled(form.busy.Get)
 		})
 		ui.Checkbox(form.disabled, a.T("admin.users.disabled")).Label("Disable user").Disabled(form.busy.Get)
 		ui.Text(form.errText).Style(errorStyle)
