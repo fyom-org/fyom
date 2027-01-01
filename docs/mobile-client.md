@@ -4,7 +4,9 @@ Status: accepted and implemented 2026-12-20. The Android and iOS
 packages run as clients of saved fyom servers. The native desktop shell
 now shares that saved-server client while keeping its embedded runtime
 as the built-in standalone "This device" server; server code paths are
-unchanged.
+unchanged. An Android television uses the same client with a remote-first
+layout: a section rail, shelves and a poster grid the arrows walk, and a
+player the media keys drive.
 
 ## Background (What)
 
@@ -189,9 +191,15 @@ implemented.
      `NSLocalNetworkUsageDescription` and the `_fyom._tcp` Bonjour
      service in Info.plist.
    - The mobile browser normalizes native candidates before they reach
-     the same check-before-save flow. Android/iOS native compilation and
-     device QA remain environment-gated and are not covered by the
-     Linux CI/unit tests here.
+  the same check-before-save flow. Android/iOS native compilation and
+  device QA remain environment-gated and are not covered by the
+  Linux CI/unit tests here.
+10. **Android TV** — done: the same `cmd/fyom-mobile` package, with
+    `android.tvBanner` so the app appears on a television launcher.
+    `internal/tvplatform` reports a television or set-top box and
+    carries the remote's media keys through a MediaSession. With no
+    saved server the TV client scans the LAN once by itself. Selects
+    open on OK, not on Down, so the arrows keep walking the page.
 
 ## Verification
 
