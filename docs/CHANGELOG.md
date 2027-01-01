@@ -8,6 +8,16 @@ do not promise stability.
 
 ## [Unreleased]
 
+### Added
+- Android TV: the Android package appears on a television launcher and uses
+  a remote-first layout. The D-pad walks the section rail, shelves and poster
+  grid; OK opens a title or a select, and the player follows OK, arrows, Back
+  and the remote's media keys. With no saved server the TV client scans the
+  LAN once.
+
+### Changed
+- MyGo (native desktop/mobile UI) is upgraded to `v1.0.0-beta.20`.
+
 ### Fixed
 - Desktop: quitting works again from Cmd+Q, the app menu, the Dock and the
   tray menu. Close-to-tray no longer cancels the quit by keeping the window
