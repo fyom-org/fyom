@@ -12,6 +12,7 @@
   "android": {
     "minSdk": 26,
     "abis": ["arm64", "amd64"],
-    "cleartextLocalhost": true
+    "cleartextLocalhost": true,
+    "tvBanner": "build/tv_banner.png"
   }
 }

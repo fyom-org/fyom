@@ -1,0 +1,9 @@
+{
+  "mobile": {
+    "id": "fyomtv",
+    "android": {
+      "sources": ["android/*.kt"],
+      "class": "FyomTVPlugin"
+    }
+  }
+}
