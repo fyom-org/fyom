@@ -56,7 +56,7 @@ DB のみに反映され、次回のインポートで上書きされます）�
 - [x] Android —— パッケージ、サーバー設定、複数サーバーとサーバー別
       セッション、リモート API と再生
 - [x] iOS —— 同じクライアントモデル（Go 製 UI を共有）、CI でビルド
-- [x] モバイル —— サーバー検出（mDNS）：Android のマルチキャストロック、
+- [x] モバイル —— サーバー検出（mDNS）：Android の NsdManager、
       iOS の Network.framework Bonjour。実機 QA は保留
 - [x] モバイル —— 内蔵サーバーと Web フロントエンドを含まない
       クライアント専用ビルド（`cmd/fyom-mobile`）。`v26.12.24` 成果物：

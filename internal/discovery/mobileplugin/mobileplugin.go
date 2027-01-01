@@ -68,10 +68,10 @@ func (bridge) Release(ctx context.Context) error {
 	return mygo.Native(pluginID).Call(ctx, "release", nil, nil)
 }
 
-// platformBrowser uses the platform's native discovery where needed:
-// Android holds a Wi-Fi multicast lock for Go's mDNS sockets; iOS uses
-// Network/Bonjour to avoid raw multicast, which needs Apple's separately
-// approved multicast entitlement.
+// platformBrowser uses the platform's native discovery on phones:
+// Android NSD and iOS Network/Bonjour. Both avoid Go's raw multicast
+// sockets, which Android 11+ cannot use to list interfaces and which
+// need Apple's separately approved multicast entitlement.
 type platformBrowser struct {
 	goos     string
 	native   nativePlugin
@@ -108,29 +108,23 @@ func (b *platformBrowser) Browse(ctx context.Context, onUpdate func([]discovery.
 		return fmt.Errorf("%w on %s", ErrUnavailable, b.goos)
 	}
 
-	switch b.goos {
-	case "ios":
-		if err := b.native.Acquire(ctx); err != nil {
+	if err := b.native.Acquire(ctx); err != nil {
+		if b.goos == "ios" {
 			return fmt.Errorf("local network permission: %w", err)
 		}
-		defer func() { _ = b.native.Release(context.Background()) }()
-		timeout := b.timeout
-		if timeout < iosBrowseTimeout {
-			timeout = iosBrowseTimeout
-		}
-		candidates, err := b.native.Browse(ctx, timeout)
-		if err != nil {
-			return err
-		}
-		onUpdate(candidates)
-		return nil
-	case "android":
-		if err := b.native.Acquire(ctx); err != nil {
-			return fmt.Errorf("acquire multicast lock: %w", err)
-		}
-		defer func() { _ = b.native.Release(context.Background()) }()
+		return fmt.Errorf("android discovery: %w", err)
 	}
-	return b.browseFallback(ctx, onUpdate)
+	defer func() { _ = b.native.Release(context.Background()) }()
+	timeout := b.timeout
+	if b.goos == "ios" && timeout < iosBrowseTimeout {
+		timeout = iosBrowseTimeout
+	}
+	candidates, err := b.native.Browse(ctx, timeout)
+	if err != nil {
+		return err
+	}
+	onUpdate(candidates)
+	return nil
 }
 
 func (b *platformBrowser) browseFallback(ctx context.Context, onUpdate func([]discovery.Candidate)) error {

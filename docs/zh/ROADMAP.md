@@ -52,7 +52,7 @@ fyom 自己的 SQLite 数据库中（管理员在此处的编辑仅存在于数�
 
 - [x] Android —— 软件包、服务器设置、多服务器与独立会话、远程 API 与播放
 - [x] iOS —— 同样的客户端模型（共用 Go 界面），由 CI 构建
-- [x] 移动端 —— 服务器发现（mDNS）：Android 组播锁、iOS
+- [x] 移动端 —— 服务器发现（mDNS）：Android NsdManager、iOS
       Network.framework Bonjour；真机 QA 待完成
 - [x] 移动端 —— 提供不含内嵌服务器与 Web 前端的纯客户端构建
       （`cmd/fyom-mobile`）；`v26.12.24` 产物：arm64 APK 43.3 MB、

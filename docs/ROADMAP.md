@@ -55,7 +55,7 @@ alternatives are in [mobile-client.md](mobile-client.md).
 - [x] Android — packages, server setup, several servers with per-server
       sessions, remote API and playback
 - [x] iOS — the same client model (shared Go UI), built in CI
-- [x] Mobile — server discovery (mDNS): Android multicast lock, iOS
+- [x] Mobile — server discovery (mDNS): Android NsdManager, iOS
       Network.framework Bonjour; device QA pending
 - [x] Mobile — ship a client-only build without the embedded server and
       web frontend (`cmd/fyom-mobile`); `v26.12.24` artifacts: arm64 APK

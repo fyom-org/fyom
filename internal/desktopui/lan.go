@@ -3,6 +3,7 @@ package desktopui
 import (
 	"context"
 	"errors"
+	"log"
 	"strings"
 	"sync"
 
@@ -378,6 +379,7 @@ func (l *LAN) serversPage() {
 			post(func() {
 				discovering.Set(false)
 				if err != nil {
+					log.Printf("lan discovery: %v", err)
 					discoverErr.Set(l.T("servers.discoveryFailed"))
 				}
 			})

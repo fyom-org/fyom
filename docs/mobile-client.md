@@ -182,18 +182,18 @@ implemented.
    a certificate.
 9. **Mobile platform discovery (P3)** — implemented in
    `internal/discovery/mobileplugin`:
-   - Android takes a `WifiManager.MulticastLock` while the Go mDNS
-     browser runs; the manifest adds only `ACCESS_WIFI_STATE` and
-     `CHANGE_WIFI_MULTICAST_STATE`.
+   - Android browses `_fyom._tcp` with `NsdManager` instead of Go's raw
+     multicast sockets. Android 11+ denies untrusted apps `bind()` on
+     `NETLINK_ROUTE`, so `net.Interfaces()` cannot drive the Go browser.
    - iOS uses `NWBrowser`/`NWConnection` from Network.framework instead
      of Go's raw multicast sockets, so the separately approved Apple
      multicast entitlement is not required. The plugin declares
      `NSLocalNetworkUsageDescription` and the `_fyom._tcp` Bonjour
      service in Info.plist.
    - The mobile browser normalizes native candidates before they reach
-  the same check-before-save flow. Android/iOS native compilation and
-  device QA remain environment-gated and are not covered by the
-  Linux CI/unit tests here.
+  the same check-before-save flow. Native compilation is covered when
+  the Android/iOS toolchains are present; Linux CI still covers only
+  the Go dispatch and candidate normalization.
 10. **Android TV** — done: the same `cmd/fyom-mobile` package, with
     `android.tvBanner` so the app appears on a television launcher.
     `internal/tvplatform` reports a television or set-top box and
@@ -223,14 +223,15 @@ implemented.
   actions. Browser tests cover TXT parsing, address filtering, candidate
   merging, snapshots, and scan errors; LAN UI tests cover the
   check-before-save path, multi-address fallback, and the no-multicast
-  error state. Mobile-plugin tests cover platform dispatch, Android lock
-  lifetime, iOS native-Bonjour selection, permission errors, and native
-  candidate normalization.
+  error state. Mobile-plugin tests cover platform dispatch, Android
+  native-NSD selection, iOS native-Bonjour selection, permission errors,
+  and native candidate normalization.
 - Android and iOS native sources are under
   `internal/discovery/mobileplugin/{android,ios}` and are included by
-  MyGo through `mygo-plugin.json`. This checkout has no Android SDK,
-  Xcode, or phone, so those builds and on-device permission/flow QA
-  remain unverified here.
+  MyGo through `mygo-plugin.json`. An Android 16 emulator build of the
+  NSD scanner completes Nearby servers without "Could not scan this
+  network."; iOS native compilation and phone discovery of a live
+  server remain environment-gated.
 - No database is created on the phone; state is `servers.json` plus
   per-server credentials under app data.
 - Desktop and server modes are unchanged (existing suites).

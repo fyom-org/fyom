@@ -337,8 +337,9 @@ discovery: { enabled: true, name: "" }  # serve モードのみ。名前が空�
   フォールバックはローカル専用です。
   スキャンは候補一覧を作るだけで、追加はユーザー操作で、保存して
   接続する前に通常のシステム状態エンドポイントへ到達確認を行います。Android では
-  `internal/discovery/mobileplugin` が Go のブラウズ中に Wi-Fi
-  マルチキャストロックを保持します。iOS では生のマルチキャスト
+  `internal/discovery/mobileplugin` が Go の生マルチキャストソケット
+  ではなく `NsdManager` でブラウズします。Android 11 以降はその経路
+  ではインターフェースを列挙できません。iOS では生のマルチキャスト
   ソケットではなく Network.framework の Bonjour
   （`NWBrowser`/`NWConnection`）を使います。アプリは
   `NSLocalNetworkUsageDescription` と `_fyom._tcp` Bonjour サービスを

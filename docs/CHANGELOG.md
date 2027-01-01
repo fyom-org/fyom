@@ -13,6 +13,8 @@ do not promise stability.
   tray menu. Close-to-tray no longer cancels the quit by keeping the window
   open; closing the window still hides it.
 - Desktop (macOS): clicking the Dock icon brings the hidden window back.
+- Android: Nearby servers scan uses the system NSD browser, so Android 11+
+  no longer fails with "Could not scan this network."
 
 ## [v26.12.26] - 2026-12-26
 

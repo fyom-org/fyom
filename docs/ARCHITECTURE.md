@@ -336,8 +336,9 @@ discovery: { enabled: true, name: "" }  # serve mode only; empty name = hostname
   standalone-only. A scan only builds a candidate
   list; the user must add an entry, which probes the normal status
   endpoint before saving and connecting. On Android the
-  `internal/discovery/mobileplugin` package holds a Wi-Fi multicast
-  lock while the Go browser runs. On iOS it uses Network.framework
+  `internal/discovery/mobileplugin` package browses with `NsdManager`
+  instead of Go's raw multicast sockets, which Android 11+ cannot use
+  to list interfaces. On iOS it uses Network.framework
   Bonjour (`NWBrowser`/`NWConnection`) instead of raw multicast sockets;
   the app declares `NSLocalNetworkUsageDescription` and the
   `_fyom._tcp` Bonjour service, and no separately approved multicast

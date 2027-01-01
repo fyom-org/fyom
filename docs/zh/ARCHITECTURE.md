@@ -301,8 +301,9 @@ discovery: { enabled: true, name: "" }  # 仅 serve 模式；名称为空时使�
   本机保留完整管理能力，远程服务器仍为只读管理。
   `FYOM_DESKTOP_UI=web` 回退仍只运行本地独立壳。扫描只生成候选列表；
   必须由用户添加，并先探测正常的系统状态接口，成功后再保存并连接。
-  Android 上由 `internal/discovery/mobileplugin` 在 Go 浏览期间持有
-  Wi-Fi 组播锁。iOS 上使用 Network.framework Bonjour
+  Android 上由 `internal/discovery/mobileplugin` 使用 `NsdManager`
+  浏览，不再走 Go 的原始组播 socket；Android 11+ 无法用它列出网卡。
+  iOS 上使用 Network.framework Bonjour
   （`NWBrowser`/`NWConnection`）替代原始组播 socket；应用声明
   `NSLocalNetworkUsageDescription` 与 `_fyom._tcp` Bonjour 服务，
   不需要另外申请组播 entitlement。原生编译与真机 QA 仍受环境限制。

@@ -14,6 +14,7 @@ type fakeNative struct {
 	available bool
 	acquires  int
 	releases  int
+	browses   int
 	browse    []discovery.Candidate
 	browseErr error
 	acqErr    error
@@ -25,6 +26,7 @@ func (f *fakeNative) Acquire(context.Context) error {
 	return f.acqErr
 }
 func (f *fakeNative) Browse(context.Context, time.Duration) ([]discovery.Candidate, error) {
+	f.browses++
 	return f.browse, f.browseErr
 }
 func (f *fakeNative) Release(context.Context) error {
@@ -63,35 +65,39 @@ func TestWrapBrowserDesktopUsesFallback(t *testing.T) {
 	}
 }
 
-func TestWrapBrowserAndroidHoldsMulticastLock(t *testing.T) {
-	fallback := &fakeBrowser{candidates: []discovery.Candidate{{ID: "android"}}}
-	native := &fakeNative{available: true}
+func TestWrapBrowserAndroidUsesNativeNSD(t *testing.T) {
+	nativeCandidates := []discovery.Candidate{{ID: "android", Name: "Cinema", Addresses: []string{"http://192.168.1.2:27402"}}}
+	fallback := &fakeBrowser{candidates: []discovery.Candidate{{ID: "go"}}}
+	native := &fakeNative{available: true, browse: nativeCandidates}
 	browser := WrapBrowserFor("android", native, fallback)
 	var got []discovery.Candidate
 	if err := browser.Browse(context.Background(), func(candidates []discovery.Candidate) { got = candidates }); err != nil {
 		t.Fatal(err)
 	}
-	if native.acquires != 1 || native.releases != 1 {
-		t.Fatalf("acquires = %d, releases = %d", native.acquires, native.releases)
+	if native.acquires != 1 || native.releases != 1 || native.browses != 1 {
+		t.Fatalf("acquires = %d, releases = %d, browses = %d", native.acquires, native.releases, native.browses)
 	}
-	if fallback.calls != 1 {
+	if fallback.calls != 0 {
 		t.Fatalf("fallback calls = %d", fallback.calls)
 	}
-	if !reflect.DeepEqual(got, fallback.candidates) {
+	if !reflect.DeepEqual(got, nativeCandidates) {
 		t.Fatalf("candidates = %+v", got)
 	}
 }
 
 func TestWrapBrowserAndroidReleasesAfterError(t *testing.T) {
-	want := errors.New("no multicast")
-	fallback := &fakeBrowser{err: want}
-	native := &fakeNative{available: true}
+	want := errors.New("nsd failed")
+	fallback := &fakeBrowser{candidates: []discovery.Candidate{{ID: "go"}}}
+	native := &fakeNative{available: true, browseErr: want}
 	browser := WrapBrowserFor("android", native, fallback)
 	if err := browser.Browse(context.Background(), func([]discovery.Candidate) {}); !errors.Is(err, want) {
 		t.Fatalf("err = %v", err)
 	}
 	if native.releases != 1 {
 		t.Fatalf("releases = %d", native.releases)
+	}
+	if fallback.calls != 0 {
+		t.Fatalf("fallback calls = %d", fallback.calls)
 	}
 }
 
