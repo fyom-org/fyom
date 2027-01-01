@@ -528,6 +528,26 @@ func TestLibraryDensityRestoredFromPreferences(t *testing.T) {
 	}
 }
 
+// waitForStableLibraryCalls waits until catalog reloads, including the
+// 350ms search debounce, have stopped changing the request count.
+func waitForStableLibraryCalls(t *testing.T, tt *ui.Tester, fake *libraryPageAPI) {
+	t.Helper()
+	last := -1
+	stableSince := time.Now()
+	for i := 0; i != 1000; i++ {
+		n := fake.libraryCallCount()
+		if n != last {
+			last = n
+			stableSince = time.Now()
+		} else if n > 0 && time.Since(stableSince) >= 450*time.Millisecond {
+			return
+		}
+		tt.Frame()
+		time.Sleep(2 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for catalog requests to settle; calls=%d texts=%q", fake.libraryCallCount(), tt.Texts())
+}
+
 func TestLibraryStatusModeHidesCatalogControlsAndClearsSearch(t *testing.T) {
 	fake := &libraryPageAPI{
 		fakeAPI:     &fakeAPI{},
@@ -540,7 +560,7 @@ func TestLibraryStatusModeHidesCatalogControlsAndClearsSearch(t *testing.T) {
 	loginAs(t, tt, "alice", "secret")
 	app.router.Push("/library")
 	waitForText(t, tt, "Film One")
-	settle(tt, 20)
+	waitForStableLibraryCalls(t, tt, fake)
 
 	if !tt.HasText("Search") || !tt.HasText("Type") || !tt.HasText("Genre") || !tt.HasText("Sort") {
 		t.Fatalf("catalog controls missing before status filter; texts=%q", tt.Texts())
@@ -550,8 +570,12 @@ func TestLibraryStatusModeHidesCatalogControlsAndClearsSearch(t *testing.T) {
 	if err := tt.Focus("Search"); err != nil {
 		t.Fatalf("focus search: %v; texts=%q", err, tt.Texts())
 	}
+	catalogCallsBeforeSearch := fake.libraryCallCount()
 	tt.Type("Film")
-	waitFor(t, tt, "filtered catalog request", func() bool { return fake.libraryCallCount() >= 2 })
+	waitFor(t, tt, "filtered catalog request", func() bool {
+		return fake.libraryCallCount() > catalogCallsBeforeSearch && fake.query() == "Film"
+	})
+	waitForStableLibraryCalls(t, tt, fake)
 	catalogCallsBeforeStatus := fake.libraryCallCount()
 	clickWithScroll(t, tt, "Status")
 	waitForText(t, tt, "Watching")
