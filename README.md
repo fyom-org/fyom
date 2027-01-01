@@ -27,7 +27,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 
 - **fyom Server** — the headless catalog and resource dispatcher. It imports NFO-based libraries, manages users and playback progress, serves the Vue Web UI, and issues signed source URLs. Run `./dist/fyom` (default `--mode serve`) and open `http://your-server:27402`.
 - **fyom Desktop** — a MyGo native UI with embedded mygo-player/libmpv playback. It runs standalone by default and can also connect to remote fyom servers. An optional Vue-in-WebView shell is available with `FYOM_DESKTOP_UI=web`.
-- **fyom Mobile (Android & iOS)** — a client-only MyGo native app for browsing and playing libraries from a fyom server, with embedded libmpv playback and mobile-oriented controls.
+- **fyom Mobile (Android, Android TV & iOS)** — a client-only MyGo native app for browsing and playing libraries from a fyom server, with embedded libmpv playback. Phones use mobile-oriented controls; the same Android package opens on a television with a remote-first layout.
 
 ---
 
@@ -147,9 +147,10 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 
 - See [ROADMAP](docs/ROADMAP.md) for planned work and
   [CHANGELOG](docs/CHANGELOG.md) for shipped changes
-- Mobile clients are out: the Android and iOS apps connect to a fyom
-  server on the same network; since `v26.12.24` mobile packages are
-  client-only (no embedded server or web frontend)
+- Mobile clients are out: the Android, Android TV, and iOS apps connect
+  to a fyom server on the same network; since `v26.12.24` mobile
+  packages are client-only (no embedded server or web frontend).
+  Tagged releases attach the Android APK and AAB packages.
 
 ---
 
@@ -162,7 +163,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 - **MyGo desktop prerequisites** (Linux only): GTK 4 (`nix develop` provides it; WebKitGTK 6.0 only for the `FYOM_DESKTOP_UI=web` shell; packaged desktop builds bundle a self-contained libmpv runtime, and for source runs `task desktop:mpv-lib` downloads the pinned bundle into `.mygo/native` — otherwise playback falls back to the external player)
 - **Task** — `go install github.com/go-task/task/v3/cmd/task@latest`
 - **Nix (Optional but recommended)** — <https://nixos.org> (Use `nix develop` to get into full development environment)
-  Nix dev shell covers Linux (amd64/arm64) and Apple Silicon; on Intel Macs install Go/Bun/Node/Task directly (versions as in the macOS CI job).
+  Nix dev shell covers Linux (amd64/arm64) and Apple Silicon; on Intel Macs install Go/Bun/Node/Task directly (versions as in the CI jobs).
 
 ### Server / Headless Mode
 

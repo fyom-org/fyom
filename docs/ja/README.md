@@ -27,7 +27,7 @@
 
 - **fyom Server** —— ヘッドレスのメディアカタログとリソースディスパッチャー。NFO ベースのライブラリをインポートし、ユーザーと再生進捗を管理し、Vue Web UI を提供して、ソースアクセス用の署名付き URL を発行します。`./dist/fyom`（デフォルトは `--mode serve`）を実行し、`http://your-server:27402` を開きます。
 - **fyom Desktop** —— MyGo ネイティブ UI と mygo-player/libmpv による内蔵再生を備えます。デフォルトではスタンドアロンで動作し、リモートの fyom サーバーにも接続できます。`FYOM_DESKTOP_UI=web` により、オプションの Vue WebView シェルも利用できます。
-- **fyom Mobile（Android・iOS）** —— fyom サーバーのライブラリを閲覧・再生するクライアント専用の MyGo ネイティブアプリです。libmpv による内蔵再生とモバイル向けの操作画面を備えます。
+- **fyom Mobile（Android・Android TV・iOS）** —— fyom サーバーのライブラリを閲覧・再生するクライアント専用の MyGo ネイティブアプリです。libmpv による内蔵再生を備え、スマートフォンではモバイル向けの操作画面を使います。同じ Android パッケージはテレビではリモコン向けレイアウトで開きます。
 
 ---
 
@@ -147,9 +147,10 @@
 
 - 計画中の作業は [ROADMAP](docs/ROADMAP.md)、リリース済みの変更は
   [CHANGELOG](CHANGELOG.md) を参照してください
-- モバイルクライアントは公開済み：Android / iOS アプリが同じネットワーク上の
-  fyom サーバーへ接続します。`v26.12.24` 以降、モバイルはクライアント
-  専用パッケージです（内蔵サーバーと Web フロントエンドを含みません）
+- モバイルクライアントは公開済み：Android / Android TV / iOS アプリが同じ
+  ネットワーク上の fyom サーバーへ接続します。`v26.12.24` 以降、モバイルは
+  クライアント専用パッケージです（内蔵サーバーと Web フロントエンドを含みません）。
+  タグ付きリリースには Android の APK と AAB を添付します。
 
 ---
 
@@ -162,7 +163,7 @@
 - **MyGo デスクトップの前提条件**（Linux のみ）：GTK 4（`nix develop` で提供されます。WebKitGTK 6.0 は `FYOM_DESKTOP_UI=web` シェルのみで必要。パッケージ済みのデスクトップビルドには自己完結型の libmpv ランタイムが同梱され、ソースから実行する場合は `task desktop:mpv-lib` により固定バージョンのバンドルが `.mygo/native` にダウンロードされます —— それ以外の場合は外部プレーヤーへフォールバックします）
 - **Task** —— `go install github.com/go-task/task/v3/cmd/task@latest`
 - **Nix（任意だが推奨）** —— <https://nixos.org>（`nix develop` で完全な開発環境に入ります）
-  Nix の開発シェルは Linux（amd64/arm64）と Apple Silicon に対応しています。Intel Mac では Go/Bun/Node/Task を直接インストールしてください（バージョンは macOS の CI ジョブに準拠）。
+  Nix の開発シェルは Linux（amd64/arm64）と Apple Silicon に対応しています。Intel Mac では Go/Bun/Node/Task を直接インストールしてください（バージョンは CI ジョブに準拠）。
 
 ### サーバー / ヘッドレスモード
 

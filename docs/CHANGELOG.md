@@ -8,6 +8,8 @@ do not promise stability.
 
 ## [Unreleased]
 
+## [v27.01.02] - 2027-01-02
+
 ### Added
 - Android TV: the Android package appears on a television launcher and uses
   a remote-first layout. The D-pad walks the section rail, shelves and poster

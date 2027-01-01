@@ -27,7 +27,7 @@
 
 - **fyom Server** —— 无头媒体目录和资源调度服务。导入基于 NFO 的媒体库，管理用户与观看进度，提供 Vue Web UI，并签发源站访问 URL。运行 `./dist/fyom`（默认 `--mode serve`），然后打开 `http://your-server:27402`。
 - **fyom Desktop** —— 使用 MyGo 原生 UI，内置 mygo-player/libmpv 播放。默认独立运行，也可以连接远程 fyom 服务器；设置 `FYOM_DESKTOP_UI=web` 可切换为可选的 Vue WebView 外壳。
-- **fyom Mobile（Android 和 iOS）** —— 纯客户端 MyGo 原生应用，连接 fyom 服务器浏览和播放媒体库，内置 libmpv 播放器与移动端操作界面。
+- **fyom Mobile（Android、Android TV 和 iOS）** —— 纯客户端 MyGo 原生应用，连接 fyom 服务器浏览和播放媒体库，内置 libmpv 播放器。手机使用移动端操作界面；同一 Android 安装包可在电视上以遥控器优先布局打开。
 
 ---
 
@@ -147,9 +147,9 @@
 
 - 计划中的工作请参见 [ROADMAP](docs/ROADMAP.md)，已发布的变更请参见
   [CHANGELOG](CHANGELOG.md)
-- 移动端客户端已发布：Android 与 iOS 应用连接同一网络中的 fyom
-  服务器；自 `v26.12.24` 起移动端为纯客户端包（不含内嵌服务器和
-  Web 前端）
+- 移动端客户端已发布：Android、Android TV 与 iOS 应用连接同一网络中的
+  fyom 服务器；自 `v26.12.24` 起移动端为纯客户端包（不含内嵌服务器和
+  Web 前端）。带标签的发布会附上 Android APK 和 AAB。
 
 ---
 
@@ -162,7 +162,7 @@
 - **MyGo 桌面前置条件**（仅限 Linux）：GTK 4（`nix develop` 已提供；WebKitGTK 6.0 仅 `FYOM_DESKTOP_UI=web` 外壳需要；打包的桌面构建捆绑了自包含的 libmpv 运行时，而对于从源码运行，`task desktop:mpv-lib` 会将固定版本的捆绑包下载到 `.mygo/native` —— 否则播放将回退到外部播放器）
 - **Task** —— `go install github.com/go-task/task/v3/cmd/task@latest`
 - **Nix（可选但推荐）** —— <https://nixos.org>（使用 `nix develop` 进入完整的开发环境）
-  Nix 开发 shell 支持 Linux（amd64/arm64）和 Apple Silicon；在 Intel Mac 上请直接安装 Go/Bun/Node/Task（版本与 macOS CI 作业中一致）。
+  Nix 开发 shell 支持 Linux（amd64/arm64）和 Apple Silicon；在 Intel Mac 上请直接安装 Go/Bun/Node/Task（版本与 CI 作业中一致）。
 
 ### 服务器 / 无头模式
 
