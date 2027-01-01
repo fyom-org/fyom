@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 
 type fakeAPI struct {
 	API
+	mu            sync.Mutex
 	token         string
 	settingsSaved map[string]string
 	createdLib    *client.LibraryInput
@@ -118,11 +120,31 @@ func (f *fakeAPI) Register(ctx context.Context, username, password string) (*cli
 }
 
 func (f *fakeAPI) ListMedia(_ context.Context, p client.ListParams) (*client.MediaList, error) {
+	f.mu.Lock()
 	items := f.items
+	f.mu.Unlock()
 	if items == nil {
 		items = fakeItems()
 	}
 	return &client.MediaList{Items: items, Total: len(items), Page: p.Page, PageSize: libraryPageSize}, nil
+}
+
+func (f *fakeAPI) appendItem(item client.MediaItem) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.items = append(f.items, item)
+}
+
+func (f *fakeAPI) setActiveJobs(jobs []client.ImportJob) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.activeJobs = jobs
+}
+
+func (f *fakeAPI) activeImportPolls() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.activeJobsCalls
 }
 
 func (f *fakeAPI) ListByStatus(context.Context, string, int, int, string) (*client.MediaList, error) {
@@ -130,6 +152,8 @@ func (f *fakeAPI) ListByStatus(context.Context, string, int, int, string) (*clie
 }
 
 func (f *fakeAPI) ActiveImportJobs(context.Context) ([]client.ImportJob, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.activeJobsCalls++
 	return f.activeJobs, nil
 }

@@ -2,6 +2,7 @@ package desktopui
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 
 type libraryPageAPI struct {
 	*fakeAPI
+	mu             sync.Mutex
 	items          []client.MediaItem
 	statusItems    []client.MediaItem
 	libraries      []client.Library
@@ -26,12 +28,46 @@ type libraryPageAPI struct {
 	block          chan struct{}
 }
 
+func (f *libraryPageAPI) libraryCallCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.libraryCalls
+}
+
+func (f *libraryPageAPI) statusCallCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.statusCalls
+}
+
+func (f *libraryPageAPI) librariesCallCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.librariesCalls
+}
+
+func (f *libraryPageAPI) status() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.lastStatus
+}
+
+func (f *libraryPageAPI) query() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.lastQuery
+}
+
 func (f *libraryPageAPI) Libraries(context.Context) ([]client.Library, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.librariesCalls++
 	return f.libraries, nil
 }
 
 func (f *libraryPageAPI) ListByStatus(_ context.Context, status string, page, _ int, libraryID string) (*client.MediaList, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.statusCalls++
 	f.lastStatus = status
 	f.lastStatusPage = page
@@ -40,17 +76,23 @@ func (f *libraryPageAPI) ListByStatus(_ context.Context, status string, page, _ 
 }
 
 func (f *libraryPageAPI) ListMedia(_ context.Context, p client.ListParams) (*client.MediaList, error) {
+	f.mu.Lock()
 	f.lastLibrary = p.LibraryID
 	f.lastQuery = p.Query
+	items := f.items
+	total := f.total
+	block := f.block
 	// Dashboard's recently-added row also uses ListMedia, with a
 	// different page size. Count only the library page's requests.
-	if p.PageSize == libraryPageSize {
+	count := p.PageSize == libraryPageSize
+	if count {
 		f.libraryCalls++
-		if f.block != nil {
-			<-f.block
-		}
 	}
-	return &client.MediaList{Items: f.items, Total: f.total, Page: 1, PageSize: libraryPageSize}, nil
+	f.mu.Unlock()
+	if count && block != nil {
+		<-block
+	}
+	return &client.MediaList{Items: items, Total: total, Page: 1, PageSize: libraryPageSize}, nil
 }
 
 func TestStatusColorsMatchSharedWebPalette(t *testing.T) {
@@ -308,15 +350,15 @@ func TestLibraryRefreshesDuringAndAfterImport(t *testing.T) {
 	app.router.Push("/library")
 	waitForText(t, tt, "Initial Film")
 
-	fake.items = append(fake.items, client.MediaItem{ID: "m2", Type: "movie", Title: "Imported Film"})
+	fake.appendItem(client.MediaItem{ID: "m2", Type: "movie", Title: "Imported Film"})
 	tt.Advance(libraryImportPollInterval)
-	waitFor(t, tt, "first active import poll", func() bool { return fake.activeJobsCalls >= 1 })
+	waitFor(t, tt, "first active import poll", func() bool { return fake.activeImportPolls() >= 1 })
 	waitForText(t, tt, "Imported Film")
 
-	fake.activeJobs = nil
-	fake.items = append(fake.items, client.MediaItem{ID: "m3", Type: "movie", Title: "Final Film"})
+	fake.setActiveJobs(nil)
+	fake.appendItem(client.MediaItem{ID: "m3", Type: "movie", Title: "Final Film"})
 	tt.Advance(libraryImportPollInterval)
-	waitFor(t, tt, "final active import poll", func() bool { return fake.activeJobsCalls >= 2 })
+	waitFor(t, tt, "final active import poll", func() bool { return fake.activeImportPolls() >= 2 })
 	waitForText(t, tt, "Final Film")
 }
 
@@ -354,7 +396,7 @@ func TestLibraryFilterReloadCoalescesWhileBusy(t *testing.T) {
 	loginAs(t, tt, "alice", "secret")
 	app.router.Push("/library")
 	// Wait for the page to mount and the first request to block.
-	waitFor(t, tt, "first library request", func() bool { return fake.libraryCalls >= 1 })
+	waitFor(t, tt, "first library request", func() bool { return fake.libraryCallCount() >= 1 })
 	// Type twice inside the 350ms debounce window while the first request
 	// is still in flight; the debounce must leave one pending reload.
 	if err := tt.Focus("Search"); err == nil {
@@ -366,13 +408,13 @@ func TestLibraryFilterReloadCoalescesWhileBusy(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	close(block)
-	waitFor(t, tt, "coalesced reload", func() bool { return fake.libraryCalls >= 2 })
+	waitFor(t, tt, "coalesced reload", func() bool { return fake.libraryCallCount() >= 2 })
 	for range 30 {
 		tt.Frame()
 		time.Sleep(time.Millisecond)
 	}
-	if fake.libraryCalls != 2 {
-		t.Errorf("library calls = %d, want 2 (initial + one coalesced reload)", fake.libraryCalls)
+	if fake.libraryCallCount() != 2 {
+		t.Errorf("library calls = %d, want 2 (initial + one coalesced reload)", fake.libraryCallCount())
 	}
 }
 
@@ -395,9 +437,9 @@ func TestLibraryStatusFilterUsesByStatus(t *testing.T) {
 	if err := tt.Click("Watching"); err != nil {
 		t.Fatalf("choose status: %v", err)
 	}
-	waitFor(t, tt, "status request", func() bool { return fake.statusCalls >= 1 })
-	if fake.lastStatus != "watching" {
-		t.Errorf("status = %q, want watching", fake.lastStatus)
+	waitFor(t, tt, "status request", func() bool { return fake.statusCallCount() >= 1 })
+	if fake.status() != "watching" {
+		t.Errorf("status = %q, want watching", fake.status())
 	}
 	waitForText(t, tt, "Watching Film")
 }
@@ -426,7 +468,7 @@ func TestLibrarySelectorShownOnlyWithMultipleLibraries(t *testing.T) {
 			waitForText(t, tt, "1 items")
 			waitFor(t, tt, "library metadata", func() bool {
 				_, visible := tt.Find("All libraries")
-				return fake.librariesCalls >= 1 && visible == tc.want
+				return fake.librariesCallCount() >= 1 && visible == tc.want
 			})
 			_, hasAllLibraries := tt.Find("All libraries")
 			if hasAllLibraries != tc.want {
@@ -448,7 +490,7 @@ func TestLibraryDensitySwitchUpdatesAndPersists(t *testing.T) {
 	tt := ui.NewTester(app.View, 1000, 760)
 	loginAs(t, tt, "alice", "secret")
 	app.router.Push("/library")
-	waitFor(t, tt, "library request", func() bool { return fake.libraryCalls >= 1 })
+	waitFor(t, tt, "library request", func() bool { return fake.libraryCallCount() >= 1 })
 	waitForText(t, tt, "1 items")
 	settle(tt, 30)
 
@@ -509,15 +551,15 @@ func TestLibraryStatusModeHidesCatalogControlsAndClearsSearch(t *testing.T) {
 		t.Fatalf("focus search: %v; texts=%q", err, tt.Texts())
 	}
 	tt.Type("Film")
-	waitFor(t, tt, "filtered catalog request", func() bool { return fake.libraryCalls >= 2 })
-	catalogCallsBeforeStatus := fake.libraryCalls
+	waitFor(t, tt, "filtered catalog request", func() bool { return fake.libraryCallCount() >= 2 })
+	catalogCallsBeforeStatus := fake.libraryCallCount()
 	clickWithScroll(t, tt, "Status")
 	waitForText(t, tt, "Watching")
 	if err := tt.Click("Watching"); err != nil {
 		t.Fatalf("choose status: %v", err)
 	}
 	waitFor(t, tt, "status request", func() bool {
-		return fake.statusCalls >= 1 && fake.libraryCalls == catalogCallsBeforeStatus
+		return fake.statusCallCount() >= 1 && fake.libraryCallCount() == catalogCallsBeforeStatus
 	})
 	waitForText(t, tt, "Watching Film")
 	settle(tt, 20)
@@ -525,8 +567,8 @@ func TestLibraryStatusModeHidesCatalogControlsAndClearsSearch(t *testing.T) {
 	if tt.HasText("Search") || tt.HasText("Type") || tt.HasText("Genre") || tt.HasText("Sort") {
 		t.Errorf("catalog controls still visible in status mode; texts=%q", tt.Texts())
 	}
-	if fake.lastStatus != "watching" {
-		t.Errorf("status = %q, want watching", fake.lastStatus)
+	if fake.status() != "watching" {
+		t.Errorf("status = %q, want watching", fake.status())
 	}
 
 	// Returning to the catalog must not restore the now-hidden query.
@@ -536,11 +578,11 @@ func TestLibraryStatusModeHidesCatalogControlsAndClearsSearch(t *testing.T) {
 		t.Fatalf("clear status: %v; texts=%q", err, tt.Texts())
 	}
 	waitFor(t, tt, "catalog request after status", func() bool {
-		return fake.libraryCalls > catalogCallsBeforeStatus
+		return fake.libraryCallCount() > catalogCallsBeforeStatus
 	})
 	settle(tt, 20)
-	if fake.lastQuery != "" {
-		t.Errorf("catalog query after status = %q, want cleared", fake.lastQuery)
+	if fake.query() != "" {
+		t.Errorf("catalog query after status = %q, want cleared", fake.query())
 	}
 }
 
@@ -579,7 +621,7 @@ func TestLibraryGridCompactUsesMoreColumnsAndKeepsStatus(t *testing.T) {
 	ttComfortable := ui.NewTester(comfortable.View, 1000, 760)
 	loginAs(t, ttComfortable, "alice", "secret")
 	comfortable.router.Push("/library")
-	waitFor(t, ttComfortable, "comfortable library request", func() bool { return comfortableAPI.libraryCalls >= 1 })
+	waitFor(t, ttComfortable, "comfortable library request", func() bool { return comfortableAPI.libraryCallCount() >= 1 })
 	waitForText(t, ttComfortable, "8 items")
 	settle(ttComfortable, 30)
 	comfortableCards := visibleCards(ttComfortable)
@@ -591,7 +633,7 @@ func TestLibraryGridCompactUsesMoreColumnsAndKeepsStatus(t *testing.T) {
 	ttCompact := ui.NewTester(compact.View, 1000, 760)
 	loginAs(t, ttCompact, "alice", "secret")
 	compact.router.Push("/library")
-	waitFor(t, ttCompact, "compact library request", func() bool { return compactAPI.libraryCalls >= 1 })
+	waitFor(t, ttCompact, "compact library request", func() bool { return compactAPI.libraryCallCount() >= 1 })
 	waitForText(t, ttCompact, "8 items")
 	waitForText(t, ttCompact, "Watching")
 	settle(ttCompact, 30)
