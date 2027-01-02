@@ -372,7 +372,11 @@
                   :disabled="!ready || busy"
                   @change="setAspectRatioFromInput"
                 >
-                  <option v-for="choice in ASPECT_RATIO_CHOICES" :key="choice.value" :value="choice.value">
+                  <option
+                    v-for="choice in ASPECT_RATIO_CHOICES"
+                    :key="choice.value"
+                    :value="choice.value"
+                  >
                     {{ choice.value === 'auto' ? $t('player.aspectAuto') : choice.value }}
                   </option>
                 </select>
@@ -716,7 +720,9 @@ function hintForDecodeError(message: string): string[] {
 }
 
 function updateMediaInfo(info: MediaInfo): void {
-  mediaInfo.value = info;
+  // Liberika mutates `player.info` in place. Copy so Vue sees a new
+  // object after open, default-track picks, and manual switches.
+  mediaInfo.value = { ...info };
   duration.value = Number.isFinite(info.duration) ? info.duration : 0;
 }
 
@@ -844,6 +850,7 @@ async function initializeBrowserPlayback(autoplay = false): Promise<void> {
     if (chosenAudio && chosenAudio.id !== info.audioTrack) {
       try {
         await player.selectAudio(chosenAudio.id);
+        if (player.info) updateMediaInfo(player.info);
       } catch (err) {
         console.warn('[player] failed to apply default audio track:', err);
       }
@@ -1044,11 +1051,7 @@ function onCanvasPointerDown(event: PointerEvent): void {
   // The touch drags as a finger's gesture; a mouse only holds, as its
   // drags belong to the seek bar.
   const surface = stageInputEl.value;
-  if (
-    (event.pointerType !== 'touch' && event.pointerType !== 'mouse') ||
-    gestureStart ||
-    !surface
-  )
+  if ((event.pointerType !== 'touch' && event.pointerType !== 'mouse') || gestureStart || !surface)
     return;
   if (event.pointerType === 'mouse' && event.button !== 0) return;
   // Clear any stale suppression (e.g. a cancelled gesture fired no click).
@@ -1372,7 +1375,7 @@ async function selectAudioFromInput(event: Event): Promise<void> {
   busy.value = true;
   try {
     await browserPlayer.selectAudio(id);
-    mediaInfo.value = browserPlayer.info;
+    if (browserPlayer.info) updateMediaInfo(browserPlayer.info);
   } catch (err) {
     error.value = errorMessage(err, t('player.playbackFailed'));
   } finally {
@@ -1401,7 +1404,7 @@ async function selectSubtitleFromInput(event: Event) {
       if (id !== null && !Number.isInteger(id)) return;
       selectedExternalIndex.value = null;
       await player.selectSubtitle(id);
-      mediaInfo.value = player.info;
+      if (player.info) updateMediaInfo(player.info);
     }
   } catch (err) {
     // A failed switch can pause playback and clear the worker's active
@@ -1414,7 +1417,7 @@ async function selectSubtitleFromInput(event: Event) {
       } else {
         selectedExternalIndex.value = null;
         await player.selectSubtitle(previousId);
-        mediaInfo.value = player.info;
+        if (player.info) updateMediaInfo(player.info);
       }
       if (wasPlaying) await player.play();
       statusMessage.value = t('player.subtitleSwitchFailed');
@@ -1474,7 +1477,7 @@ async function loadExternalSubtitles(player: LiberikaPlayer): Promise<void> {
     if (embedded.id !== mediaInfo.value?.subtitleTrack) {
       try {
         await player.selectSubtitle(embedded.id);
-        mediaInfo.value = player.info;
+        if (player.info) updateMediaInfo(player.info);
       } catch (err) {
         console.warn('[player] failed to apply default embedded subtitle:', err);
       }

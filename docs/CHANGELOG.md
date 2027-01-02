@@ -43,6 +43,9 @@ do not promise stability.
   cross-compiles arm64 on the x64 runner.
 
 ### Fixed
+- Browser player: the audio and subtitle menus show the track that is
+  selected after a switch, and after the preferred default track is
+  applied on open.
 - Desktop: Profile change-password fields now show the current, new,
   and confirm labels and placeholders, matching the rest of the native
   forms.
