@@ -8,6 +8,8 @@ do not promise stability.
 
 ## [Unreleased]
 
+## [v27.01.03] - 2027-01-03
+
 ### Changed
 - Desktop: the detail page Status control and Clear button share one row
   with the status label, matching the web UI.
