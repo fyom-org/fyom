@@ -334,8 +334,8 @@ func (a *App) detailBody(b *detailBundle, expandedSeasons *ui.Signal[map[int]boo
 						Style(tapTarget()).OnClick(func() { saveStatus("none") })
 				})
 			}
-			statusSelect := func() ui.Element {
-				return a.selectNamed(statusStr, markStatusValues, func(v string) string {
+			statusSelect := func() {
+				a.selectNamed(statusStr, markStatusValues, func(v string) string {
 					if v == "" {
 						return a.T("detail.markAs")
 					}
