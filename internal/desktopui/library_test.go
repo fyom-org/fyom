@@ -1023,3 +1023,57 @@ func testLibraryLoadMoreKeepsScroll(t *testing.T, view string) {
 		t.Fatalf("load more lost the scrolled card %q; texts=%q", anchor, tt.Texts())
 	}
 }
+
+// TestLibraryOpenDoesNotReloadAfterFirstPage covers entering the library.
+// Filter watches fire once with their current values, and the search box
+// schedules a debounce. Neither should fetch again after the first page
+// is on screen, or the poster wall dims and the page flashes.
+func TestLibraryOpenDoesNotReloadAfterFirstPage(t *testing.T) {
+	items := make([]client.MediaItem, 12)
+	for i := range items {
+		items[i] = client.MediaItem{
+			ID:    fmt.Sprintf("m%02d", i+1),
+			Type:  "movie",
+			Title: fmt.Sprintf("Film %02d", i+1),
+			Year:  new(2020),
+		}
+	}
+	fake := &libraryPageAPI{fakeAPI: &fakeAPI{}, items: items, total: len(items)}
+	app := NewApp(fake, &MemoryTokenStore{})
+	tt := ui.NewTester(app.View, 1000, 700)
+	t.Cleanup(tt.Close)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/library")
+	waitForText(t, tt, "Film 01")
+	waitFor(t, tt, "library loading finished", func() bool { return !tt.HasText("Loading…") })
+	settle(tt, 8)
+	if fake.libraryCallCount() != 1 {
+		t.Fatalf("opening library made %d catalog requests, want 1", fake.libraryCallCount())
+	}
+	grid, ok := tt.AccessByRole(ui.RoleList, "library")
+	if !ok {
+		t.Fatalf("library grid not found; texts=%q", tt.Texts())
+	}
+	before := libraryGridLuma(tt, grid.Bounds)
+
+	deadline := time.Now().Add(500 * time.Millisecond)
+	minLuma := before
+	for time.Now().Before(deadline) {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+		if tt.HasText("Loading…") {
+			t.Fatalf("opening library showed Loading again; texts=%q", tt.Texts())
+		}
+		if during, found := tt.AccessByRole(ui.RoleList, "library"); found {
+			if luma := libraryGridLuma(tt, during.Bounds); luma < minLuma {
+				minLuma = luma
+			}
+		}
+	}
+	if fake.libraryCallCount() != 1 {
+		t.Fatalf("opening library reloaded; catalog requests = %d, want 1", fake.libraryCallCount())
+	}
+	if minLuma < before-8 {
+		t.Fatalf("opening library dimmed the poster wall from %.1f to %.1f", before, minLuma)
+	}
+}

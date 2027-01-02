@@ -250,12 +250,25 @@ func (a *App) libraryPage() {
 		}
 	})
 	reload()
-	ui.Watch(st.typeIx.Get, func(_, _ int) { reload() })
+	// Watch runs apply once with the current value. Those first calls
+	// are the page opening, not a filter change: reloading again would
+	// discard the first page, then the search debounce would fetch a
+	// third time and dim the poster wall after it had already appeared.
+	watchingFilters := false
+	reloadFromFilter := func() {
+		if watchingFilters {
+			reload()
+		}
+	}
+	ui.Watch(st.typeIx.Get, func(_, _ int) { reloadFromFilter() })
 	// cancel stops the pending debounced catalog reload. Status mode has
 	// no query parameter, so a late catalog timer must not fire while a
 	// status is active.
 	var cancel func()
 	ui.Watch(st.status.Get, func(status, _ string) {
+		if !watchingFilters {
+			return
+		}
 		if cancel != nil {
 			cancel()
 		}
@@ -269,10 +282,13 @@ func (a *App) libraryPage() {
 		}
 		reload()
 	})
-	ui.Watch(st.genre.Get, func(_, _ string) { reload() })
-	ui.Watch(st.sort.Get, func(_, _ string) { reload() })
-	ui.Watch(st.library.Get, func(_, _ string) { reload() })
+	ui.Watch(st.genre.Get, func(_, _ string) { reloadFromFilter() })
+	ui.Watch(st.sort.Get, func(_, _ string) { reloadFromFilter() })
+	ui.Watch(st.library.Get, func(_, _ string) { reloadFromFilter() })
 	ui.Watch(st.query.Get, func(_, _ string) {
+		if !watchingFilters {
+			return
+		}
 		if cancel != nil {
 			cancel()
 		}
@@ -282,6 +298,7 @@ func (a *App) libraryPage() {
 			}
 		})
 	})
+	watchingFilters = true
 
 	// Poll active imports only while this page is mounted. A transition
 	// back to zero active jobs triggers one final reconciliation refresh.

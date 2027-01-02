@@ -66,6 +66,8 @@ do not promise stability.
   one that appeared once when the library opened.
 - Desktop library: Load more no longer dims the poster wall and then
   restores it, which made the page flash.
+- Desktop library: opening the page no longer fetches the first page
+  again after the posters appear, which dimmed the wall and flashed.
 - Marking a movie, episode, or show as Watched now shows Watched in the
   library and detail pages. A show marks its aired episodes watched, and
   leftover progress leaves Continue Watching.
