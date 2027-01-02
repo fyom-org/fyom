@@ -59,6 +59,27 @@ func (r *MediaRepository) GetProgress(ctx context.Context, userID, mediaItemID s
 	return &wp, nil
 }
 
+// FinishProgress marks existing unfinished progress rows as finished.
+// Missing rows are left untouched: Continue Watching only lists rows that
+// already have a position.
+func (r *MediaRepository) FinishProgress(ctx context.Context, userID string, mediaItemIDs []string) error {
+	if len(mediaItemIDs) == 0 {
+		return nil
+	}
+	placeholders := make([]string, len(mediaItemIDs))
+	args := make([]interface{}, 0, len(mediaItemIDs)+2)
+	args = append(args, time.Now().UTC().Format(time.RFC3339), userID)
+	for i, id := range mediaItemIDs {
+		placeholders[i] = "?"
+		args = append(args, id)
+	}
+	_, err := r.db.ExecContext(ctx, `UPDATE watch_progress
+		SET finished = 1, updated_at = ?
+		WHERE user_id = ? AND finished = 0 AND media_item_id IN (`+strings.Join(placeholders, ",")+`)`,
+		args...)
+	return err
+}
+
 // GetContinueWatching returns media items with unfinished progress for a user.
 // allowedLibraryIDs: nil means no filter (admin), non-empty filters by m.library_id IN (...).
 // showID, when set, keeps only episodes of that show.

@@ -82,6 +82,31 @@ func TestContinueWatchingCapsAtTwentyNewestItems(t *testing.T) {
 	require.Equal(t, "movie-01", items[19].ID)
 }
 
+func TestFinishProgressRemovesContinueWatching(t *testing.T) {
+	db := setupTestDB(t)
+	ctx := context.Background()
+	repo := NewMediaRepository(db)
+
+	userRepo := NewUserRepository(db)
+	require.NoError(t, userRepo.Create(ctx, &model.User{ID: "u-1", Username: "alice", Password: "x", Role: "user"}))
+	require.NoError(t, repo.Create(ctx, &model.MediaItem{
+		ID: "movie-1", Type: "movie", Title: "A Movie", FilePath: "/movies/a.mkv",
+		ProviderID: "local", LibraryID: "lib-1", Status: "available",
+	}))
+	require.NoError(t, repo.UpsertProgress(ctx, "u-1", "movie-1", 120, 2400, false))
+
+	require.NoError(t, repo.FinishProgress(ctx, "u-1", []string{"movie-1"}))
+	progress, err := repo.GetProgress(ctx, "u-1", "movie-1")
+	require.NoError(t, err)
+	require.NotNil(t, progress)
+	require.True(t, progress.Finished)
+	require.Equal(t, 120, progress.Position)
+
+	items, err := repo.GetContinueWatching(ctx, "u-1", 20, nil, "")
+	require.NoError(t, err)
+	require.Empty(t, items)
+}
+
 func TestContinueWatchingShowIDFindsEpisodeOutsideHomeWindow(t *testing.T) {
 	db := setupTestDB(t)
 	ctx := context.Background()

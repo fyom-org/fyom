@@ -97,6 +97,15 @@ func TestGetItemsByStatusDerivedShows(t *testing.T) {
 	require.Contains(t, dropped, "show-dropped")
 }
 
+func TestExplicitShowWatchedDoesNotOverrideWatchingEpisodes(t *testing.T) {
+	ctx, repo := seedStatusCatalog(t)
+	require.NoError(t, repo.SetStatus(ctx, "u-1", "show-watching", "watched"))
+
+	got, err := repo.GetShowEffectiveStatuses(ctx, "u-1", []string{"show-watching"})
+	require.NoError(t, err)
+	require.Equal(t, "watching", got["show-watching"])
+}
+
 func TestGetShowEffectiveStatuses(t *testing.T) {
 	ctx, repo := seedStatusCatalog(t)
 

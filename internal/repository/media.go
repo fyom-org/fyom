@@ -779,6 +779,31 @@ func (r *MediaRepository) Count(ctx context.Context) (int, error) {
 	return count, err
 }
 
+// ListAiredRepresentativeEpisodeIDs returns the available representative
+// episodes of a show that have aired, matching the denominator used for
+// derived show watch status.
+func (r *MediaRepository) ListAiredRepresentativeEpisodeIDs(ctx context.Context, showID string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT e.id FROM media_items e
+		WHERE e.parent_id = ? AND e.type = 'episode' AND e.status = 'available'
+		AND `+VisibleVersionPredicate("e")+`
+		AND (e.aired IS NULL OR e.aired = '' OR substr(e.aired, 1, 10) <= date('now'))
+		ORDER BY e.id`, showID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // GetEpisodesByShowID returns all episodes for a given show, sorted by season and episode.
 func (r *MediaRepository) GetEpisodesByShowID(ctx context.Context, showID string) ([]model.MediaItem, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT id, type, title, season, episode, duration, overview, poster_path, backdrop_path, provider_id, library_id, status

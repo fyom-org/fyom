@@ -52,6 +52,9 @@ do not promise stability.
   cross-compiles arm64 on the x64 runner.
 
 ### Fixed
+- Marking a movie, episode, or show as Watched now shows Watched in the
+  library and detail pages. A show marks its aired episodes watched, and
+  leftover progress leaves Continue Watching.
 - Series detail Play resumes an in-progress episode even when that
   episode is outside the home Continue Watching window of 20 items.
 - Browser player: the audio and subtitle menus show the track that is

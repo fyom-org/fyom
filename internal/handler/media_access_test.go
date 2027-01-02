@@ -491,6 +491,114 @@ func TestMediaAccess_ContinueWatchingFiltersForbiddenLibraries(t *testing.T) {
 	}
 }
 
+func TestManualWatchedClearsWatchingAndContinue(t *testing.T) {
+	f := setupMediaAccessRouter(t)
+	ctx := context.Background()
+	mediaRepo := repository.NewMediaRepository(f.db)
+	statusRepo := repository.NewUserMediaStatusRepository(f.db)
+
+	require.NoError(t, mediaRepo.UpsertProgress(ctx, "u-normal", f.mediaAllowed, 50, 200, false))
+	require.NoError(t, statusRepo.SetStatus(ctx, "u-normal", f.mediaAllowed, "watching"))
+
+	rec := doReq(t, f.router, http.MethodPut, "/api/v1/media/"+f.mediaAllowed+"/status", f.normalToken, `{"status":"watched"}`)
+	require.Equal(t, http.StatusOK, rec.Code, "body=%s", rec.Body.String())
+
+	detail := doReq(t, f.router, http.MethodGet, "/api/v1/library/"+f.mediaAllowed, f.normalToken, "")
+	require.Equal(t, http.StatusOK, detail.Code, "body=%s", detail.Body.String())
+	var detailResp struct {
+		Data struct {
+			UserStatus string `json:"user_status"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(detail.Body.Bytes(), &detailResp))
+	assert.Equal(t, "watched", detailResp.Data.UserStatus)
+
+	progress, err := mediaRepo.GetProgress(ctx, "u-normal", f.mediaAllowed)
+	require.NoError(t, err)
+	require.NotNil(t, progress)
+	assert.True(t, progress.Finished)
+
+	cont := doReq(t, f.router, http.MethodGet, "/api/v1/library/continue", f.normalToken, "")
+	require.Equal(t, http.StatusOK, cont.Code)
+	var contResp struct {
+		Data []map[string]interface{} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(cont.Body.Bytes(), &contResp))
+	for _, item := range contResp.Data {
+		assert.NotEqual(t, f.mediaAllowed, item["id"])
+	}
+
+	require.NoError(t, mediaRepo.UpsertProgress(ctx, "u-normal", f.episodeOK, 40, 200, false))
+	require.NoError(t, statusRepo.SetStatus(ctx, "u-normal", f.episodeOK, "watching"))
+
+	before := doReq(t, f.router, http.MethodGet, "/api/v1/library/"+f.showAllowed, f.normalToken, "")
+	require.Equal(t, http.StatusOK, before.Code, "body=%s", before.Body.String())
+	var beforeResp struct {
+		Data struct {
+			UserStatus string `json:"user_status"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(before.Body.Bytes(), &beforeResp))
+	assert.Equal(t, "watching", beforeResp.Data.UserStatus)
+
+	rec = doReq(t, f.router, http.MethodPut, "/api/v1/media/"+f.showAllowed+"/status", f.normalToken, `{"status":"watched"}`)
+	require.Equal(t, http.StatusOK, rec.Code, "body=%s", rec.Body.String())
+
+	show := doReq(t, f.router, http.MethodGet, "/api/v1/library/"+f.showAllowed, f.normalToken, "")
+	require.Equal(t, http.StatusOK, show.Code, "body=%s", show.Body.String())
+	var showResp struct {
+		Data struct {
+			UserStatus string `json:"user_status"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(show.Body.Bytes(), &showResp))
+	assert.Equal(t, "watched", showResp.Data.UserStatus)
+
+	status := doReq(t, f.router, http.MethodGet, "/api/v1/media/"+f.showAllowed+"/status", f.normalToken, "")
+	require.Equal(t, http.StatusOK, status.Code)
+	var statusResp struct {
+		Data struct {
+			Status string `json:"status"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(status.Body.Bytes(), &statusResp))
+	assert.Equal(t, "watched", statusResp.Data.Status)
+
+	epStatus, err := statusRepo.GetStatus(ctx, "u-normal", f.episodeOK)
+	require.NoError(t, err)
+	assert.Equal(t, "watched", epStatus)
+
+	epProgress, err := mediaRepo.GetProgress(ctx, "u-normal", f.episodeOK)
+	require.NoError(t, err)
+	require.NotNil(t, epProgress)
+	assert.True(t, epProgress.Finished)
+
+	watched := doReq(t, f.router, http.MethodGet, "/api/v1/library/by-status?status=watched", f.normalToken, "")
+	require.Equal(t, http.StatusOK, watched.Code, "body=%s", watched.Body.String())
+	var watchedResp struct {
+		Data struct {
+			Items []map[string]interface{} `json:"items"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(watched.Body.Bytes(), &watchedResp))
+	ids := map[string]bool{}
+	for _, item := range watchedResp.Data.Items {
+		if id, ok := item["id"].(string); ok {
+			ids[id] = true
+		}
+	}
+	assert.True(t, ids[f.showAllowed])
+	assert.True(t, ids[f.mediaAllowed])
+
+	showCont := doReq(t, f.router, http.MethodGet, "/api/v1/library/continue?show_id="+f.showAllowed, f.normalToken, "")
+	require.Equal(t, http.StatusOK, showCont.Code)
+	var showContResp struct {
+		Data []map[string]interface{} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(showCont.Body.Bytes(), &showContResp))
+	assert.Empty(t, showContResp.Data)
+}
+
 func TestContinueWatchingLimitAndShowID(t *testing.T) {
 	f := setupMediaAccessRouter(t)
 	ctx := context.Background()

@@ -749,8 +749,7 @@ func (h *MediaHandler) Get(w http.ResponseWriter, r *http.Request) {
 	result.Versions = versions
 
 	if userIDStr, ok := middleware.GetUserID(r).(string); ok && userIDStr != "" {
-		status, _ := h.statusRepo.GetStatus(r.Context(), userIDStr, h.canonicalVersionID(r.Context(), item))
-		result.UserStatus = status
+		result.UserStatus = h.effectiveUserStatus(r.Context(), userIDStr, item)
 	}
 
 	response.Success(w, result)
@@ -1083,9 +1082,54 @@ func (h *MediaHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.Status == "watched" {
+		if err := h.markWatched(r.Context(), userIDStr, item, id); err != nil {
+			h.logger.Error("failed to mark watched", "media_id", id, "user_id", userIDStr, "err", err)
+			response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
+			return
+		}
+	}
+
 	response.Success(w, map[string]interface{}{
 		"status": req.Status,
 	})
+}
+
+// markWatched finishes leftover progress and, for a show, marks every
+// aired representative episode watched so derived show status matches
+// the manual Watched choice.
+func (h *MediaHandler) markWatched(ctx context.Context, userID string, item *model.MediaItem, canonicalID string) error {
+	ids := []string{canonicalID}
+	if item.Type == "show" {
+		episodeIDs, err := h.repo.ListAiredRepresentativeEpisodeIDs(ctx, item.ID)
+		if err != nil {
+			return err
+		}
+		for _, episodeID := range episodeIDs {
+			if err := h.statusRepo.SetStatus(ctx, userID, episodeID, "watched"); err != nil {
+				return err
+			}
+		}
+		ids = append(ids, episodeIDs...)
+	}
+	return h.repo.FinishProgress(ctx, userID, ids)
+}
+
+// effectiveUserStatus returns the status clients should display.
+// Shows use the same derived status as library listings.
+func (h *MediaHandler) effectiveUserStatus(ctx context.Context, userID string, item *model.MediaItem) string {
+	if item != nil && item.Type == "show" {
+		derived, err := h.statusRepo.GetShowEffectiveStatuses(ctx, userID, []string{item.ID})
+		if err != nil {
+			h.logger.Error("failed to derive show status", "media_id", item.ID, "user_id", userID, "err", err)
+		} else if status, ok := derived[item.ID]; ok {
+			return status
+		} else {
+			return "none"
+		}
+	}
+	status, _ := h.statusRepo.GetStatus(ctx, userID, h.canonicalVersionID(ctx, item))
+	return status
 }
 
 // GetStatus returns the user's media status for an item.
@@ -1097,19 +1141,12 @@ func (h *MediaHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id = h.canonicalVersionID(r.Context(), item)
-
 	userIDStr, ok := getAuthenticatedUserID(w, r)
 	if !ok {
 		return
 	}
 
-	status, err := h.statusRepo.GetStatus(r.Context(), userIDStr, id)
-	if err != nil {
-		h.logger.Error("failed to get status", "media_id", id, "user_id", userIDStr, "err", err)
-		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
-		return
-	}
+	status := h.effectiveUserStatus(r.Context(), userIDStr, item)
 
 	response.Success(w, map[string]interface{}{
 		"status": status,
