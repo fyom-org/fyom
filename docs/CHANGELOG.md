@@ -12,6 +12,10 @@ do not promise stability.
 - The Nix dev shell keeps the tools the Taskfile and CI invoke, and drops
   unused packages such as CMake, Ninja, libclang, dbmate, and a global
   TypeScript install.
+- Nix flake inputs are refreshed. Playwright is pinned to 1.65.2 to match
+  nixpkgs `playwright-driver`.
+- Frontend packages are updated, including Vue 3.5.49, vue-i18n 11.7.4,
+  vue-router 5.7.7, Pinia 4.1.1, and Vite 8.4.6.
 - `/api/v1/library/continue` accepts optional `limit` (1–100, default 20)
   and `show_id`. Home Continue Watching still shows the 20 newest items.
 - The sidebar no longer shows the signed-in username or a Sign out
