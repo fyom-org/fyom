@@ -144,6 +144,8 @@
     "preferences": "設定",
     "defaultExpandSeasons": "シーズンを既定で展開",
     "defaultExpandSeasonsHint": "有効にすると、TV ショーページのすべてのシーズングループが既定で展開されます。",
+    "showCast": "キャストを表示",
+    "showCastHint": "有効にすると、メディア詳細ページにキャストを表示します。この設定はこの端末に保存されます。",
     "interfaceLanguage": "インターフェース言語",
     "interfaceLanguageHint": "メニュー・ボタン・メッセージの言語を選択します。サインイン中は選択が保存され、デバイス間で同期します。",
     "libraryView": "ライブラリの表示形式",

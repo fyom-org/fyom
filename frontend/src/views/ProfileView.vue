@@ -70,6 +70,26 @@
         </label>
       </div>
 
+      <div class="pref-row">
+        <div>
+          <span class="pref-label">{{ $t('profile.showCast') }}</span>
+          <p class="hint">
+            {{ $t('profile.showCastHint') }}
+          </p>
+        </div>
+
+        <label class="toggle">
+          <input
+            :checked="showCast"
+            type="checkbox"
+            data-pref="show-cast"
+            :disabled="prefSaving"
+            @change="saveShowCastPref"
+          />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
       <div class="pref-row language-pref">
         <div>
           <span class="pref-label">{{ $t('profile.interfaceLanguage') }}</span>
@@ -353,6 +373,7 @@ import { getSafeApiErrorMessage, isUnauthorizedOrForbidden } from '@/lib/api/err
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import { useLibraryDensity } from '@/composables/useLibraryDensity';
 import { useLibraryView } from '@/composables/useLibraryView';
+import { useShowCast } from '@/composables/useShowCast';
 
 type PasswordField = 'oldPassword' | 'newPassword' | 'confirmPassword';
 
@@ -364,6 +385,7 @@ const userStore = useUserStore();
 const { t } = useI18n();
 const { density, setDensity } = useLibraryDensity();
 const { view, setView } = useLibraryView();
+const { showCast, setShowCast } = useShowCast();
 
 const loading = ref(false);
 const loadError = ref('');
@@ -430,6 +452,20 @@ function saveSeasonsPref(): void {
   try {
     window.localStorage.setItem(SEASONS_COLLAPSED_KEY, seasonsExpanded.value ? 'false' : 'true');
 
+    prefMessage.value = t('profile.preferenceSaved');
+  } catch {
+    prefMessage.value = t('profile.preferenceSaveFailed');
+  } finally {
+    prefSaving.value = false;
+  }
+}
+
+function saveShowCastPref(event: Event): void {
+  prefSaving.value = true;
+  prefMessage.value = '';
+
+  try {
+    setShowCast((event.target as HTMLInputElement).checked);
     prefMessage.value = t('profile.preferenceSaved');
   } catch {
     prefMessage.value = t('profile.preferenceSaveFailed');

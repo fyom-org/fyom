@@ -281,7 +281,7 @@
         </div>
       </section>
 
-      <section v-if="visibleActors.length > 0" class="cast-section">
+      <section v-if="showCast && visibleActors.length > 0" class="cast-section">
         <div class="section-header">
           <h3 class="section-subtitle">{{ $t('library.cast') }}</h3>
         </div>
@@ -417,9 +417,11 @@ import { resolveResourceUrl } from '@/lib/runtime/resource';
 import { isDesktopMode } from '@/lib/runtime/env';
 import { probeCodecSupport } from '@/lib/player/codecSupport';
 import { useLocaleFormat } from '@/composables/useLocaleFormat';
+import { useShowCast } from '@/composables/useShowCast';
 import { useUserStore } from '@/stores/user';
 
 const userStore = useUserStore();
+const { showCast } = useShowCast();
 
 interface CastMember {
   name: string;

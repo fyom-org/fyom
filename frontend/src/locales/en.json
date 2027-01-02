@@ -144,6 +144,8 @@
     "preferences": "Preferences",
     "defaultExpandSeasons": "Default expand seasons",
     "defaultExpandSeasonsHint": "When enabled, all season groups in TV show pages are expanded by default.",
+    "showCast": "Show cast",
+    "showCastHint": "When enabled, media detail pages show the cast. This stays on this device.",
     "interfaceLanguage": "Interface language",
     "interfaceLanguageHint": "Choose the language for menus, buttons, and messages. Your choice is saved and syncs across devices when you sign in.",
     "libraryView": "Library view",

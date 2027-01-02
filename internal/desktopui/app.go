@@ -133,6 +133,7 @@ type App struct {
 	libraryDensity  *ui.Signal[string]
 	libraryView     *ui.Signal[string]
 	seasonsExpanded *ui.Signal[bool]
+	showCast        *ui.Signal[bool]
 	user            *ui.Signal[*client.User]
 	booted          *ui.Signal[bool]
 	system          *ui.Signal[*client.SystemStatus]
@@ -166,6 +167,7 @@ func NewApp(api API, store TokenStore) *App {
 		libraryDensity:  ui.NewSignal(normalizeLibraryDensity(prefs.Load().LibraryDensity)),
 		libraryView:     ui.NewSignal(normalizeLibraryView(prefs.Load().LibraryView)),
 		seasonsExpanded: ui.NewSignal(!prefs.Load().SeasonsCollapsed),
+		showCast:        ui.NewSignal(!prefs.Load().CastHidden),
 		user:            ui.NewSignal[*client.User](nil),
 		booted:          ui.NewSignal(false),
 		system:          ui.NewSignal[*client.SystemStatus](nil),
@@ -198,6 +200,7 @@ func (a *App) SetPreferencesStore(store PreferencesStore) {
 	a.libraryDensity.Set(normalizeLibraryDensity(store.Load().LibraryDensity))
 	a.libraryView.Set(normalizeLibraryView(store.Load().LibraryView))
 	a.seasonsExpanded.Set(!store.Load().SeasonsCollapsed)
+	a.showCast.Set(!store.Load().CastHidden)
 }
 
 // LibraryDensity returns the persisted media-grid density.
@@ -266,6 +269,27 @@ func (a *App) saveSeasonsExpanded(expanded bool) {
 	}
 	prefs := a.prefs.Load()
 	prefs.SeasonsCollapsed = !expanded
+	_ = a.prefs.Save(prefs)
+}
+
+// ShowCast reports whether media detail pages show the cast list.
+func (a *App) ShowCast() bool { return a.showCast.Peek() }
+
+// setShowCast updates cast visibility on detail pages and saves it.
+func (a *App) setShowCast(show bool) {
+	if a.showCast.Peek() == show {
+		return
+	}
+	a.showCast.Set(show)
+	a.saveShowCast(show)
+}
+
+func (a *App) saveShowCast(show bool) {
+	if a.prefs == nil {
+		return
+	}
+	prefs := a.prefs.Load()
+	prefs.CastHidden = !show
 	_ = a.prefs.Save(prefs)
 }
 

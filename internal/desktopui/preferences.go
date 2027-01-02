@@ -21,6 +21,7 @@ type LibraryPreferences struct {
 	LibraryDensity   string `json:"library_density,omitempty"`
 	LibraryView      string `json:"library_view,omitempty"`
 	SeasonsCollapsed bool   `json:"seasons_collapsed,omitempty"`
+	CastHidden       bool   `json:"cast_hidden,omitempty"`
 }
 
 // PreferencesStore persists native UI preferences.

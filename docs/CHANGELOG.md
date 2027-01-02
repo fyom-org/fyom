@@ -23,6 +23,9 @@ do not promise stability.
 - Library: a list view alongside the poster grid. Profile now has a
   Grid/List control on both the desktop app and the web UI; the choice
   stays on this device.
+- Profile: a **Show cast** control on both the desktop app and the web
+  UI. Turning it off hides the cast list on media detail pages; the
+  choice stays on this device.
 - Release: Windows ARM64 server and desktop zips
   (`fyom-server-VERSION-windows-arm64.zip`,
   `fyom-desktop-VERSION-windows-arm64.zip`). The Windows CI job

@@ -137,6 +137,17 @@ func (a *App) profilePage() {
 			})
 			ui.Checkbox(seasonsOn, a.T("profile.defaultExpandSeasons")).Label("Default expand seasons")
 			ui.Text(func() string { return a.T("profile.defaultExpandSeasonsHint") }).Style(smallMuted)
+			castOn := ui.NewSignal(a.showCast.Get())
+			ui.Watch(a.showCast.Get, func(on, _ bool) {
+				if castOn.Peek() != on {
+					castOn.Set(on)
+				}
+			})
+			ui.Watch(castOn.Get, func(on, _ bool) {
+				a.setShowCast(on)
+			})
+			ui.Checkbox(castOn, a.T("profile.showCast")).Label("Show cast")
+			ui.Text(func() string { return a.T("profile.showCastHint") }).Style(smallMuted)
 			densityIndex := func(density string) int {
 				if density == libraryDensityCompact {
 					return 1

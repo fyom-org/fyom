@@ -305,7 +305,7 @@ func (a *App) detailBody(b *detailBundle, expandedSeasons *ui.Signal[map[int]boo
 		if item.Type == "show" {
 			a.episodeList(b.eps, expandedSeasons)
 		}
-		if len(item.Actors) != 0 {
+		if a.showCast.Get() && len(item.Actors) != 0 {
 			ui.Text(func() string { return a.T("detail.cast") }).Style(sectionStyle)
 			castRow := s.Of(s.Gap(16), s.Wrap(true))
 			if a.tv {

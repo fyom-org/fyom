@@ -144,6 +144,8 @@
     "preferences": "偏好设置",
     "defaultExpandSeasons": "默认展开剧集",
     "defaultExpandSeasonsHint": "启用后，电视剧页面中的所有季分组默认展开。",
+    "showCast": "显示演员",
+    "showCastHint": "启用后，媒体详情页显示演员列表。此设置保存在本机。",
     "interfaceLanguage": "界面语言",
     "interfaceLanguageHint": "选择菜单、按钮和消息的语言。登录后你的选择会保存并跨设备同步。",
     "libraryView": "媒体库视图",
