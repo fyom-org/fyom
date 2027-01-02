@@ -18,8 +18,9 @@ const (
 // launches. They live in their own small file because desktop-specific
 // player settings and server credentials have separate stores.
 type LibraryPreferences struct {
-	LibraryDensity string `json:"library_density,omitempty"`
-	LibraryView    string `json:"library_view,omitempty"`
+	LibraryDensity   string `json:"library_density,omitempty"`
+	LibraryView      string `json:"library_view,omitempty"`
+	SeasonsCollapsed bool   `json:"seasons_collapsed,omitempty"`
 }
 
 // PreferencesStore persists native UI preferences.

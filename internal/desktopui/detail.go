@@ -130,18 +130,19 @@ func (a *App) detailPage(id string) {
 	})
 	// No page padding: the hero bleeds to the content edges and the
 	// body column carries its own padding (see detailBody).
+	expandedSeasons := ui.NewSignalFunc(map[int]bool{}, nil)
 	ui.ScrollView().Style(s.Grow(1)).Children(func() {
 		ui.Errored(a.errorBox(), func() {
 			ui.Loading(a.loadingBox(), func() {
 				ui.Dynamic(func() {
-					a.detailBody(bundle.Get())
+					a.detailBody(bundle.Get(), expandedSeasons)
 				})
 			})
 		})
 	})
 }
 
-func (a *App) detailBody(b *detailBundle) {
+func (a *App) detailBody(b *detailBundle, expandedSeasons *ui.Signal[map[int]bool]) {
 	if b == nil || b.item == nil {
 		ui.Text(func() string { return a.T("common.loading") }).Style(muted)
 		return
@@ -302,7 +303,7 @@ func (a *App) detailBody(b *detailBundle) {
 			})
 		}
 		if item.Type == "show" {
-			a.episodeList(b.eps)
+			a.episodeList(b.eps, expandedSeasons)
 		}
 		if len(item.Actors) != 0 {
 			ui.Text(func() string { return a.T("detail.cast") }).Style(sectionStyle)
@@ -434,36 +435,92 @@ func isAbsoluteURL(u string) bool {
 	return strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")
 }
 
-func (a *App) episodeList(eps []client.MediaItem) {
+type seasonGroup struct {
+	season   int
+	episodes []client.MediaItem
+}
+
+func groupEpisodesBySeason(eps []client.MediaItem) []seasonGroup {
+	sorted := sortEpisodesByNumber(eps)
+	groups := make([]seasonGroup, 0)
+	for _, ep := range sorted {
+		season := episodeSeason(ep)
+		if n := len(groups); n == 0 || groups[n-1].season != season {
+			groups = append(groups, seasonGroup{season: season})
+		}
+		groups[len(groups)-1].episodes = append(groups[len(groups)-1].episodes, ep)
+	}
+	return groups
+}
+
+func (a *App) seasonTitle(season int) string {
+	if season == 0 {
+		return a.T("detail.specials")
+	}
+	return a.T("detail.season", "n", season)
+}
+
+func (a *App) seasonExpanded(season int, expanded *ui.Signal[map[int]bool]) bool {
+	if expanded != nil {
+		if v, ok := expanded.Get()[season]; ok {
+			return v
+		}
+	}
+	return a.seasonsExpanded.Get()
+}
+
+func (a *App) toggleSeason(season int, expanded *ui.Signal[map[int]bool]) {
+	next := map[int]bool{}
+	for k, v := range expanded.Peek() {
+		next[k] = v
+	}
+	next[season] = !a.seasonExpanded(season, expanded)
+	expanded.Set(next)
+}
+
+func (a *App) episodeList(eps []client.MediaItem, expanded *ui.Signal[map[int]bool]) {
 	ui.Text(func() string { return a.T("detail.episodes") }).Style(sectionStyle)
 	if len(eps) == 0 {
 		ui.Text(func() string { return a.T("detail.noEpisodes") }).Style(muted)
 		return
 	}
-	if a.tv {
-		a.tvEpisodes(eps)
-		return
-	}
-	for i := range eps {
-		ep := eps[i]
-		label := "Play " + ep.Title
-		ui.Row().Style(s.Gap(14), s.Align(s.Center), s.Padding(6, 0)).Children(func() {
-			a.posterView(ep.Poster(), 240, 54, 80)
-			ui.Column().Style(s.Grow(1), s.Gap(2), s.MinWidth(0)).Children(func() {
-				title := ep.Title
-				if ep.Season != nil && ep.Episode != nil {
-					title = fmt.Sprintf("S%d E%d · %s", *ep.Season, *ep.Episode, title)
-				}
-				ui.Text(title).Style(s.FontWeight(s.Bold), s.MaxLines(1))
-				ui.Text(a.metaLine(&ep)).Style(smallMuted)
-				dur := 0
-				if ep.Duration != nil {
-					dur = *ep.Duration * 60
-				}
-				_ = dur
-			})
-			ui.Button(func() string { return a.T("player.play") }).Label(label).
-				Style(tapTarget()).OnClick(func() { a.openMedia(ep.ID) })
+	for _, group := range groupEpisodesBySeason(eps) {
+		g := group
+		title := a.seasonTitle(g.season)
+		ui.Button(func() string {
+			mark := "▸"
+			if a.seasonExpanded(g.season, expanded) {
+				mark = "▾"
+			}
+			return mark + "  " + a.seasonTitle(g.season) + "  ·  " + a.T("detail.episodeCount", "count", len(g.episodes))
+		}).Label("Toggle "+title).Style(s.Width(s.Fill), tapTarget()).OnClick(func() {
+			a.toggleSeason(g.season, expanded)
+		})
+		ui.Show(func() bool { return a.seasonExpanded(g.season, expanded) }, func() {
+			if a.tv {
+				a.tvEpisodes(g.episodes)
+				return
+			}
+			for i := range g.episodes {
+				a.episodeRow(g.episodes[i])
+			}
 		})
 	}
+}
+
+func (a *App) episodeRow(ep client.MediaItem) {
+	label := "Play " + ep.Title
+	ui.Row().Style(s.Gap(14), s.Align(s.Center), s.Padding(6, 0)).Children(func() {
+		a.posterView(ep.Poster(), 240, 54, 80)
+		ui.Column().Style(s.Grow(1), s.Gap(2), s.MinWidth(0)).Children(func() {
+			title := ep.Title
+			if ep.Season != nil && ep.Episode != nil {
+				title = fmt.Sprintf("S%d E%d · %s", *ep.Season, *ep.Episode, title)
+			}
+			ui.Text(title).Style(s.FontWeight(s.Bold), s.MaxLines(1))
+			ui.Text(a.metaLine(&ep)).Style(smallMuted)
+		})
+		ui.Button(func() string { return a.T("player.play") }).Label(label).
+			Style(tapTarget()).OnClick(func() { a.openMedia(ep.ID) })
+	})
 }

@@ -14,7 +14,7 @@ func TestFilePreferencesStoreRoundTrip(t *testing.T) {
 		t.Fatalf("empty store = %+v, want zero value", got)
 	}
 
-	want := LibraryPreferences{LibraryDensity: libraryDensityCompact, LibraryView: libraryViewList}
+	want := LibraryPreferences{LibraryDensity: libraryDensityCompact, LibraryView: libraryViewList, SeasonsCollapsed: true}
 	if err := store.Save(want); err != nil {
 		t.Fatal(err)
 	}

@@ -126,6 +126,17 @@ func (a *App) profilePage() {
 				ui.Text(func() string { return a.T("profile.language") }).Style(fieldLbl)
 				a.selectNamed(lang, SupportedLocales, localeName).Label("Language").Style(s.Width(180), tapTarget())
 			})
+			seasonsOn := ui.NewSignal(a.seasonsExpanded.Get())
+			ui.Watch(a.seasonsExpanded.Get, func(on, _ bool) {
+				if seasonsOn.Peek() != on {
+					seasonsOn.Set(on)
+				}
+			})
+			ui.Watch(seasonsOn.Get, func(on, _ bool) {
+				a.setSeasonsExpanded(on)
+			})
+			ui.Checkbox(seasonsOn, a.T("profile.defaultExpandSeasons")).Label("Default expand seasons")
+			ui.Text(func() string { return a.T("profile.defaultExpandSeasonsHint") }).Style(smallMuted)
 			densityIndex := func(density string) int {
 				if density == libraryDensityCompact {
 					return 1

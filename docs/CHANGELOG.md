@@ -14,6 +14,9 @@ do not promise stability.
   or compact grid.
 
 ### Added
+- Native UI: TV show pages group episodes by season and can expand or
+  collapse each group. Profile has the same **Default expand seasons**
+  control as the web UI; the choice stays on this device.
 - Library: a list view alongside the poster grid. Profile now has a
   Grid/List control on both the desktop app and the web UI; the choice
   stays on this device.

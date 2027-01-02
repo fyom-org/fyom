@@ -132,6 +132,7 @@ type App struct {
 	locale          *ui.Signal[string]
 	libraryDensity  *ui.Signal[string]
 	libraryView     *ui.Signal[string]
+	seasonsExpanded *ui.Signal[bool]
 	user            *ui.Signal[*client.User]
 	booted          *ui.Signal[bool]
 	system          *ui.Signal[*client.SystemStatus]
@@ -155,27 +156,28 @@ func NewApp(api API, store TokenStore) *App {
 	}
 	prefs := &MemoryPreferencesStore{}
 	return &App{
-		api:            api,
-		store:          store,
-		prefs:          prefs,
-		tokenKey:       LocalServerID,
-		router:         ui.NewRouter("/"),
-		images:         newImageCache(),
-		locale:         ui.NewSignal("en"),
-		libraryDensity: ui.NewSignal(normalizeLibraryDensity(prefs.Load().LibraryDensity)),
-		libraryView:    ui.NewSignal(normalizeLibraryView(prefs.Load().LibraryView)),
-		user:           ui.NewSignal[*client.User](nil),
-		booted:         ui.NewSignal(false),
-		system:         ui.NewSignal[*client.SystemStatus](nil),
-		authMode:       ui.NewSignal("login"),
-		authNotice:     ui.NewSignal(""),
-		authExpired:    ui.NewSignal(""),
-		authUser:       ui.NewSignal(""),
-		oidc:           ui.NewSignal[*client.OIDCConfig](nil),
-		oidcWaiting:    ui.NewSignal(false),
-		fullscreenSig:  ui.NewSignal(false),
-		connErr:        ui.NewSignal(""),
-		screen:         defaultScreenOps(),
+		api:             api,
+		store:           store,
+		prefs:           prefs,
+		tokenKey:        LocalServerID,
+		router:          ui.NewRouter("/"),
+		images:          newImageCache(),
+		locale:          ui.NewSignal("en"),
+		libraryDensity:  ui.NewSignal(normalizeLibraryDensity(prefs.Load().LibraryDensity)),
+		libraryView:     ui.NewSignal(normalizeLibraryView(prefs.Load().LibraryView)),
+		seasonsExpanded: ui.NewSignal(!prefs.Load().SeasonsCollapsed),
+		user:            ui.NewSignal[*client.User](nil),
+		booted:          ui.NewSignal(false),
+		system:          ui.NewSignal[*client.SystemStatus](nil),
+		authMode:        ui.NewSignal("login"),
+		authNotice:      ui.NewSignal(""),
+		authExpired:     ui.NewSignal(""),
+		authUser:        ui.NewSignal(""),
+		oidc:            ui.NewSignal[*client.OIDCConfig](nil),
+		oidcWaiting:     ui.NewSignal(false),
+		fullscreenSig:   ui.NewSignal(false),
+		connErr:         ui.NewSignal(""),
+		screen:          defaultScreenOps(),
 		writeClipboard: func(text string) error {
 			mygo.Clipboard.WriteText(text)
 			return nil
@@ -195,6 +197,7 @@ func (a *App) SetPreferencesStore(store PreferencesStore) {
 	a.prefs = store
 	a.libraryDensity.Set(normalizeLibraryDensity(store.Load().LibraryDensity))
 	a.libraryView.Set(normalizeLibraryView(store.Load().LibraryView))
+	a.seasonsExpanded.Set(!store.Load().SeasonsCollapsed)
 }
 
 // LibraryDensity returns the persisted media-grid density.
@@ -241,6 +244,28 @@ func (a *App) saveLibraryView(view string) {
 	}
 	prefs := a.prefs.Load()
 	prefs.LibraryView = view
+	_ = a.prefs.Save(prefs)
+}
+
+// SeasonsExpanded reports whether TV show pages expand every season
+// by default.
+func (a *App) SeasonsExpanded() bool { return a.seasonsExpanded.Peek() }
+
+// setSeasonsExpanded updates the default season expansion and saves it.
+func (a *App) setSeasonsExpanded(expanded bool) {
+	if a.seasonsExpanded.Peek() == expanded {
+		return
+	}
+	a.seasonsExpanded.Set(expanded)
+	a.saveSeasonsExpanded(expanded)
+}
+
+func (a *App) saveSeasonsExpanded(expanded bool) {
+	if a.prefs == nil {
+		return
+	}
+	prefs := a.prefs.Load()
+	prefs.SeasonsCollapsed = !expanded
 	_ = a.prefs.Save(prefs)
 }
 
