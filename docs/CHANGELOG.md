@@ -21,8 +21,13 @@ do not promise stability.
   or compact grid.
 - Embedded playback uses `mygo-player` v0.9.7, matching MyGo
   v1.0.0-beta.20.
+- Browser playback uses upstream `@aimessoft/liberika-web` 0.4.0
+  instead of the fyom-org fork. Pitch-preserving trick-play stays in
+  the upstream package.
 
 ### Added
+- Browser player: the subtitle menu lists playable embedded SubRip,
+  WebVTT and PGS tracks, not only ASS/SSA.
 - Native UI: TV show pages group episodes by season and can expand or
   collapse each group. Profile has the same **Default expand seasons**
   control as the web UI; the choice stays on this device.

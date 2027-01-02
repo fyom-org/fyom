@@ -68,7 +68,7 @@ backup 専用の `--backup-path`（必須）。`serve` サブコマンドは**�
 | HTTP フレームワーク | Chi v5                              | 軽量、標準ライブラリ互換、合成可能     |
 | フロントエンド       | Vue 3 + Vite 8 + TypeScript         | 軽量、優れた DX、埋め込みが容易           |
 | デスクトップシェル  | MyGo v1.0.0-beta.13（純 Go、cgo なし） | デフォルトでネイティブ UI（`internal/desktopui`）。`FYOM_DESKTOP_UI=web` の場合はシステム WebView + `mygo://` プロトコルによる Vue シェル。ウィンドウ/トレイ |
-| ページ内プレーヤー | `@fyom-org/liberika-web`（liberika の fyom-org フォーク） | FFmpeg WASM のデマックス + WebCodecs のデコード。ワーカー内の SoundTouch によるテンポ変更で、トリックプレイ時も音程を維持 |
+| ページ内プレーヤー | `@aimessoft/liberika-web` | FFmpeg WASM のデマックス + WebCodecs のデコード。ワーカー内の SoundTouch によるテンポ変更で、トリックプレイ時も音程を維持 |
 | データベース       | SQLite（modernc.org/sqlite 経由）       | ゼロ設定、ファイルベース、CGO 依存なし     |
 | マイグレーション     | 埋め込み SQL ランナー（`migrations/`） | `0001`–`0029`、外部ツール不要   |
 | 設定         | Koanf（デフォルト < YAML < 環境変数 < フラグ） | 複数ソース、構造体マッピング。§9 を参照           |

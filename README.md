@@ -89,7 +89,7 @@ The result? A beautiful, snappy library interface that lets you decide **what to
 - Multiple versions of the same movie (Jellyfin-style) with a version picker on detail/play pages
 
 **Playback**
-- Liberika (WASM) in-browser player: raw MKV via FFmpeg WASM demux + WebCodecs decode, ASS subtitles/fonts via libass (serve/browser modes); pitch-preserving trick-play rates via SoundTouch tempo in the worker (`@fyom-org/liberika-web`, the fyom-org fork build of liberika)
+- Liberika (WASM) in-browser player: raw MKV via FFmpeg WASM demux + WebCodecs decode, embedded ASS/SSA, SubRip, WebVTT and PGS subtitles plus attached fonts via libass (serve/browser modes); pitch-preserving trick-play rates via SoundTouch tempo in the worker (`@aimessoft/liberika-web`)
 - Episode binge flow: player auto-advances to the next episode on end, with prev/next episode buttons in both the player controls and the episode detail page
 - Touch gestures on the player canvas: a horizontal swipe seeks (preview while dragging, committed on release), left-half vertical swipe adjusts brightness (dimming overlay), right-half adjusts volume, long-press temporarily boosts playback speed; fullscreen on handhelds hides the system bars, locks landscape, runs the video under the cutout and carries over to the next episode
 - Mouse wheel or touchpad scrolling over the desktop player adjusts the volume

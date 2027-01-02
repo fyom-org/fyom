@@ -60,7 +60,7 @@ fyom 是一个**媒体目录与资源分发器**，而不是媒体服务器：�
 | HTTP 框架 | Chi v5                              | 轻量，兼容标准库，可组合     |
 | 前端       | Vue 3 + Vite 8 + TypeScript         | 轻量，开发体验优秀，易于内嵌           |
 | 桌面外壳  | MyGo v1.0.0-beta.13（纯 Go，无 cgo） | 默认原生 UI（`internal/desktopui`）；当 `FYOM_DESKTOP_UI=web` 时通过系统 WebView + `mygo://` 协议使用 Vue 外壳；窗口/托盘 |
-| 页内播放器 | `@fyom-org/liberika-web`（fyom-org 对 liberika 的 fork） | FFmpeg WASM 解封装 + WebCodecs 解码；worker 中的 SoundTouch 变速可在技巧播放速率下保持音高 |
+| 页内播放器 | `@aimessoft/liberika-web` | FFmpeg WASM 解封装 + WebCodecs 解码；worker 中的 SoundTouch 变速可在技巧播放速率下保持音高 |
 | 数据库       | SQLite，经由 modernc.org/sqlite       | 零配置，基于文件，无 CGO 依赖     |
 | 迁移     | 内嵌的 SQL 运行器（`migrations/`） | `0001`–`0029`，无需外部工具   |
 | 配置         | Koanf（默认值 < YAML < 环境变量 < 标志） | 多来源，映射到结构体；见 §9           |

@@ -469,7 +469,7 @@ import type {
   Player as LiberikaPlayer,
   PlayerStats,
   Track,
-} from '@fyom-org/liberika-web';
+} from '@aimessoft/liberika-web';
 import {
   getApiErrorMessage,
   getEpisodes,
@@ -484,6 +484,7 @@ import type { ExternalSubtitle, MediaItem } from '@/api/library';
 import { defaultVersionID, findAdjacentEpisodes } from '@/lib/episodeNavigation';
 import { absoluteResourceUrl, resolveResourceUrl } from '@/lib/runtime/resource';
 import {
+  isPlayableEmbeddedSubtitle,
   pickDefaultEmbeddedSubtitle,
   pickDefaultExternalSubtitle,
 } from '@/lib/player/externalSubtitle';
@@ -634,13 +635,8 @@ let prevVolume = 1;
 const audioTracks = computed(
   () => mediaInfo.value?.tracks.filter((track) => track.type === 'audio') ?? []
 );
-// Liberika's WASM subtitle path only accepts ASS/SSA embedded tracks
-// (media.c erika_subtitle_select returns ENOSYS for any other codec).
 const subtitleTracks = computed(
-  () =>
-    mediaInfo.value?.tracks.filter(
-      (track) => track.type === 'subtitle' && ['ass', 'ssa'].includes(track.codec.toLowerCase())
-    ) ?? []
+  () => mediaInfo.value?.tracks.filter((track) => isPlayableEmbeddedSubtitle(track)) ?? []
 );
 const chapters = computed(() => mediaInfo.value?.chapters ?? []);
 const currentChapterIndex = computed(() => {
@@ -795,7 +791,7 @@ async function initializeBrowserPlayback(autoplay = false): Promise<void> {
       return;
     }
 
-    const { AudioSession, Player } = await import('@fyom-org/liberika-web');
+    const { AudioSession, Player } = await import('@aimessoft/liberika-web');
     const audioSession = new AudioSession();
     const player = await Player.create({ canvas, audioSession });
     browserPlayer = player;
@@ -1453,8 +1449,8 @@ async function loadExternalSubtitles(player: LiberikaPlayer): Promise<void> {
     externalSubtitles.value = [];
   }
   // External sidecars always outrank embedded tracks: apply the picked
-  // external subtitle even though liberika preselects the first embedded
-  // ASS track on open. A failure here leaves that preselection untouched.
+  // external subtitle even though liberika preselects a playable embedded
+  // track on open. A failure here leaves that preselection untouched.
   const defaultSub = pickDefaultExternalSubtitle(
     externalSubtitles.value,
     locale.value,
@@ -1469,7 +1465,7 @@ async function loadExternalSubtitles(player: LiberikaPlayer): Promise<void> {
     return;
   }
   // No external sidecar chosen: fall back to the embedded default pick
-  // (user preference, default flag, locale, first ASS/SSA track).
+  // (user preference, default flag, locale, first playable track).
   const embedded = pickDefaultEmbeddedSubtitle(subtitleTracks.value, {
     preferredSubtitleLangs: userStore.preferredSubtitleLangs,
     locale: locale.value,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ExternalSubtitle } from '@/api/library';
 import {
+  isPlayableEmbeddedSubtitle,
   pickDefaultEmbeddedSubtitle,
   pickDefaultExternalSubtitle,
 } from '@/lib/player/externalSubtitle';
@@ -101,5 +102,52 @@ describe('pickDefaultEmbeddedSubtitle', () => {
     const tracks = [track(1, 'en'), track(3, 'zh-CN')];
     expect(pickDefaultEmbeddedSubtitle(tracks, { locale: 'zh' })?.id).toBe(3);
     expect(pickDefaultEmbeddedSubtitle(tracks, { locale: 'fr' })?.id).toBe(1);
+  });
+});
+
+describe('isPlayableEmbeddedSubtitle', () => {
+  it('lists tracks liberika marks playable, including SubRip, WebVTT and PGS', () => {
+    expect(
+      isPlayableEmbeddedSubtitle({
+        type: 'subtitle',
+        codec: 'subrip',
+        subtitleSupported: true,
+      })
+    ).toBe(true);
+    expect(
+      isPlayableEmbeddedSubtitle({
+        type: 'subtitle',
+        codec: 'webvtt',
+        subtitleSupported: true,
+      })
+    ).toBe(true);
+    expect(
+      isPlayableEmbeddedSubtitle({
+        type: 'subtitle',
+        codec: 'hdmv_pgs_subtitle',
+        subtitleSupported: true,
+      })
+    ).toBe(true);
+  });
+
+  it('hides a track liberika cannot render even when the codec looks familiar', () => {
+    expect(
+      isPlayableEmbeddedSubtitle({
+        type: 'subtitle',
+        codec: 'ass',
+        subtitleSupported: false,
+      })
+    ).toBe(false);
+  });
+
+  it('falls back to codec names when subtitleSupported is missing', () => {
+    expect(isPlayableEmbeddedSubtitle({ type: 'subtitle', codec: 'ASS' })).toBe(true);
+    expect(isPlayableEmbeddedSubtitle({ type: 'subtitle', codec: 'srt' })).toBe(true);
+    expect(isPlayableEmbeddedSubtitle({ type: 'subtitle', codec: 'webvtt' })).toBe(true);
+    expect(isPlayableEmbeddedSubtitle({ type: 'subtitle', codec: 'pgssub' })).toBe(true);
+    expect(isPlayableEmbeddedSubtitle({ type: 'subtitle', codec: 'dvd_subtitle' })).toBe(false);
+    expect(isPlayableEmbeddedSubtitle({ type: 'audio', codec: 'aac', subtitleSupported: true })).toBe(
+      false
+    );
   });
 });

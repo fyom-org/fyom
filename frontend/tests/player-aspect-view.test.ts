@@ -47,7 +47,7 @@ const fakePlayer = {
   capture: vi.fn(async () => new Blob()),
 };
 
-vi.mock('@fyom-org/liberika-web', () => ({
+vi.mock('@aimessoft/liberika-web', () => ({
   AudioSession: class {},
   Player: {
     create: vi.fn(async () => fakePlayer),

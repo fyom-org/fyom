@@ -89,7 +89,7 @@
 - 同一部电影的多个版本（Jellyfin 风格），详情页/播放页提供版本选择器
 
 **播放**
-- Liberika（WASM）浏览器内播放器：通过 FFmpeg WASM 解复用原始 MKV + WebCodecs 解码，通过 libass 支持 ASS 字幕/字体（serve/browser 模式）；在工作线程中通过 SoundTouch 变速实现保持音高的快进播放速率（`@fyom-org/liberika-web`，liberika 的 fyom-org 分支构建）
+- Liberika（WASM）浏览器内播放器：通过 FFmpeg WASM 解复用原始 MKV + WebCodecs 解码，通过 libass 支持内嵌 ASS/SSA、SubRip、WebVTT、PGS 字幕与字体（serve/browser 模式）；在工作线程中通过 SoundTouch 变速实现保持音高的快进播放速率（`@aimessoft/liberika-web`）
 - 剧集连播流程：播放结束后自动跳转到下一集，播放器控件和单集详情页中都提供上一集/下一集按钮
 - 播放器画布上的触摸手势：横向滑动调节进度（拖动时预览，松手后跳转），左半边竖向滑动调节亮度（变暗遮罩），右半边调节音量，长按临时提升播放速度；在手持设备上全屏会隐藏系统栏、锁定横屏、画面延伸到挖孔下方，并在下一集保持全屏
 - 在桌面播放器上滚动鼠标滚轮或触摸板可调节音量

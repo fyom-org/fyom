@@ -5,7 +5,7 @@ import { primarySubtag } from '@/lib/player/audioTrack';
  * Pick the external subtitle to load by default when playback opens.
  *
  * External sidecars always outrank embedded tracks (liberika preselects
- * the first embedded ASS track on open, and the caller applies this pick
+ * a playable embedded track on open, and the caller applies this pick
  * over it), so only external subtitles are considered here. Priority:
  *
  * 1. the user's explicit preferred subtitle languages, in order;
@@ -49,6 +49,34 @@ export interface SubtitleTrackLike {
 export interface PickEmbeddedSubtitleOptions {
   preferredSubtitleLangs?: string[];
   locale?: string;
+}
+
+const PLAYABLE_EMBEDDED_SUBTITLE_CODECS: Record<string, true> = {
+  ass: true,
+  ssa: true,
+  subrip: true,
+  srt: true,
+  webvtt: true,
+  hdmv_pgs_subtitle: true,
+  pgssub: true,
+};
+
+export interface EmbeddedSubtitleTrackLike {
+  type?: string;
+  codec?: string;
+  subtitleSupported?: boolean;
+}
+
+/**
+ * Whether the in-page player can show this embedded subtitle track.
+ * Liberika 0.4 sets `subtitleSupported` for ASS/SSA, SubRip, WebVTT,
+ * PGS and the other codecs it can render. Older snapshots without the
+ * flag fall back to the codec names fyom lists.
+ */
+export function isPlayableEmbeddedSubtitle(track: EmbeddedSubtitleTrackLike): boolean {
+  if (track.type !== 'subtitle') return false;
+  if (typeof track.subtitleSupported === 'boolean') return track.subtitleSupported;
+  return PLAYABLE_EMBEDDED_SUBTITLE_CODECS[(track.codec ?? '').toLowerCase()] === true;
 }
 
 /**

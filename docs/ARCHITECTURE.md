@@ -68,7 +68,7 @@ subcommand, no `--config` flag, and no `--no-ui` flag.
 | HTTP Framework | Chi v5                              | Lightweight, stdlib-compatible, composable     |
 | Frontend       | Vue 3 + Vite 8 + TypeScript         | Lightweight, great DX, easy to embed           |
 | Desktop Shell  | MyGo v1.0.0-beta.13 (pure Go, no cgo) | Native UI by default (`internal/desktopui`); Vue shell via system WebView + `mygo://` protocol when `FYOM_DESKTOP_UI=web`; window/tray |
-| In-page player | `@fyom-org/liberika-web` (fyom-org fork of liberika) | FFmpeg WASM demux + WebCodecs decode; SoundTouch tempo in the worker keeps pitch at trick-play rates |
+| In-page player | `@aimessoft/liberika-web` | FFmpeg WASM demux + WebCodecs decode; SoundTouch tempo in the worker keeps pitch at trick-play rates |
 | Database       | SQLite via modernc.org/sqlite       | Zero-config, file-based, no CGO dependency     |
 | Migrations     | Embedded SQL runner (`migrations/`) | `0001`–`0029`, no external tooling required   |
 | Config         | Koanf (defaults < YAML < env < flags) | Multi-source, struct-mapped; see §9           |
