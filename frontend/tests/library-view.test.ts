@@ -274,4 +274,31 @@ describe('LibraryView presentation', () => {
     expect(text).toContain('Oldest First');
     wrapper.unmount();
   });
+
+  it('hides the title and filters when the poster wall scrolls down', async () => {
+    const wrapper = await mountView();
+    const scroller = wrapper.get('.library-scroll');
+    const chrome = wrapper.get('.library-chrome');
+    expect(chrome.attributes('style') ?? '').not.toContain('display: none');
+    expect(wrapper.find('.search-input').exists()).toBe(true);
+    expect(wrapper.text()).toContain('1 item');
+
+    Object.defineProperty(scroller.element, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 120,
+    });
+    await scroller.trigger('scroll');
+    expect(chrome.attributes('style')).toContain('display: none');
+
+    Object.defineProperty(scroller.element, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 40,
+    });
+    await scroller.trigger('scroll');
+    expect(chrome.attributes('style') ?? '').not.toContain('display: none');
+    expect(wrapper.find('.search-input').exists()).toBe(true);
+    wrapper.unmount();
+  });
 });

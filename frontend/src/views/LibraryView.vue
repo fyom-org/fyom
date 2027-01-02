@@ -1,155 +1,157 @@
 <template>
   <div class="library-view">
-    <router-link v-if="currentLibraryId && showBackLink" to="/library" class="back-link">
-      {{ $t('library.backToAll') }}
-    </router-link>
+    <div v-show="!chromeHidden" class="library-chrome" :inert="chromeHidden || undefined">
+      <router-link v-if="currentLibraryId && showBackLink" to="/library" class="back-link">
+        {{ $t('library.backToAll') }}
+      </router-link>
 
-    <header class="library-header">
-      <div>
-        <h2 class="page-title">
-          {{ pageTitle }}
-        </h2>
-        <p v-if="pageSubtitle" class="page-subtitle">
-          {{ pageSubtitle }}
-        </p>
-      </div>
-    </header>
+      <header class="library-header">
+        <div>
+          <h2 class="page-title">
+            {{ pageTitle }}
+          </h2>
+          <p v-if="pageSubtitle" class="page-subtitle">
+            {{ pageSubtitle }}
+          </p>
+        </div>
+      </header>
 
-    <section class="toolbar" aria-label="Library filters">
-      <div v-if="!activeStatus" class="search-wrap">
-        <input
-          v-model.trim="searchQuery"
-          type="search"
-          :placeholder="$t('library.searchPlaceholder')"
-          class="search-input"
-          autocomplete="off"
-          :aria-label="$t('library.searchAriaLabel')"
-          @input="onSearchInput"
-        />
-      </div>
+      <section class="toolbar" aria-label="Library filters">
+        <div v-if="!activeStatus" class="search-wrap">
+          <input
+            v-model.trim="searchQuery"
+            type="search"
+            :placeholder="$t('library.searchPlaceholder')"
+            class="search-input"
+            autocomplete="off"
+            :aria-label="$t('library.searchAriaLabel')"
+            @input="onSearchInput"
+          />
+        </div>
 
-      <select
-        v-if="!activeStatus"
-        v-model="activeType"
-        class="mobile-filter-select"
-        aria-label="Filter by media type"
-        @change="resetAndFetch"
+        <select
+          v-if="!activeStatus"
+          v-model="activeType"
+          class="mobile-filter-select"
+          aria-label="Filter by media type"
+          @change="resetAndFetch"
+        >
+          <option :value="TYPE_ALL">{{ $t('library.all') }}</option>
+          <option :value="TYPE_MOVIE">{{ $t('library.movies') }}</option>
+          <option :value="TYPE_SHOW">{{ $t('library.shows') }}</option>
+        </select>
+
+        <div v-if="!activeStatus" class="filter-group desktop-only" aria-label="Media type">
+          <button
+            type="button"
+            :class="['filter-btn', { active: activeType === TYPE_ALL }]"
+            @click="setType(TYPE_ALL)"
+          >
+            {{ $t('library.all') }}
+          </button>
+          <button
+            type="button"
+            :class="['filter-btn', { active: activeType === TYPE_MOVIE }]"
+            @click="setType(TYPE_MOVIE)"
+          >
+            {{ $t('library.movies') }}
+          </button>
+          <button
+            type="button"
+            :class="['filter-btn', { active: activeType === TYPE_SHOW }]"
+            @click="setType(TYPE_SHOW)"
+          >
+            {{ $t('library.shows') }}
+          </button>
+        </div>
+
+        <div class="filter-group status-filter-group" aria-label="Watch status">
+          <button
+            type="button"
+            :class="['filter-btn', { active: activeStatus === STATUS_ALL }]"
+            @click="setStatus(STATUS_ALL)"
+          >
+            {{ $t('library.all') }}
+          </button>
+          <button
+            type="button"
+            :class="['filter-btn', 'status-watching', { active: activeStatus === STATUS_WATCHING }]"
+            @click="setStatus(STATUS_WATCHING)"
+          >
+            {{ $t('library.watching') }}
+          </button>
+          <button
+            type="button"
+            :class="['filter-btn', 'status-want', { active: activeStatus === STATUS_WANT }]"
+            @click="setStatus(STATUS_WANT)"
+          >
+            {{ $t('library.wantToWatch') }}
+          </button>
+          <button
+            type="button"
+            :class="['filter-btn', 'status-watched', { active: activeStatus === STATUS_WATCHED }]"
+            @click="setStatus(STATUS_WATCHED)"
+          >
+            {{ $t('library.watched') }}
+          </button>
+          <button
+            type="button"
+            :class="['filter-btn', 'status-dropped', { active: activeStatus === STATUS_DROPPED }]"
+            @click="setStatus(STATUS_DROPPED)"
+          >
+            {{ $t('library.dropped') }}
+          </button>
+        </div>
+
+        <select
+          v-if="!activeStatus"
+          v-model="activeSort"
+          class="sort-select"
+          aria-label="Sort library"
+          @change="resetAndFetch"
+        >
+          <option value="title_asc">{{ $t('library.titleAZ') }}</option>
+          <option value="title_desc">{{ $t('library.titleDesc') }}</option>
+          <option value="year_desc">{{ $t('library.newestFirst') }}</option>
+          <option value="year_asc">{{ $t('library.oldestFirst') }}</option>
+          <option value="rating_desc">{{ $t('library.topRated') }}</option>
+          <option value="created_desc">{{ $t('library.recentlyAdded') }}</option>
+        </select>
+      </section>
+
+      <section
+        v-if="availableGenres.length > 0 && !activeStatus"
+        class="genre-filter"
+        aria-label="Genre filter"
       >
-        <option :value="TYPE_ALL">{{ $t('library.all') }}</option>
-        <option :value="TYPE_MOVIE">{{ $t('library.movies') }}</option>
-        <option :value="TYPE_SHOW">{{ $t('library.shows') }}</option>
-      </select>
+        <button
+          type="button"
+          :class="['genre-tag-btn', { active: !selectedGenre }]"
+          @click="filterByGenre('')"
+        >
+          {{ $t('library.allGenres') }}
+        </button>
+        <button
+          v-for="genre in availableGenres"
+          :key="genre"
+          type="button"
+          :class="['genre-tag-btn', { active: selectedGenre === genre }]"
+          @click="filterByGenre(genre)"
+        >
+          {{ genre }}
+        </button>
+      </section>
 
-      <div v-if="!activeStatus" class="filter-group desktop-only" aria-label="Media type">
-        <button
-          type="button"
-          :class="['filter-btn', { active: activeType === TYPE_ALL }]"
-          @click="setType(TYPE_ALL)"
-        >
-          {{ $t('library.all') }}
-        </button>
-        <button
-          type="button"
-          :class="['filter-btn', { active: activeType === TYPE_MOVIE }]"
-          @click="setType(TYPE_MOVIE)"
-        >
-          {{ $t('library.movies') }}
-        </button>
-        <button
-          type="button"
-          :class="['filter-btn', { active: activeType === TYPE_SHOW }]"
-          @click="setType(TYPE_SHOW)"
-        >
-          {{ $t('library.shows') }}
-        </button>
-      </div>
+      <div class="meta-row">
+        <div v-if="!loading && displayItems.length > 0" class="result-info">
+          {{ resultLabel }}
+        </div>
 
-      <div class="filter-group status-filter-group" aria-label="Watch status">
-        <button
-          type="button"
-          :class="['filter-btn', { active: activeStatus === STATUS_ALL }]"
-          @click="setStatus(STATUS_ALL)"
-        >
-          {{ $t('library.all') }}
-        </button>
-        <button
-          type="button"
-          :class="['filter-btn', 'status-watching', { active: activeStatus === STATUS_WATCHING }]"
-          @click="setStatus(STATUS_WATCHING)"
-        >
-          {{ $t('library.watching') }}
-        </button>
-        <button
-          type="button"
-          :class="['filter-btn', 'status-want', { active: activeStatus === STATUS_WANT }]"
-          @click="setStatus(STATUS_WANT)"
-        >
-          {{ $t('library.wantToWatch') }}
-        </button>
-        <button
-          type="button"
-          :class="['filter-btn', 'status-watched', { active: activeStatus === STATUS_WATCHED }]"
-          @click="setStatus(STATUS_WATCHED)"
-        >
-          {{ $t('library.watched') }}
-        </button>
-        <button
-          type="button"
-          :class="['filter-btn', 'status-dropped', { active: activeStatus === STATUS_DROPPED }]"
-          @click="setStatus(STATUS_DROPPED)"
-        >
-          {{ $t('library.dropped') }}
-        </button>
-      </div>
-
-      <select
-        v-if="!activeStatus"
-        v-model="activeSort"
-        class="sort-select"
-        aria-label="Sort library"
-        @change="resetAndFetch"
-      >
-        <option value="title_asc">{{ $t('library.titleAZ') }}</option>
-        <option value="title_desc">{{ $t('library.titleDesc') }}</option>
-        <option value="year_desc">{{ $t('library.newestFirst') }}</option>
-        <option value="year_asc">{{ $t('library.oldestFirst') }}</option>
-        <option value="rating_desc">{{ $t('library.topRated') }}</option>
-        <option value="created_desc">{{ $t('library.recentlyAdded') }}</option>
-      </select>
-    </section>
-
-    <section
-      v-if="availableGenres.length > 0 && !activeStatus"
-      class="genre-filter"
-      aria-label="Genre filter"
-    >
-      <button
-        type="button"
-        :class="['genre-tag-btn', { active: !selectedGenre }]"
-        @click="filterByGenre('')"
-      >
-        {{ $t('library.allGenres') }}
-      </button>
-      <button
-        v-for="genre in availableGenres"
-        :key="genre"
-        type="button"
-        :class="['genre-tag-btn', { active: selectedGenre === genre }]"
-        @click="filterByGenre(genre)"
-      >
-        {{ genre }}
-      </button>
-    </section>
-
-    <div class="meta-row">
-      <div v-if="!loading && displayItems.length > 0" class="result-info">
-        {{ resultLabel }}
-      </div>
-
-      <div v-if="hasActiveFilters" class="meta-actions">
-        <button type="button" class="clear-filters-btn" @click="clearFilters">
-          {{ $t('library.clearFilters') }}
-        </button>
+        <div v-if="hasActiveFilters" class="meta-actions">
+          <button type="button" class="clear-filters-btn" @click="clearFilters">
+            {{ $t('library.clearFilters') }}
+          </button>
+        </div>
       </div>
     </div>
 
@@ -158,64 +160,66 @@
       <button type="button" class="retry-btn" @click="retryFetch">{{ $t('library.retry') }}</button>
     </div>
 
-    <div
-      v-if="!hasFetched"
-      :class="
-        view === 'list'
-          ? ['media-list', 'skeleton-grid']
-          : ['grid', 'skeleton-grid', `density-${density}`]
-      "
-      aria-busy="true"
-      aria-live="polite"
-    >
+    <div ref="scrollRoot" class="library-scroll" @scroll.passive="onLibraryScroll">
       <div
-        v-for="n in 12"
-        :key="n"
-        :class="view === 'list' ? 'skeleton-row' : 'skeleton-card'"
-        aria-hidden="true"
+        v-if="!hasFetched"
+        :class="
+          view === 'list'
+            ? ['media-list', 'skeleton-grid']
+            : ['grid', 'skeleton-grid', `density-${density}`]
+        "
+        aria-busy="true"
+        aria-live="polite"
       >
-        <div class="skeleton-poster"></div>
-        <div class="skeleton-copy">
-          <div class="skeleton-line"></div>
-          <div class="skeleton-line short"></div>
+        <div
+          v-for="n in 12"
+          :key="n"
+          :class="view === 'list' ? 'skeleton-row' : 'skeleton-card'"
+          aria-hidden="true"
+        >
+          <div class="skeleton-poster"></div>
+          <div class="skeleton-copy">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line short"></div>
+          </div>
         </div>
-      </div>
-      <span class="sr-only">{{ $t('library.loadingLibrary') }}</span>
-    </div>
-
-    <template v-else>
-      <div v-if="loading" class="refresh-indicator" role="status">
-        {{ $t('common.loading') }}
+        <span class="sr-only">{{ $t('library.loadingLibrary') }}</span>
       </div>
 
-      <div
-        v-if="displayItems.length > 0"
-        :class="view === 'list' ? 'media-list' : ['grid', `density-${density}`]"
-      >
-        <MediaCard
-          v-for="media in displayItems"
-          :key="media.id"
-          :item="media"
-          :compact="view === 'grid' && density === 'compact'"
-          :list="view === 'list'"
-          @status-changed="onStatusChanged"
-        />
-      </div>
+      <template v-else>
+        <div v-if="loading" class="refresh-indicator" role="status">
+          {{ $t('common.loading') }}
+        </div>
 
-      <div v-else-if="!loading && hasFetched && !error" class="empty-state">
-        <p v-if="searchQuery">{{ $t('library.noResultsFor', { query: searchQuery }) }}</p>
-        <p v-else-if="selectedGenre">
-          {{ $t('library.noGenreResults', { genre: selectedGenre }) }}
-        </p>
-        <p v-else-if="activeStatus">{{ $t('library.noStatusResults') }}</p>
-        <p v-else>{{ $t('library.emptyLibrary') }}</p>
-      </div>
-    </template>
+        <div
+          v-if="displayItems.length > 0"
+          :class="view === 'list' ? 'media-list' : ['grid', `density-${density}`]"
+        >
+          <MediaCard
+            v-for="media in displayItems"
+            :key="media.id"
+            :item="media"
+            :compact="view === 'grid' && density === 'compact'"
+            :list="view === 'list'"
+            @status-changed="onStatusChanged"
+          />
+        </div>
 
-    <div v-if="canLoadMore" class="load-more-wrap">
-      <button type="button" class="load-more-btn" :disabled="loading" @click="fetchPage">
-        {{ loading ? $t('common.loading') : $t('common.loadMore') }}
-      </button>
+        <div v-else-if="!loading && hasFetched && !error" class="empty-state">
+          <p v-if="searchQuery">{{ $t('library.noResultsFor', { query: searchQuery }) }}</p>
+          <p v-else-if="selectedGenre">
+            {{ $t('library.noGenreResults', { genre: selectedGenre }) }}
+          </p>
+          <p v-else-if="activeStatus">{{ $t('library.noStatusResults') }}</p>
+          <p v-else>{{ $t('library.emptyLibrary') }}</p>
+        </div>
+      </template>
+
+      <div v-if="canLoadMore" class="load-more-wrap">
+        <button type="button" class="load-more-btn" :disabled="loading" @click="fetchPage">
+          {{ loading ? $t('common.loading') : $t('common.loadMore') }}
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -334,6 +338,11 @@ const selectedGenre = ref('');
 const { density } = useLibraryDensity();
 const { view } = useLibraryView();
 
+const chromeHidden = ref(false);
+const scrollRoot = ref<HTMLElement | null>(null);
+let lastScrollTop = 0;
+let pageScrollTarget: HTMLElement | Window | null = null;
+
 let searchTimer: number | undefined;
 let fetchGeneration = 0;
 
@@ -375,6 +384,7 @@ const canLoadMore = computed(() => {
 });
 
 onMounted(async () => {
+  bindPageScrollFallback();
   await loadLibraries();
   resetAndFetch();
   void pollImportJobs();
@@ -382,6 +392,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   importPollStopped = true;
+  unbindPageScrollFallback();
   if (searchTimer) {
     window.clearTimeout(searchTimer);
   }
@@ -456,7 +467,57 @@ function resetAndFetch() {
   allLoaded.value = false;
   loadedPages.value = 0;
   hasFetched.value = false;
+  chromeHidden.value = false;
+  lastScrollTop = 0;
+  if (scrollRoot.value) {
+    scrollRoot.value.scrollTop = 0;
+  }
   fetchPage();
+}
+
+// Hide the title and filters when the poster wall scrolls down, and show
+// them again when it scrolls up. Matches the desktop library behavior.
+function noteLibraryChromeScroll(scrollTop: number) {
+  const dy = scrollTop - lastScrollTop;
+  lastScrollTop = scrollTop;
+  if (scrollTop <= 0) {
+    chromeHidden.value = false;
+    return;
+  }
+  if (dy > 0 && !chromeHidden.value) {
+    chromeHidden.value = true;
+    return;
+  }
+  if (dy < 0 && chromeHidden.value) {
+    chromeHidden.value = false;
+  }
+}
+
+function onLibraryScroll() {
+  if (!scrollRoot.value) return;
+  noteLibraryChromeScroll(scrollRoot.value.scrollTop);
+}
+
+function onPageScroll() {
+  if (scrollRoot.value && scrollRoot.value.scrollHeight > scrollRoot.value.clientHeight + 1) {
+    return;
+  }
+  const target = pageScrollTarget;
+  if (!target) return;
+  const scrollTop = target === window ? window.scrollY : (target as HTMLElement).scrollTop;
+  noteLibraryChromeScroll(scrollTop);
+}
+
+function bindPageScrollFallback() {
+  const root = scrollRoot.value;
+  const parent = root?.closest('.content');
+  pageScrollTarget = parent instanceof HTMLElement ? parent : window;
+  pageScrollTarget.addEventListener('scroll', onPageScroll, { passive: true });
+}
+
+function unbindPageScrollFallback() {
+  pageScrollTarget?.removeEventListener('scroll', onPageScroll);
+  pageScrollTarget = null;
 }
 
 async function fetchPage() {
@@ -681,7 +742,22 @@ function onStatusChanged(id: string, newStatus: string) {
 
 <style scoped>
 .library-view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.library-chrome {
+  flex: 0 0 auto;
+}
+
+.library-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .library-header {

@@ -9,7 +9,7 @@ do not promise stability.
 ## [Unreleased]
 
 ### Changed
-- Desktop library: scrolling the poster wall down hides the title and
+- Library: scrolling the poster wall down hides the title and
   filters so more posters fit; scrolling up shows them again.
 - Desktop media detail uses the same watch-status labels and Clear
   action as the web UI.
