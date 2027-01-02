@@ -546,6 +546,7 @@ func TestPlayerForwardReopensAfterFinishedPlayback(t *testing.T) {
 	loginAs(t, tt, "alice", "secret")
 	app.router.Push("/media/m1")
 	waitForText(t, tt, "Play")
+	settle(tt, 90) // let the detail page finish sliding in before clicking Play
 	if err := tt.Click("Play"); err != nil {
 		t.Fatalf("click Play: %v texts=%q", err, tt.Texts())
 	}
