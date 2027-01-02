@@ -448,10 +448,17 @@ jobs:
             default { throw "Unsupported Windows target arch: $($env:TARGET_GOARCH)" }
           }
 
-          foreach ($bin in @("dist/fyom.exe", "dist/fyom-desktop.exe")) {
-            if (-not (Test-Path $bin)) {
-              throw "Built binary not found: $bin"
+          function Resolve-BuiltBinary([string]$Name) {
+            foreach ($cand in @("dist/$Name.exe", "dist/$Name")) {
+              if (Test-Path $cand) {
+                return $cand
+              }
             }
+            throw "Built binary not found: dist/$Name.exe"
+          }
+
+          foreach ($name in @("fyom", "fyom-desktop")) {
+            $bin = Resolve-BuiltBinary $name
             $machine = Get-PeMachine $bin
             if ($machine -ne $expectedMachine) {
               throw ("{0} machine type 0x{1:X4} does not match target arch {2} (expected 0x{3:X4})." -f $bin, $machine, $env:TARGET_GOARCH, $expectedMachine)

@@ -15,6 +15,9 @@
   runner 上交叉编译 arm64。
 
 ### 修复
+- 发布：Windows CI 同时接受 Taskfile 产出的 `dist/fyom`、
+  `dist/fyom-desktop` 以及带 `.exe` 后缀的副本，zip 打包成功后
+  收集步骤不再失败。
 - 桌面端（macOS）：**用外部播放器播放** 会从 `/Applications` 与
   `~/Applications` 下的 `.app` 包识别 IINA 和 VLC，也接受配置里的
   `.app` 路径。IINA 通过 `iina-cli` 启动，并带上 `--no-stdin` 与已保存的起始偏移；VLC 通过包内可执行文件启动。只安装了 IINA 或 VLC 的机器不再落到系统打开方式，也不再报告未找到播放器。

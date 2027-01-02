@@ -15,6 +15,9 @@
   x64 runner 上で arm64 をクロスコンパイルします。
 
 ### 修正
+- リリース：Windows CI は Taskfile が出力する `dist/fyom` と
+  `dist/fyom-desktop`、および `.exe` 付きのコピーの両方を受け付けるようにし、
+  zip パッケージ成功後に収集ステップが失敗しないようにしました。
 - デスクトップ（macOS）：**外部プレイヤーで再生** が `/Applications` と
   `~/Applications` の `.app` バンドルから IINA と VLC を検出するようになり、
   設定した `.app` パスも受け付けます。IINA は `iina-cli` 経由で

@@ -15,6 +15,9 @@ do not promise stability.
   cross-compiles arm64 on the x64 runner.
 
 ### Fixed
+- Release: Windows CI accepts the Taskfile output names `dist/fyom`
+  and `dist/fyom-desktop` as well as the `.exe` suffixed copies, so
+  the collect step no longer fails after a successful zip package.
 - Desktop (macOS): **Play with external player** detects IINA and VLC
   from their `.app` bundles under `/Applications` and `~/Applications`,
   including a configured `.app` path. IINA launches through `iina-cli`
