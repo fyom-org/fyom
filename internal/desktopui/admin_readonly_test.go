@@ -48,9 +48,36 @@ func attemptClick(t *testing.T, tt *ui.Tester, label string) bool {
 	return false
 }
 
-// The admin pages show what the server holds but change nothing on a
-// phone: every mutation control is disabled or absent.
-func TestLANAdminPagesAreReadOnly(t *testing.T) {
+// clickLAN presses label after scrolling a phone-sized admin page.
+func clickLAN(t *testing.T, tt *ui.Tester, label string) {
+	t.Helper()
+	if !tt.HasText(label) {
+		for range 12 {
+			tt.Scroll(ui.Point{X: 195, Y: 420}, 0, 400)
+			settle(tt, 2)
+			if tt.HasText(label) {
+				break
+			}
+		}
+	}
+	if !tt.HasText(label) {
+		t.Fatalf("%q is missing; texts=%q", label, tt.Texts())
+	}
+	for _, dy := range []float32{0, -300, -600, 300, 600, -900} {
+		if dy != 0 {
+			tt.Scroll(ui.Point{X: 195, Y: 420}, 0, dy)
+			tt.Frame()
+		}
+		if err := tt.Click(label); err == nil {
+			settle(tt, 20)
+			return
+		}
+	}
+	t.Fatalf("could not press %q; texts=%q", label, tt.Texts())
+}
+
+// A remote client can change the connected server from the admin pages.
+func TestLANAdminPagesAreEditable(t *testing.T) {
 	fake := &fakeAPI{}
 	app, tt := lanAdminApp(t, &providerAPI{fakeAPI: fake})
 
@@ -69,79 +96,55 @@ func TestLANAdminPagesAreReadOnly(t *testing.T) {
 	for _, page := range pages {
 		app.router.Push(page.route)
 		waitForText(t, tt, page.title)
-		waitForText(t, tt, "Read-only on phones")
+		if tt.HasText("Read-only on phones") {
+			t.Fatalf("%s still claims to be read-only; texts=%q", page.route, tt.Texts())
+		}
 	}
 
 	app.router.Push("/admin/settings")
 	waitForText(t, tt, "Save settings")
-	if !attemptClick(t, tt, "Save settings") {
-		t.Fatalf("could not press Save settings; texts=%q", tt.Texts())
-	}
-	if fake.settingsSaved != nil {
-		t.Fatalf("settings were saved: %+v", fake.settingsSaved)
-	}
+	clickLAN(t, tt, "Save settings")
+	waitFor(t, tt, "settings saved", func() bool { return fake.settingsSaved != nil })
 
 	app.router.Push("/admin/permissions")
 	waitForText(t, tt, "Grant all alice")
-	if !attemptClick(t, tt, "Grant all alice") {
-		t.Fatalf("could not press Grant all alice; texts=%q", tt.Texts())
-	}
-	if fake.permBatch != 0 || fake.permSet != nil {
-		t.Fatalf("permissions were written: batch=%d set=%+v", fake.permBatch, fake.permSet)
-	}
+	clickLAN(t, tt, "Grant all alice")
+	waitFor(t, tt, "permissions written", func() bool { return fake.permBatch != 0 })
 
 	app.router.Push("/admin/libraries")
 	waitForText(t, tt, "Refresh Movies")
-	if !attemptClick(t, tt, "Refresh Movies") {
-		t.Fatalf("could not press Refresh Movies; texts=%q", tt.Texts())
+	if tt.HasText("Browse folder") {
+		t.Fatal("remote library form offered a local folder picker")
 	}
-	if !attemptClick(t, tt, "Check missing Movies") {
-		t.Fatalf("could not press Check missing Movies; texts=%q", tt.Texts())
-	}
-	if fake.imports != 0 || fake.checkMissing != 0 || fake.libraryDeletes != 0 {
-		t.Fatalf("library work ran: imports=%d missing=%d deletes=%d", fake.imports, fake.checkMissing, fake.libraryDeletes)
-	}
+	clickLAN(t, tt, "Refresh Movies")
+	waitFor(t, tt, "library refresh", func() bool { return fake.imports != 0 })
+	clickLAN(t, tt, "Check missing Movies")
+	waitFor(t, tt, "missing check", func() bool { return fake.checkMissing != 0 })
 
 	app.router.Push("/admin/media")
 	waitForText(t, tt, "Delete Film One")
-	if !attemptClick(t, tt, "Delete Film One") {
-		t.Fatalf("could not press Delete Film One; texts=%q", tt.Texts())
-	}
-	if tt.HasText("Confirm delete") {
-		attemptClick(t, tt, "Confirm delete")
-	}
-	if fake.mediaDeletes != 0 {
-		t.Fatalf("media deletions ran: %d", fake.mediaDeletes)
-	}
+	clickLAN(t, tt, "Delete Film One")
+	waitForText(t, tt, "Confirm delete")
+	clickLAN(t, tt, "Confirm delete")
+	waitFor(t, tt, "media deleted", func() bool { return fake.mediaDeletes != 0 })
 
 	app.router.Push("/admin/missing")
 	waitForText(t, tt, "Delete all missing")
-	if !attemptClick(t, tt, "Delete all missing") {
-		t.Fatalf("could not press Delete all missing; texts=%q", tt.Texts())
-	}
-	if tt.HasText("Confirm delete") {
-		attemptClick(t, tt, "Confirm delete")
-	}
-	if fake.missingDeletes != 0 {
-		t.Fatalf("missing deletions ran: %d", fake.missingDeletes)
-	}
+	clickLAN(t, tt, "Delete all missing")
+	waitForText(t, tt, "Confirm delete")
+	clickLAN(t, tt, "Confirm delete")
+	waitFor(t, tt, "missing deleted", func() bool { return fake.missingDeletes != 0 })
 
 	app.router.Push("/admin/providers")
 	waitForText(t, tt, "Toggle Cloud")
-	if !attemptClick(t, tt, "Toggle Cloud") {
-		t.Fatalf("could not press Toggle Cloud; texts=%q", tt.Texts())
-	}
-	if !attemptClick(t, tt, "Delete Cloud") {
-		t.Fatalf("could not press Delete Cloud; texts=%q", tt.Texts())
-	}
-	if tt.HasText("Confirm delete") {
-		attemptClick(t, tt, "Confirm delete")
-	}
-	if fake.providerUpdates != 0 || fake.providerDeletes != 0 {
-		t.Fatalf("provider writes ran: updates=%d deletes=%d", fake.providerUpdates, fake.providerDeletes)
-	}
-	if tt.HasText("Submit provider") {
-		t.Fatal("the provider form is shown on a phone")
+	clickLAN(t, tt, "Toggle Cloud")
+	waitFor(t, tt, "provider toggled", func() bool { return fake.providerUpdates != 0 })
+	clickLAN(t, tt, "Delete Cloud")
+	waitForText(t, tt, "Confirm delete")
+	clickLAN(t, tt, "Confirm delete")
+	waitFor(t, tt, "provider deleted", func() bool { return fake.providerDeletes != 0 })
+	if !tt.HasText("Submit provider") {
+		t.Fatalf("the provider form is hidden on a remote client; texts=%q", tt.Texts())
 	}
 }
 

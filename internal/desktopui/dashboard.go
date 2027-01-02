@@ -33,12 +33,7 @@ func (a *App) dashboardPage() {
 				ui.Dynamic(func() {
 					list := recent.Get()
 					if list == nil || len(list.Items) == 0 {
-						ui.Text(func() string {
-							if a.lan {
-								return a.T("admin.libraries.serverSide")
-							}
-							return a.T("dashboard.empty")
-						}).Style(muted)
+						ui.Text(func() string { return a.T("dashboard.empty") }).Style(muted)
 						return
 					}
 					a.mediaGrid(list.Items, "recent", false)

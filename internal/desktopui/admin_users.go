@@ -116,14 +116,11 @@ func (a *App) adminUsersPage() {
 			ui.Button(func() string { return a.T("admin.system.refresh") }).Label("Refresh users").
 				OnClick(func() { refreshIx.Set(refreshIx.Peek() + 1) })
 		})
-		a.adminReadOnlyNotice()
 		ui.Errored(a.errorBox(), func() {
 			ui.Loading(a.loadingBox(), func() {
 				ui.Dynamic(func() {
 					list := users.Get()
-					ui.Show(func() bool { return !a.lan }, func() {
-						a.adminUserForms(form, refreshIx)
-					})
+					a.adminUserForms(form, refreshIx)
 					ui.Text(func() string {
 						accounts := 0
 						admins := 0
@@ -181,7 +178,7 @@ func (a *App) adminUsersPage() {
 				}
 				return a.T("admin.users.reset")
 			}).Label("Confirm password reset").Disabled(form.busy.Get).OnClick(func() {
-				if a.lan || resetTarget == nil || form.busy.Peek() {
+				if resetTarget == nil || form.busy.Peek() {
 					return
 				}
 				if !adminUserPasswordValid(form.resetPass.Peek()) {
@@ -238,7 +235,7 @@ func (a *App) adminUserForms(form *adminUserFormState, refreshIx *ui.Signal[int]
 
 func (a *App) adminUserCreateForm(form *adminUserFormState, refreshIx *ui.Signal[int]) {
 	submit := func() {
-		if a.lan || form.busy.Peek() {
+		if form.busy.Peek() {
 			return
 		}
 		username := strings.TrimSpace(form.username.Peek())
@@ -297,7 +294,7 @@ func (a *App) adminUserCreateForm(form *adminUserFormState, refreshIx *ui.Signal
 
 func (a *App) adminUserEditForm(form *adminUserFormState, refreshIx *ui.Signal[int]) {
 	submit := func() {
-		if a.lan || form.busy.Peek() {
+		if form.busy.Peek() {
 			return
 		}
 		form.errText.Set("")
@@ -387,24 +384,24 @@ func (a *App) adminUserRow(u client.AdminUser, form *adminUserFormState, openRes
 			})
 			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
 				ui.Button(func() string { return a.T("admin.edit") }).Label("Edit " + u.Username).
-					Disabled(a.lan || locked).OnClick(func() {
-					if a.lan || locked {
+					Disabled(locked).OnClick(func() {
+					if locked {
 						return
 					}
 					form.edit(u)
 				})
 				ui.Show(func() bool { return !isGuest && !u.OIDC }, func() {
 					ui.Button(func() string { return a.T("admin.users.reset") }).Label("Reset password " + u.Username).
-						Disabled(a.lan || locked).OnClick(func() {
-						if a.lan || locked {
+						Disabled(locked).OnClick(func() {
+						if locked {
 							return
 						}
 						openReset(u)
 					})
 				})
 				ui.Button(func() string { return a.T("admin.delete") }).Label("Delete " + u.Username).
-					Disabled(a.lan || locked).OnClick(func() {
-					if a.lan || locked {
+					Disabled(locked).OnClick(func() {
+					if locked {
 						return
 					}
 					openDelete(u)

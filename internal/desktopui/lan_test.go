@@ -399,7 +399,7 @@ func TestLANUnreachableKeepsSessionAndRetries(t *testing.T) {
 	waitForText(t, tt, "Home")
 }
 
-func TestLANAdminHidesLibraryCreation(t *testing.T) {
+func TestLANAdminOffersLibraryCreation(t *testing.T) {
 	f := newLANFixture(t)
 	alpha := f.addServer(t, "Alpha", "alpha.local:27402")
 	if err := f.store.SetActive(alpha.ID); err != nil {
@@ -410,9 +410,9 @@ func TestLANAdminHidesLibraryCreation(t *testing.T) {
 
 	app := f.lan.ActiveApp()
 	app.router.Push("/admin/libraries")
-	waitForText(t, tt, "Libraries are created on the server, in its web admin.")
-	if tt.HasText("New library") {
-		t.Errorf("LAN client must not offer library creation; texts=%q", tt.Texts())
+	waitForText(t, tt, "New library")
+	if tt.HasText("Browse folder") {
+		t.Errorf("LAN client offered a local folder picker; texts=%q", tt.Texts())
 	}
 	if !tt.HasText("Movies") {
 		t.Errorf("library list should still render; texts=%q", tt.Texts())

@@ -166,7 +166,7 @@ func (a *App) tvDashboardPage() {
 						})
 					}
 					if len(h.recent) == 0 {
-						ui.Text(a.T("admin.libraries.serverSide")).Style(muted)
+						ui.Text(a.T("dashboard.empty")).Style(muted)
 						return
 					}
 					a.tvShelf("dashboard.recentlyAdded", func() {

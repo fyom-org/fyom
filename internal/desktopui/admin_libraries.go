@@ -162,13 +162,7 @@ func (a *App) adminLibrariesPage() {
 					if fProvider.Peek() == "" && len(b.providers) != 0 {
 						fProvider.Set(b.providers[0].ID)
 					}
-					if a.lan {
-						a.adminReadOnlyNotice()
-						ui.Text(func() string { return a.T("admin.libraries.serverSide") }).Style(muted)
-					}
-					ui.Show(func() bool { return !a.lan }, func() {
-						a.libraryForm(b, fName, fType, fProvider, fSource, fMeta, editingID, formErr, pickBusy, submitForm)
-					})
+					a.libraryForm(b, fName, fType, fProvider, fSource, fMeta, editingID, formErr, pickBusy, submitForm)
 					ui.Text(jobText).Style(smallMuted)
 					if len(b.libs) == 0 {
 						ui.Text(func() string { return a.T("admin.libraries.empty") }).Style(muted)
@@ -265,43 +259,45 @@ func (a *App) libraryForm(b *adminLibBundle, fName, fType, fProvider, fSource, f
 		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 			ui.TextInput(fSource).Placeholder(func() string { return a.T("admin.libraries.sourcePath") }).
 				Label("Source path").Style(s.Grow(1))
-			ui.Button(func() string { return a.T("admin.libraries.browse") }).Label("Browse folder").
-				Style(tapTarget()).Disabled(pickBusy.Get).
-				OnClick(func() {
-					if pickBusy.Peek() {
-						return
-					}
-					pickBusy.Set(true)
-					formErr.Set("")
-					// The picker copies the chosen folder tree; on a phone
-					// that can take a while, so it runs off the UI thread
-					// and the form reports its progress.
-					var paths []string
-					a.mutate(func() error {
-						var err error
-						paths, err = mygo.Dialog.Open(mygo.OpenDialogOptions{Directory: true})
-						return err
-					}, func(err error) {
-						pickBusy.Set(false)
-						if err != nil {
-							formErr.Set(err.Error())
+			if !a.lan {
+				ui.Button(func() string { return a.T("admin.libraries.browse") }).Label("Browse folder").
+					Style(tapTarget()).Disabled(pickBusy.Get).
+					OnClick(func() {
+						if pickBusy.Peek() {
 							return
 						}
-						if len(paths) == 0 {
-							return
-						}
-						p := paths[0]
-						if mobilePlatform() {
-							p = keepPickedPath(p)
-						}
-						fSource.Set(p)
+						pickBusy.Set(true)
+						formErr.Set("")
+						// The picker copies the chosen folder tree; on a phone
+						// that can take a while, so it runs off the UI thread
+						// and the form reports its progress.
+						var paths []string
+						a.mutate(func() error {
+							var err error
+							paths, err = mygo.Dialog.Open(mygo.OpenDialogOptions{Directory: true})
+							return err
+						}, func(err error) {
+							pickBusy.Set(false)
+							if err != nil {
+								formErr.Set(err.Error())
+								return
+							}
+							if len(paths) == 0 {
+								return
+							}
+							p := paths[0]
+							if mobilePlatform() {
+								p = keepPickedPath(p)
+							}
+							fSource.Set(p)
+						})
 					})
-				})
+			}
 		})
 		if pickBusy.Get() {
 			ui.Text(func() string { return a.T("admin.libraries.copying") }).Style(smallMuted)
 		}
-		if mobilePlatform() {
+		if mobilePlatform() && !a.lan {
 			ui.Text(func() string { return a.T("admin.libraries.pickHint") }).Style(smallMuted)
 		}
 		ui.Text(formErr).Style(errorStyle)
@@ -330,7 +326,7 @@ func (a *App) libraryRow(b *adminLibBundle, lib client.AdminLibrary, jobText *ui
 	}
 	lastSchedule := schedule.Peek()
 	ui.Watch(schedule.Get, func(v, _ string) {
-		if a.lan || v == lastSchedule {
+		if v == lastSchedule {
 			return
 		}
 		lastSchedule = v
@@ -350,11 +346,8 @@ func (a *App) libraryRow(b *adminLibBundle, lib client.AdminLibrary, jobText *ui
 				ui.Text(fmt.Sprintf("%s · %s · %s", lib.Type, lib.ProviderID, lib.SourcePath)).Style(smallMuted)
 				ui.Text(a.T("admin.libraries.itemsCount", "count", lib.ItemCount, "missing", lib.MissingCount)).Style(smallMuted)
 			})
-			a.selectNamed(schedule, scheduleOptions, a.scheduleName).Label("Schedule " + lib.Name).Disabled(a.lan)
-			ui.Button(func() string { return a.T("admin.libraries.refresh") }).Label("Refresh " + lib.Name).Disabled(a.lan).OnClick(func() {
-				if a.lan {
-					return
-				}
+			a.selectNamed(schedule, scheduleOptions, a.scheduleName).Label("Schedule " + lib.Name)
+			ui.Button(func() string { return a.T("admin.libraries.refresh") }).Label("Refresh " + lib.Name).OnClick(func() {
 				a.mutate(func() error {
 					resp, err := a.api.TriggerImport(context.Background(), lib.SourcePath, lib.ProviderID, lib.ID)
 					if err != nil {
@@ -371,10 +364,7 @@ func (a *App) libraryRow(b *adminLibBundle, lib client.AdminLibrary, jobText *ui
 					pollJob(a.pendingJobID)
 				})
 			})
-			ui.Button(func() string { return a.T("admin.libraries.checkMissing") }).Label("Check missing " + lib.Name).Disabled(a.lan).OnClick(func() {
-				if a.lan {
-					return
-				}
+			ui.Button(func() string { return a.T("admin.libraries.checkMissing") }).Label("Check missing " + lib.Name).OnClick(func() {
 				a.mutate(func() error {
 					n, err := a.api.AdminCheckMissing(context.Background(), lib.ID)
 					if err == nil {
@@ -394,20 +384,18 @@ func (a *App) libraryRow(b *adminLibBundle, lib client.AdminLibrary, jobText *ui
 					refresh()
 				})
 			})
-			if !a.lan {
-				ui.Button(func() string { return a.T("admin.edit") }).Label("Edit " + lib.Name).OnClick(func() {
-					editingID.Set(lib.ID)
-					fName.Set(lib.Name)
-					fType.Set(lib.Type)
-					fProvider.Set(lib.ProviderID)
-					fSource.Set(lib.SourcePath)
-					fMeta.Set(lib.MetadataSource)
-				})
-				ui.Button(func() string { return a.T("admin.delete") }).Label("Delete " + lib.Name).OnClick(func() {
-					l := lib
-					askDelete(&l)
-				})
-			}
+			ui.Button(func() string { return a.T("admin.edit") }).Label("Edit " + lib.Name).OnClick(func() {
+				editingID.Set(lib.ID)
+				fName.Set(lib.Name)
+				fType.Set(lib.Type)
+				fProvider.Set(lib.ProviderID)
+				fSource.Set(lib.SourcePath)
+				fMeta.Set(lib.MetadataSource)
+			})
+			ui.Button(func() string { return a.T("admin.delete") }).Label("Delete " + lib.Name).OnClick(func() {
+				l := lib
+				askDelete(&l)
+			})
 		})
 	})
 }

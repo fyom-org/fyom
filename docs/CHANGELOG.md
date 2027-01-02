@@ -12,6 +12,10 @@ do not promise stability.
 - The sidebar no longer shows the signed-in username or a Sign out
   button in the desktop app or the web UI. Sign out remains on the
   Profile page.
+- A fyom client connected to a remote server can change that server's
+  admin settings, users, libraries, permissions, providers, and media.
+  Remote library forms take a server path; the local folder picker
+  stays on the machine that owns the files.
 - Library density is now set on the Profile page in both the desktop
   app and the web UI. Library pages still apply the saved comfortable
   or compact grid.

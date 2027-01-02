@@ -41,7 +41,7 @@ type fakeAPI struct {
 	// continueItems, when set, replace the Continue Watching response.
 	continueItems []client.MediaItem
 
-	// counters for the admin mutations the read-only tests forbid
+	// counters for the admin mutations the remote-admin tests observe
 	libraryDeletes, libraryItemDeletes, checkMissing, imports int
 	providerUpdates, providerDeletes                          int
 	mediaDeletes, missingDeletes                              int

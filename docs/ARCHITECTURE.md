@@ -331,8 +331,8 @@ discovery: { enabled: true, name: "" }  # serve mode only; empty name = hostname
   page. Phones use it for saved remote servers only; the native desktop
   shell uses the same page with a built-in "This device" entry backed
   by the embedded standalone runtime, starts there by default, remembers
-  the last choice, and keeps local administration while remote servers
-  remain read-only. The `FYOM_DESKTOP_UI=web` fallback remains
+  the last choice, and administers both the local runtime and a
+  connected remote server. The `FYOM_DESKTOP_UI=web` fallback remains
   standalone-only. A scan only builds a candidate
   list; the user must add an entry, which probes the normal status
   endpoint before saving and connecting. On Android the

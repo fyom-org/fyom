@@ -46,9 +46,8 @@ Concretely:
   remembered across launches.
 - The app talks to the server through `internal/client`'s remote
   transport (`client.New`), not `NewInProcess`.
-- Libraries are created, scanned, and repaired on the server, through
-  the web UI or a desktop admin session. The mobile admin pages manage
-  users, settings, and metadata, but library source selection stays on
+- Libraries are created, scanned, and repaired on the server. A remote
+  client admin types the server path; the local folder picker stays on
   the machine that owns the files.
 - Playback uses the server's stream URLs (Range-capable local streams
   or S3 presigned URLs) in the embedded libmpv player, the same URLs
@@ -57,12 +56,12 @@ Concretely:
 - The native desktop shell exposes the same server list and client
   alongside its built-in standalone runtime. It starts in the local app
   unless a remote server is active and persists the last choice;
-  "Change server" switches between local and remote. Local keeps full
-  administration; remote and phone clients stay read-only for
-  server-owned libraries. `FYOM_DESKTOP_UI=web` remains local-only.
+  "Change server" switches between local and remote. Both the local
+  runtime and a connected remote server can be administered from the
+  client. `FYOM_DESKTOP_UI=web` remains local-only.
 
 The embedded runtime remains the desktop mode. Mobile builds do not
-start it and do not offer library creation.
+start it.
 
 ## Rationale
 
@@ -99,10 +98,10 @@ start it and do not offer library creation.
 - **Client-only packages.** Mobile builds use `cmd/fyom-mobile` and do
   not import the embedded server runtime or web frontend, so the Go
   package carries neither SQLite/AWS server code nor `frontend/dist`.
-- **Admin scope is explicit.** Every admin page is read-only on mobile:
-  settings, permissions, providers, media, missing items and library
-  maintenance show the server's state and disable their controls. The
-  server's web admin is where they change.
+- **Admin scope is explicit.** A signed-in admin on a remote client can
+  change the connected server: settings, permissions, providers, media,
+  missing items and library maintenance. Library forms take a server
+  path; the local folder picker stays on the machine that owns the files.
 
 ## External players
 
@@ -161,10 +160,9 @@ implemented.
 3. **Multiple servers** — done: the server list adds, edits, removes,
    and switches servers; sessions are stored per server, and switching
    back restores the session without signing in again.
-4. **Admin scope** — done: every admin page is read-only on mobile. The
-   controls for settings, permissions, providers, media deletion, missing
-   items and library maintenance are disabled, and a notice points at the
-   server's web admin.
+4. **Admin scope** — done: a signed-in admin on a remote client can
+   change the connected server. Library forms take a server path; the
+   local folder picker stays on the machine that owns the files.
 5. **Playback** — done: the embedded player opens server stream URLs
    over HTTP Range and fetches external subtitles with the session
    token; the token is only sent to the configured server.
@@ -219,8 +217,8 @@ implemented.
   CI: a real HTTP server, Range stream, token-authorized subtitle, and
   an external subtitle track in libmpv.
 - Unit tests cover URL normalization, the server stores, per-server
-  tokens, the remote resolver, connection retry, and the hidden admin
-  actions. Browser tests cover TXT parsing, address filtering, candidate
+  tokens, the remote resolver, connection retry, and remote admin
+  writes. Browser tests cover TXT parsing, address filtering, candidate
   merging, snapshots, and scan errors; LAN UI tests cover the
   check-before-save path, multi-address fallback, and the no-multicast
   error state. Mobile-plugin tests cover platform dispatch, Android
@@ -235,8 +233,9 @@ implemented.
 - No database is created on the phone; state is `servers.json` plus
   per-server credentials under app data.
 - Desktop and server modes are unchanged (existing suites).
-- Read-only admin pages are covered by `TestLANAdminPagesAreReadOnly`:
-  each mutation control was pressed and none reached the API.
+- Remote admin writes are covered by `TestLANAdminPagesAreEditable`:
+  settings, permissions, library maintenance, media, missing items and
+  providers each reached the API.
 - TLS is covered by `TestSelfSignedTLSIsPerServerOptIn` (a self-signed
   server is rejected by default and accepted with the option, while an
   external URL stays verified) and by the server-store and LAN form

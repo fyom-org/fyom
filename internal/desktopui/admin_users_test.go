@@ -226,30 +226,29 @@ func TestAdminUserDeleteRequiresConfirmation(t *testing.T) {
 	}
 }
 
-func TestAdminUsersReadOnlyOnLAN(t *testing.T) {
+func TestAdminUsersEditableOnLAN(t *testing.T) {
 	api := newUserAdminAPI()
 	app, tt := lanAdminApp(t, api)
 	app.router.Push("/admin/users")
 	waitForText(t, tt, "alice")
-	waitForText(t, tt, "Read-only on phones")
-
-	if tt.HasText("Submit user") || tt.HasText("New user") {
-		t.Fatalf("LAN user creation form is shown; texts=%q", tt.Texts())
+	if tt.HasText("Read-only on phones") {
+		t.Fatalf("LAN user page still claims to be read-only; texts=%q", tt.Texts())
 	}
-	for _, label := range []string{"Edit alice", "Reset password alice", "Delete alice"} {
-		if !tt.HasText(label) {
-			t.Errorf("LAN should still show disabled control %q", label)
-		}
+	if !tt.HasText("Submit user") {
+		t.Fatalf("LAN user creation form is hidden; texts=%q", tt.Texts())
 	}
 	for _, label := range []string{"Edit alice", "Reset password alice", "Delete alice"} {
 		node, ok := tt.AccessByRole(ui.RoleButton, label)
-		if !ok || !node.Disabled {
-			t.Errorf("LAN control %q should be structurally disabled; info=%+v", label, node)
+		if !ok || node.Disabled {
+			t.Errorf("LAN control %q should be enabled; info=%+v", label, node)
 		}
-		attemptClick(t, tt, label)
 	}
-	if len(api.updatedID) != 0 || len(api.deleted) != 0 || len(api.reset) != 0 {
-		t.Fatalf("LAN user management mutated data: updates=%v deletes=%v resets=%v", api.updatedID, api.deleted, api.reset)
+	clickLAN(t, tt, "Delete alice")
+	waitForText(t, tt, "Delete alice? This cannot be undone.")
+	clickLAN(t, tt, "Confirm delete")
+	waitFor(t, tt, "user deleted", func() bool { return len(api.deleted) == 1 })
+	if api.deleted[0] != "u1" {
+		t.Fatalf("deleted = %v", api.deleted)
 	}
 }
 

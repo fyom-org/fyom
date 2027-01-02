@@ -131,14 +131,11 @@ func (a *App) adminProvidersPage() {
 
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
 		ui.Text(func() string { return a.T("admin.providers") }).Style(titleStyle)
-		a.adminReadOnlyNotice()
 		ui.Errored(a.errorBox(), func() {
 			ui.Loading(a.loadingBox(), func() {
 				ui.Dynamic(func() {
 					list := providers.Get()
-					ui.Show(func() bool { return !a.lan }, func() {
-						a.providerFormView(form, refreshIx)
-					})
+					a.providerFormView(form, refreshIx)
 					for i := range list {
 						p := list[i]
 						a.providerRow(p, form, refreshIx, func(pr *client.Provider) {
@@ -178,7 +175,7 @@ func (a *App) providerFormView(st *providerFormState, refreshIx *ui.Signal[int])
 		input.Placeholder(placeholder).Label(label)
 	}
 	submit := func() {
-		if a.lan || st.busy.Peek() {
+		if st.busy.Peek() {
 			return
 		}
 		editing := st.editingID.Peek() != ""
@@ -337,10 +334,7 @@ func (a *App) providerRow(p client.Provider, st *providerFormState, refreshIx *u
 						return a.T("admin.providers.disable")
 					}
 					return a.T("admin.providers.enable")
-				}).Label("Toggle " + p.DisplayName).Disabled(a.lan).OnClick(func() {
-					if a.lan {
-						return
-					}
+				}).Label("Toggle " + p.DisplayName).OnClick(func() {
 					want := !p.Enabled
 					a.mutate(func() error {
 						_, err := a.api.AdminUpdateProvider(context.Background(), p.ID, nil, nil, &want)
@@ -353,10 +347,10 @@ func (a *App) providerRow(p client.Provider, st *providerFormState, refreshIx *u
 						refreshIx.Set(refreshIx.Peek() + 1)
 					})
 				})
-				ui.Button(func() string { return a.T("admin.edit") }).Label("Edit " + p.DisplayName).Disabled(a.lan).OnClick(func() {
+				ui.Button(func() string { return a.T("admin.edit") }).Label("Edit " + p.DisplayName).OnClick(func() {
 					st.fill(p)
 				})
-				ui.Button(func() string { return a.T("admin.delete") }).Label("Delete " + p.DisplayName).Disabled(a.lan).OnClick(func() {
+				ui.Button(func() string { return a.T("admin.delete") }).Label("Delete " + p.DisplayName).OnClick(func() {
 					pr := p
 					askDelete(&pr)
 				})
