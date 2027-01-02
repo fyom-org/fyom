@@ -76,60 +76,62 @@ func (a *App) adminMediaPage() {
 	}
 
 	ui.Column().Style(s.Grow(1), s.Padding(20, 28), s.Gap(12), s.MinWidth(0)).Children(func() {
-		ui.Text(func() string { return a.T("admin.media") }).Style(titleStyle)
-		ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
-			ui.SearchField(query).Placeholder(func() string { return a.T("admin.media.search") }).Label("Search media").Style(s.Width(260))
-			a.selectNamed(typ, []string{"", "movie", "show", "episode"}, func(v string) string {
-				switch v {
-				case "movie":
-					return a.T("library.typeMovie")
-				case "show":
-					return a.T("library.typeShow")
-				case "episode":
-					return a.T("detail.episodes")
-				}
-				return a.T("common.all")
-			}).Label("Type filter")
-		})
-		ui.Errored(a.errorBox(), func() {
-			ui.Loading(a.loadingBox(), func() {
-				ui.Dynamic(func() {
-					b := bundle.Get()
-					if b == nil || b.list == nil {
-						return
+		a.centeredColumn(12).Style(s.Grow(1)).Children(func() {
+			ui.Text(func() string { return a.T("admin.media") }).Style(titleStyle)
+			ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				ui.SearchField(query).Placeholder(func() string { return a.T("admin.media.search") }).Label("Search media").Style(s.Width(260))
+				a.selectNamed(typ, []string{"", "movie", "show", "episode"}, func(v string) string {
+					switch v {
+					case "movie":
+						return a.T("library.typeMovie")
+					case "show":
+						return a.T("library.typeShow")
+					case "episode":
+						return a.T("detail.episodes")
 					}
-					libName := map[string]string{}
-					for _, l := range b.libs {
-						libName[l.ID] = l.Name
-					}
-					options := []string{""}
-					for _, l := range b.libs {
-						options = append(options, l.ID)
-					}
-					a.selectNamed(libSel, options, func(v string) string {
-						if v == "" {
-							return a.T("common.all")
+					return a.T("common.all")
+				}).Label("Type filter")
+			})
+			ui.Errored(a.errorBox(), func() {
+				ui.Loading(a.loadingBox(), func() {
+					ui.Dynamic(func() {
+						b := bundle.Get()
+						if b == nil || b.list == nil {
+							return
 						}
-						return libName[v]
-					}).Label("Library filter")
-					if len(b.list.Items) == 0 {
-						ui.Text(func() string { return a.T("admin.media.empty") }).Style(muted)
-						return
-					}
-					ui.ScrollView().Style(s.Grow(1)).Children(func() {
-						for i := range b.list.Items {
-							item := b.list.Items[i]
-							a.adminMediaRow(item, libName[item.LibraryID], expanded, askDelete)
+						libName := map[string]string{}
+						for _, l := range b.libs {
+							libName[l.ID] = l.Name
 						}
-					})
-					ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-						ui.Button(func() string { return a.T("admin.media.prevPage") }).Label("Previous page").
-							Disabled(func() bool { return page.Get() == 1 }).
-							OnClick(func() { page.Set(page.Peek() - 1) })
-						ui.Text(a.T("admin.media.pageInfo", "page", b.list.Page, "pages", max(b.list.TotalPages, 1))).Style(smallMuted)
-						ui.Button(func() string { return a.T("admin.media.nextPage") }).Label("Next page").
-							Disabled(func() bool { return min(page.Get(), b.list.TotalPages) == b.list.TotalPages }).
-							OnClick(func() { page.Set(page.Peek() + 1) })
+						options := []string{""}
+						for _, l := range b.libs {
+							options = append(options, l.ID)
+						}
+						a.selectNamed(libSel, options, func(v string) string {
+							if v == "" {
+								return a.T("common.all")
+							}
+							return libName[v]
+						}).Label("Library filter")
+						if len(b.list.Items) == 0 {
+							ui.Text(func() string { return a.T("admin.media.empty") }).Style(muted)
+							return
+						}
+						ui.ScrollView().Style(s.Grow(1)).Children(func() {
+							for i := range b.list.Items {
+								item := b.list.Items[i]
+								a.adminMediaRow(item, libName[item.LibraryID], expanded, askDelete)
+							}
+						})
+						ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+							ui.Button(func() string { return a.T("admin.media.prevPage") }).Label("Previous page").
+								Disabled(func() bool { return page.Get() == 1 }).
+								OnClick(func() { page.Set(page.Peek() - 1) })
+							ui.Text(a.T("admin.media.pageInfo", "page", b.list.Page, "pages", max(b.list.TotalPages, 1))).Style(smallMuted)
+							ui.Button(func() string { return a.T("admin.media.nextPage") }).Label("Next page").
+								Disabled(func() bool { return min(page.Get(), b.list.TotalPages) == b.list.TotalPages }).
+								OnClick(func() { page.Set(page.Peek() + 1) })
+						})
 					})
 				})
 			})

@@ -596,6 +596,7 @@ func TestAdminSettingsSaveAndGuard(t *testing.T) {
 
 	app.router.Push("/admin/settings")
 	waitForText(t, tt, "Allow registration")
+	settle(tt, 90) // let the route transition finish before clicking
 	if err := tt.Click("Allow registration"); err != nil {
 		t.Fatalf("toggle allow registration: %v texts=%q", err, tt.Texts())
 	}
@@ -610,6 +611,7 @@ func TestAdminSettingsSaveAndGuard(t *testing.T) {
 
 	app.router.Push("/admin/libraries")
 	waitForText(t, tt, "New library")
+	settle(tt, 90)
 	if err := tt.Focus("Library name"); err != nil {
 		t.Fatalf("focus library name: %v texts=%q", err, tt.Texts())
 	}
@@ -625,6 +627,7 @@ func TestAdminSettingsSaveAndGuard(t *testing.T) {
 
 	app.router.Push("/admin/permissions")
 	waitForText(t, tt, "alice")
+	settle(tt, 90)
 	clickWithScroll(t, tt, "Movies")
 	waitFor(t, tt, "permission update sent", func() bool {
 		return fake.permSet != nil && fake.permSet.CanView && fake.permSet.LibraryID == "l1"

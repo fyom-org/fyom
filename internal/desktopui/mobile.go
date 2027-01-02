@@ -65,6 +65,37 @@ func (a *App) pagePad() s.Attr {
 	}))
 }
 
+// pageContentMaxWidth is the widest a desktop page's content column
+// grows; wider windows center the column instead of stretching it.
+const pageContentMaxWidth = 1120
+
+// centeredContent bounds a page's content column and centers it in the
+// content area. Phones already fit inside the bound; a television keeps
+// its full roomy layout.
+func (a *App) centeredContent() s.Attr {
+	return s.Of(
+		s.Width(s.Fill),
+		s.MaxWidth(func() s.Length {
+			if a.tv {
+				return s.Percent(100)
+			}
+			return pageContentMaxWidth
+		}),
+		s.AlignSelf(s.Center), s.MinWidth(0),
+	)
+}
+
+// centeredColumn is a page's content column, centered and spaced like
+// the page's padding.
+func (a *App) centeredColumn(gap float32) ui.Element {
+	return ui.Column().Style(a.centeredContent(), s.Gap(func() float32 {
+		if a.compact() {
+			return 12
+		}
+		return gap
+	}))
+}
+
 // mobileHeader is the phone top bar: back, page title, and nothing else.
 func (a *App) mobileHeader() {
 	ui.Row().Style(
@@ -124,10 +155,12 @@ func (a *App) adminPage() {
 		})
 	}, func() {
 		ui.Column().Style(a.pagePad()).Children(func() {
-			ui.Text(func() string { return a.T("admin.title") }).Style(titleStyle)
-			for _, e := range entries {
-				ui.Link(e.label, e.path)
-			}
+			a.centeredColumn(16).Children(func() {
+				ui.Text(func() string { return a.T("admin.title") }).Style(titleStyle)
+				for _, e := range entries {
+					ui.Link(e.label, e.path)
+				}
+			})
 		})
 	})
 }

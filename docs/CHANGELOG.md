@@ -9,6 +9,8 @@ do not promise stability.
 ## [Unreleased]
 
 ### Changed
+- Desktop: page content is centered in the window; wide pages cap at
+  a maximum width and center instead of stretching to the right edge.
 - Library: scrolling the poster wall down hides the title and
   filters so more posters fit; scrolling up shows them again.
   On the desktop app, that hide and show is animated.

@@ -475,7 +475,7 @@ func (l *LAN) serversPage() {
 	}), s.Gap(14))
 
 	ui.ScrollView().Style(pad).Children(func() {
-		ui.Column().Style(s.Gap(14), s.MaxWidth(func() s.Length {
+		ui.Column().Style(s.Gap(14), s.Width(s.Fill), s.AlignSelf(s.Center), s.MaxWidth(func() s.Length {
 			if l.tv {
 				return 640
 			}

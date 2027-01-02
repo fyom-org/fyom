@@ -130,20 +130,22 @@ func (a *App) adminProvidersPage() {
 	})
 
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
-		ui.Text(func() string { return a.T("admin.providers") }).Style(titleStyle)
-		ui.Errored(a.errorBox(), func() {
-			ui.Loading(a.loadingBox(), func() {
-				ui.Dynamic(func() {
-					list := providers.Get()
-					a.providerFormView(form, refreshIx)
-					for i := range list {
-						p := list[i]
-						a.providerRow(p, form, refreshIx, func(pr *client.Provider) {
-							pending = pr
-							confirmText.Set(a.T("admin.confirmDeleteNamed", "name", pr.DisplayName))
-							confirmOpen.Set(true)
-						})
-					}
+		a.centeredColumn(16).Children(func() {
+			ui.Text(func() string { return a.T("admin.providers") }).Style(titleStyle)
+			ui.Errored(a.errorBox(), func() {
+				ui.Loading(a.loadingBox(), func() {
+					ui.Dynamic(func() {
+						list := providers.Get()
+						a.providerFormView(form, refreshIx)
+						for i := range list {
+							p := list[i]
+							a.providerRow(p, form, refreshIx, func(pr *client.Provider) {
+								pending = pr
+								confirmText.Set(a.T("admin.confirmDeleteNamed", "name", pr.DisplayName))
+								confirmOpen.Set(true)
+							})
+						}
+					})
 				})
 			})
 		})

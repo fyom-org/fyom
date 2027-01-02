@@ -151,31 +151,33 @@ func (a *App) adminLibrariesPage() {
 	}
 
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
-		ui.Text(func() string { return a.T("admin.libraries") }).Style(titleStyle)
-		ui.Errored(a.errorBox(), func() {
-			ui.Loading(a.loadingBox(), func() {
-				ui.Dynamic(func() {
-					b := bundle.Get()
-					if b == nil {
-						return
-					}
-					if fProvider.Peek() == "" && len(b.providers) != 0 {
-						fProvider.Set(b.providers[0].ID)
-					}
-					a.libraryForm(b, fName, fType, fProvider, fSource, fMeta, editingID, formErr, pickBusy, submitForm)
-					ui.Text(jobText).Style(smallMuted)
-					if len(b.libs) == 0 {
-						ui.Text(func() string { return a.T("admin.libraries.empty") }).Style(muted)
-						return
-					}
-					for i := range b.libs {
-						lib := b.libs[i]
-						a.libraryRow(b, lib, jobText, pollJob, func(l *client.AdminLibrary) {
-							pendingLib = l
-							confirmName.Set(a.T("admin.confirmDeleteNamed", "name", l.Name))
-							confirmOpen.Set(true)
-						}, func() { refreshIx.Set(refreshIx.Peek() + 1) }, editingID, fName, fType, fProvider, fSource, fMeta)
-					}
+		a.centeredColumn(16).Children(func() {
+			ui.Text(func() string { return a.T("admin.libraries") }).Style(titleStyle)
+			ui.Errored(a.errorBox(), func() {
+				ui.Loading(a.loadingBox(), func() {
+					ui.Dynamic(func() {
+						b := bundle.Get()
+						if b == nil {
+							return
+						}
+						if fProvider.Peek() == "" && len(b.providers) != 0 {
+							fProvider.Set(b.providers[0].ID)
+						}
+						a.libraryForm(b, fName, fType, fProvider, fSource, fMeta, editingID, formErr, pickBusy, submitForm)
+						ui.Text(jobText).Style(smallMuted)
+						if len(b.libs) == 0 {
+							ui.Text(func() string { return a.T("admin.libraries.empty") }).Style(muted)
+							return
+						}
+						for i := range b.libs {
+							lib := b.libs[i]
+							a.libraryRow(b, lib, jobText, pollJob, func(l *client.AdminLibrary) {
+								pendingLib = l
+								confirmName.Set(a.T("admin.confirmDeleteNamed", "name", l.Name))
+								confirmOpen.Set(true)
+							}, func() { refreshIx.Set(refreshIx.Peek() + 1) }, editingID, fName, fType, fProvider, fSource, fMeta)
+						}
+					})
 				})
 			})
 		})

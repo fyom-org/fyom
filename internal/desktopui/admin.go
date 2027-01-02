@@ -14,8 +14,10 @@ import (
 // adminGuardPage renders the forbidden notice for non-admin users.
 func (a *App) adminGuardPage() {
 	ui.Column().Style(a.pagePad()).Children(func() {
-		ui.Text(func() string { return a.T("admin.forbidden") }).Style(errorStyle)
-		ui.Link(func() string { return a.T("nav.home") }, "/").Style(tapTarget())
+		a.centeredColumn(16).Children(func() {
+			ui.Text(func() string { return a.T("admin.forbidden") }).Style(errorStyle)
+			ui.Link(func() string { return a.T("nav.home") }, "/").Style(tapTarget())
+		})
 	})
 }
 
@@ -88,11 +90,13 @@ func (a *App) adminSettingsPage() {
 		return a.api.AdminSettings(ctx)
 	})
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
-		ui.Text(func() string { return a.T("admin.settings") }).Style(titleStyle)
-		ui.Errored(a.errorBox(), func() {
-			ui.Loading(a.loadingBox(), func() {
-				ui.Dynamic(func() {
-					a.settingsForm(data.Get())
+		ui.Column().Style(s.Gap(16), s.Width(s.Fill), s.AlignSelf(s.Center), s.MaxWidth(560)).Children(func() {
+			ui.Text(func() string { return a.T("admin.settings") }).Style(titleStyle)
+			ui.Errored(a.errorBox(), func() {
+				ui.Loading(a.loadingBox(), func() {
+					ui.Dynamic(func() {
+						a.settingsForm(data.Get())
+					})
 				})
 			})
 		})
@@ -211,72 +215,74 @@ func (a *App) adminSystemPage() {
 		return a.api.AdminImportJobs(ctx, 1, 20)
 	})
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
-		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-			ui.Text(func() string { return a.T("admin.system") }).Style(titleStyle)
-			ui.Spacer()
-			ui.Button(func() string { return a.T("admin.system.refresh") }).Label("Refresh system").
-				OnClick(func() { refreshIx.Set(refreshIx.Peek() + 1) })
-		})
-		ui.Errored(a.errorBox(), func() {
-			ui.Loading(a.loadingBox(), func() {
-				ui.Dynamic(func() {
-					st := stats.Get()
-					if st == nil {
-						return
-					}
-					ui.Row().Style(s.Gap(12), s.Wrap(true)).Children(func() {
-						ui.Column().Style(statCard).Children(func() {
-							ui.Textf("%d", st.Library.TotalItems).Style(statValue)
-							ui.Text(a.T("admin.system.libraryItems")).Style(smallMuted)
-							ui.Text(fmt.Sprintf("%d %s · %d %s · %d %s", st.Library.Movies, a.T("admin.system.movies"),
-								st.Library.Shows, a.T("admin.system.shows"), st.Library.Episodes, a.T("admin.system.episodes"))).Style(smallMuted)
-						})
-						ui.Column().Style(statCard).Children(func() {
-							ui.Textf("%d/%d", st.Imports.Done, st.Imports.Total).Style(statValue)
-							ui.Text(a.T("admin.system.imports")).Style(smallMuted)
-							switch {
-							case st.Imports.Running != 0:
-								ui.Text(a.T("admin.system.running", "count", st.Imports.Running)).Style(smallMuted)
-							case st.Imports.Error != 0:
-								ui.Text(a.T("admin.system.failed", "count", st.Imports.Error)).Style(errorStyle)
-							default:
-								ui.Text(a.T("admin.system.noIssues")).Style(smallMuted)
-							}
-						})
-						ui.Column().Style(statCard).Children(func() {
-							ui.Textf("%d/%d", st.Providers.Enabled, st.Providers.Total).Style(statValue)
-							ui.Text(a.T("admin.system.providersActive")).Style(smallMuted)
-						})
-						ui.Column().Style(statCard).Children(func() {
-							ui.Textf("%d", st.Users.Total).Style(statValue)
-							ui.Text(a.T("admin.system.users")).Style(smallMuted)
-							ui.Text(a.T("admin.system.admins", "count", st.Users.Admins)).Style(smallMuted)
+		a.centeredColumn(16).Children(func() {
+			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+				ui.Text(func() string { return a.T("admin.system") }).Style(titleStyle)
+				ui.Spacer()
+				ui.Button(func() string { return a.T("admin.system.refresh") }).Label("Refresh system").
+					OnClick(func() { refreshIx.Set(refreshIx.Peek() + 1) })
+			})
+			ui.Errored(a.errorBox(), func() {
+				ui.Loading(a.loadingBox(), func() {
+					ui.Dynamic(func() {
+						st := stats.Get()
+						if st == nil {
+							return
+						}
+						ui.Row().Style(s.Gap(12), s.Wrap(true)).Children(func() {
+							ui.Column().Style(statCard).Children(func() {
+								ui.Textf("%d", st.Library.TotalItems).Style(statValue)
+								ui.Text(a.T("admin.system.libraryItems")).Style(smallMuted)
+								ui.Text(fmt.Sprintf("%d %s · %d %s · %d %s", st.Library.Movies, a.T("admin.system.movies"),
+									st.Library.Shows, a.T("admin.system.shows"), st.Library.Episodes, a.T("admin.system.episodes"))).Style(smallMuted)
+							})
+							ui.Column().Style(statCard).Children(func() {
+								ui.Textf("%d/%d", st.Imports.Done, st.Imports.Total).Style(statValue)
+								ui.Text(a.T("admin.system.imports")).Style(smallMuted)
+								switch {
+								case st.Imports.Running != 0:
+									ui.Text(a.T("admin.system.running", "count", st.Imports.Running)).Style(smallMuted)
+								case st.Imports.Error != 0:
+									ui.Text(a.T("admin.system.failed", "count", st.Imports.Error)).Style(errorStyle)
+								default:
+									ui.Text(a.T("admin.system.noIssues")).Style(smallMuted)
+								}
+							})
+							ui.Column().Style(statCard).Children(func() {
+								ui.Textf("%d/%d", st.Providers.Enabled, st.Providers.Total).Style(statValue)
+								ui.Text(a.T("admin.system.providersActive")).Style(smallMuted)
+							})
+							ui.Column().Style(statCard).Children(func() {
+								ui.Textf("%d", st.Users.Total).Style(statValue)
+								ui.Text(a.T("admin.system.users")).Style(smallMuted)
+								ui.Text(a.T("admin.system.admins", "count", st.Users.Admins)).Style(smallMuted)
+							})
 						})
 					})
 				})
 			})
-		})
-		ui.Text(func() string { return a.T("admin.system.recentJobs") }).Style(sectionStyle)
-		ui.Errored(a.errorBox(), func() {
-			ui.Loading(a.loadingBox(), func() {
-				ui.Dynamic(func() {
-					list := jobs.Get()
-					if list == nil || len(list.Items) == 0 {
-						ui.Text(func() string { return a.T("admin.system.noJobs") }).Style(muted)
-						return
-					}
-					for i := range list.Items {
-						job := list.Items[i]
-						ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Padding(6, 0)).Children(func() {
-							ui.Text(job.Status).Style(s.FontWeight(s.Bold))
-							src := job.SourcePath
-							if src == "" {
-								src = a.T("admin.system.unknownPath")
-							}
-							ui.Text(src).Style(s.Grow(1), s.MaxLines(1))
-							ui.Text(fmt.Sprintf("%s · %d/%d · +%d ~%d", job.Stage, job.DoneItems, job.TotalItems, job.ImportedItems, job.UpdatedItems)).Style(smallMuted)
-						})
-					}
+			ui.Text(func() string { return a.T("admin.system.recentJobs") }).Style(sectionStyle)
+			ui.Errored(a.errorBox(), func() {
+				ui.Loading(a.loadingBox(), func() {
+					ui.Dynamic(func() {
+						list := jobs.Get()
+						if list == nil || len(list.Items) == 0 {
+							ui.Text(func() string { return a.T("admin.system.noJobs") }).Style(muted)
+							return
+						}
+						for i := range list.Items {
+							job := list.Items[i]
+							ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Padding(6, 0)).Children(func() {
+								ui.Text(job.Status).Style(s.FontWeight(s.Bold))
+								src := job.SourcePath
+								if src == "" {
+									src = a.T("admin.system.unknownPath")
+								}
+								ui.Text(src).Style(s.Grow(1), s.MaxLines(1))
+								ui.Text(fmt.Sprintf("%s · %d/%d · +%d ~%d", job.Stage, job.DoneItems, job.TotalItems, job.ImportedItems, job.UpdatedItems)).Style(smallMuted)
+							})
+						}
+					})
 				})
 			})
 		})
@@ -310,83 +316,85 @@ func (a *App) adminMissingPage() {
 	})
 
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
-		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-			ui.Text(func() string { return a.T("admin.missing") }).Style(titleStyle)
-			ui.Spacer()
-			ui.Button(func() string { return a.T("admin.missing.deleteAll") }).Label("Delete all missing").
-				OnClick(func() {
-					confirmText.Set(a.T("admin.missing.confirmDeleteAll"))
-					confirmAction = func() {
-						lid := libSel.Peek()
-						a.mutate(func() error {
-							return a.api.AdminDeleteMissing(context.Background(), lid)
-						}, func(err error) {
-							if err != nil {
-								a.toast(a.errText(err))
-								return
-							}
-							refreshIx.Set(refreshIx.Peek() + 1)
-							a.toast(a.T("common.saved"))
-						})
-					}
-					confirmOpen.Set(true)
-				})
-		})
-		ui.Errored(a.errorBox(), func() {
-			ui.Loading(a.loadingBox(), func() {
-				ui.Dynamic(func() {
-					b := bundle.Get()
-					if b == nil {
-						return
-					}
-					options := []string{""}
-					for _, l := range b.libs {
-						options = append(options, l.ID)
-					}
-					a.selectNamed(libSel, options, func(v string) string {
-						if v == "" {
-							return a.T("common.all")
-						}
-						for _, l := range b.libs {
-							if l.ID == v {
-								return l.Name
-							}
-						}
-						return v
-					}).Label("Library filter")
-					if b.list == nil || len(b.list.Items) == 0 {
-						ui.Text(func() string { return a.T("admin.missing.empty") }).Style(muted)
-						return
-					}
-					libName := map[string]string{}
-					for _, l := range b.libs {
-						libName[l.ID] = l.Name
-					}
-					for i := range b.list.Items {
-						item := b.list.Items[i]
-						ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Padding(6, 0)).Children(func() {
-							ui.Column().Style(s.Grow(1), s.Gap(2), s.MinWidth(0)).Children(func() {
-								ui.Text(item.Title).Style(s.FontWeight(s.Bold), s.MaxLines(1))
-								ui.Text(libName[item.LibraryID]).Style(smallMuted)
+		a.centeredColumn(16).Children(func() {
+			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+				ui.Text(func() string { return a.T("admin.missing") }).Style(titleStyle)
+				ui.Spacer()
+				ui.Button(func() string { return a.T("admin.missing.deleteAll") }).Label("Delete all missing").
+					OnClick(func() {
+						confirmText.Set(a.T("admin.missing.confirmDeleteAll"))
+						confirmAction = func() {
+							lid := libSel.Peek()
+							a.mutate(func() error {
+								return a.api.AdminDeleteMissing(context.Background(), lid)
+							}, func(err error) {
+								if err != nil {
+									a.toast(a.errText(err))
+									return
+								}
+								refreshIx.Set(refreshIx.Peek() + 1)
+								a.toast(a.T("common.saved"))
 							})
-							ui.Button(func() string { return a.T("admin.delete") }).Label("Delete " + item.Title).
-								OnClick(func() {
-									confirmText.Set(a.T("admin.confirmDeleteNamed", "name", item.Title))
-									confirmAction = func() {
-										a.mutate(func() error {
-											return a.api.AdminDeleteMedia(context.Background(), item.ID)
-										}, func(err error) {
-											if err != nil {
-												a.toast(a.errText(err))
-												return
-											}
-											refreshIx.Set(refreshIx.Peek() + 1)
-										})
-									}
-									confirmOpen.Set(true)
+						}
+						confirmOpen.Set(true)
+					})
+			})
+			ui.Errored(a.errorBox(), func() {
+				ui.Loading(a.loadingBox(), func() {
+					ui.Dynamic(func() {
+						b := bundle.Get()
+						if b == nil {
+							return
+						}
+						options := []string{""}
+						for _, l := range b.libs {
+							options = append(options, l.ID)
+						}
+						a.selectNamed(libSel, options, func(v string) string {
+							if v == "" {
+								return a.T("common.all")
+							}
+							for _, l := range b.libs {
+								if l.ID == v {
+									return l.Name
+								}
+							}
+							return v
+						}).Label("Library filter")
+						if b.list == nil || len(b.list.Items) == 0 {
+							ui.Text(func() string { return a.T("admin.missing.empty") }).Style(muted)
+							return
+						}
+						libName := map[string]string{}
+						for _, l := range b.libs {
+							libName[l.ID] = l.Name
+						}
+						for i := range b.list.Items {
+							item := b.list.Items[i]
+							ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Padding(6, 0)).Children(func() {
+								ui.Column().Style(s.Grow(1), s.Gap(2), s.MinWidth(0)).Children(func() {
+									ui.Text(item.Title).Style(s.FontWeight(s.Bold), s.MaxLines(1))
+									ui.Text(libName[item.LibraryID]).Style(smallMuted)
 								})
-						})
-					}
+								ui.Button(func() string { return a.T("admin.delete") }).Label("Delete " + item.Title).
+									OnClick(func() {
+										confirmText.Set(a.T("admin.confirmDeleteNamed", "name", item.Title))
+										confirmAction = func() {
+											a.mutate(func() error {
+												return a.api.AdminDeleteMedia(context.Background(), item.ID)
+											}, func(err error) {
+												if err != nil {
+													a.toast(a.errText(err))
+													return
+												}
+												refreshIx.Set(refreshIx.Peek() + 1)
+											})
+										}
+										confirmOpen.Set(true)
+									})
+							})
+						}
+					})
 				})
 			})
 		})

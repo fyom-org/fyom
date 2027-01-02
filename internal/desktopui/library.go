@@ -77,6 +77,7 @@ func (a *App) mediaGridCellHeightFor(metrics libraryGridMetrics) float32 {
 	if !a.compact() {
 		width -= 208 // sidebar
 		width -= 56  // page padding
+		width = min(width, pageContentMaxWidth)
 	} else {
 		width -= 32 // phone page padding
 	}
@@ -341,109 +342,111 @@ func (a *App) libraryPage() {
 			return false
 		}).
 		Children(func() {
-			ui.Show(func() bool { return !st.chromeHidden.Get() }, func() {
-				ui.Column().Style(libraryChromeStyle()).Children(func() {
-					ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-						ui.Text(func() string { return a.T("library.title") }).Style(titleStyle)
-						ui.Spacer()
-						ui.Text(func() string {
-							return a.T("library.count", "count", st.total.Get())
-						}).Style(smallMuted)
-					})
-					filterRow := s.Of(s.Gap(12), s.Align(s.Center), s.Wrap(true))
-					if a.tv {
-						filterRow = s.Of(s.Gap(12), s.Align(s.Center), s.Overflow(s.ScrollX), s.Wrap(false), s.Padding(4, 2))
-					}
-					ui.Row().Style(filterRow).Children(func() {
-						ui.Show(func() bool { return st.status.Get() == "" }, func() {
-							ui.SearchField(st.query).Placeholder(func() string { return a.T("library.search") }).Label("Search").Style(a.filterWidth(280, 180))
+			a.centeredColumn(14).Style(s.Grow(1)).Children(func() {
+				ui.Show(func() bool { return !st.chromeHidden.Get() }, func() {
+					ui.Column().Style(libraryChromeStyle()).Children(func() {
+						ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+							ui.Text(func() string { return a.T("library.title") }).Style(titleStyle)
+							ui.Spacer()
+							ui.Text(func() string {
+								return a.T("library.count", "count", st.total.Get())
+							}).Style(smallMuted)
 						})
-						ui.Show(func() bool { return len(st.libraries.Get()) > 1 }, func() {
-							ids := make([]string, 1, 1+len(st.libraries.Get()))
-							for _, lib := range st.libraries.Get() {
-								ids = append(ids, lib.ID)
-							}
-							a.selectNamed(st.library, ids, func(v string) string {
-								if v == "" {
-									return a.T("library.allLibraries")
-								}
+						filterRow := s.Of(s.Gap(12), s.Align(s.Center), s.Wrap(true))
+						if a.tv {
+							filterRow = s.Of(s.Gap(12), s.Align(s.Center), s.Overflow(s.ScrollX), s.Wrap(false), s.Padding(4, 2))
+						}
+						ui.Row().Style(filterRow).Children(func() {
+							ui.Show(func() bool { return st.status.Get() == "" }, func() {
+								ui.SearchField(st.query).Placeholder(func() string { return a.T("library.search") }).Label("Search").Style(a.filterWidth(280, 180))
+							})
+							ui.Show(func() bool { return len(st.libraries.Get()) > 1 }, func() {
+								ids := make([]string, 1, 1+len(st.libraries.Get()))
 								for _, lib := range st.libraries.Get() {
-									if lib.ID == v {
-										return lib.Name
+									ids = append(ids, lib.ID)
+								}
+								a.selectNamed(st.library, ids, func(v string) string {
+									if v == "" {
+										return a.T("library.allLibraries")
 									}
-								}
-								return v
-							}).Label("Library").Style(a.filterWidth(170, 150))
-						})
-						a.selectNamed(st.status, []string{"", "watching", "want_to_watch", "watched", "dropped"}, func(v string) string {
-							if v == "" {
-								return a.T("library.typeAll")
-							}
-							return a.T("status." + v)
-						}).Label("Status").Style(a.filterWidth(160, 120))
-						ui.Show(func() bool { return st.status.Get() == "" }, func() {
-							if a.tv {
-								a.tvTypeSelect(st.typeIx)
-							} else {
-								ui.Segmented(st.typeIx,
-									a.T("library.typeAll"), a.T("library.typeMovie"), a.T("library.typeShow")).Label("Type")
-							}
-							a.selectNamed(st.genre, st.genres, func(v string) string {
+									for _, lib := range st.libraries.Get() {
+										if lib.ID == v {
+											return lib.Name
+										}
+									}
+									return v
+								}).Label("Library").Style(a.filterWidth(170, 150))
+							})
+							a.selectNamed(st.status, []string{"", "watching", "want_to_watch", "watched", "dropped"}, func(v string) string {
 								if v == "" {
-									return a.T("library.allGenres")
+									return a.T("library.typeAll")
 								}
-								return v
-							}).Label("Genre").Style(a.filterWidth(180, 130))
-							a.selectNamed(st.sort, []string{"title_asc", "year_desc", "year_asc", "rating_desc", "created_desc"}, func(v string) string {
-								switch v {
-								case "year_desc":
-									return a.T("library.sortYearDesc")
-								case "year_asc":
-									return a.T("library.sortYearAsc")
-								case "rating_desc":
-									return a.T("library.sortRatingDesc")
-								case "created_desc":
-									return a.T("library.sortRecent")
+								return a.T("status." + v)
+							}).Label("Status").Style(a.filterWidth(160, 120))
+							ui.Show(func() bool { return st.status.Get() == "" }, func() {
+								if a.tv {
+									a.tvTypeSelect(st.typeIx)
+								} else {
+									ui.Segmented(st.typeIx,
+										a.T("library.typeAll"), a.T("library.typeMovie"), a.T("library.typeShow")).Label("Type")
 								}
-								return a.T("library.sortTitleAsc")
-							}).Label("Sort").Style(a.filterWidth(170, 130))
+								a.selectNamed(st.genre, st.genres, func(v string) string {
+									if v == "" {
+										return a.T("library.allGenres")
+									}
+									return v
+								}).Label("Genre").Style(a.filterWidth(180, 130))
+								a.selectNamed(st.sort, []string{"title_asc", "year_desc", "year_asc", "rating_desc", "created_desc"}, func(v string) string {
+									switch v {
+									case "year_desc":
+										return a.T("library.sortYearDesc")
+									case "year_asc":
+										return a.T("library.sortYearAsc")
+									case "rating_desc":
+										return a.T("library.sortRatingDesc")
+									case "created_desc":
+										return a.T("library.sortRecent")
+									}
+									return a.T("library.sortTitleAsc")
+								}).Label("Sort").Style(a.filterWidth(170, 130))
+							})
 						})
 					})
 				})
-			})
-			if a.tv {
+				if a.tv {
+					ui.Text(st.errTxt).Style(errorStyle)
+					ui.Show(func() bool { return st.page.Get() == 0 && st.errTxt.Get() == "" }, a.loadingBox())
+					ui.Show(func() bool { return st.page.Get() > 0 && len(st.items.Get()) == 0 }, func() {
+						ui.Text(a.T("library.empty")).Style(muted)
+					})
+					a.tvLibraryGrid(st, loadMore)
+					return
+				}
 				ui.Text(st.errTxt).Style(errorStyle)
-				ui.Show(func() bool { return st.page.Get() == 0 && st.errTxt.Get() == "" }, a.loadingBox())
+				// Keep the grid or list mounted across Load more. Rebuilding it
+				// from a Dynamic that reads items or busy resets the scroll.
+				ui.Show(func() bool { return len(st.items.Get()) == 0 && st.page.Get() == 0 }, a.librarySkeleton)
 				ui.Show(func() bool { return st.page.Get() > 0 && len(st.items.Get()) == 0 }, func() {
-					ui.Text(a.T("library.empty")).Style(muted)
+					ui.Text(func() string { return a.T("library.empty") }).Style(muted)
 				})
-				a.tvLibraryGrid(st, loadMore)
-				return
-			}
-			ui.Text(st.errTxt).Style(errorStyle)
-			// Keep the grid or list mounted across Load more. Rebuilding it
-			// from a Dynamic that reads items or busy resets the scroll.
-			ui.Show(func() bool { return len(st.items.Get()) == 0 && st.page.Get() == 0 }, a.librarySkeleton)
-			ui.Show(func() bool { return st.page.Get() > 0 && len(st.items.Get()) == 0 }, func() {
-				ui.Text(func() string { return a.T("library.empty") }).Style(muted)
-			})
-			ui.Show(func() bool {
-				return len(st.items.Get()) > 0 && a.libraryView.Get() == libraryViewList
-			}, func() {
-				a.mediaListFill(st.items, "library", st.reloading, true)
-			})
-			ui.Show(func() bool {
-				return len(st.items.Get()) > 0 && a.libraryView.Get() != libraryViewList
-			}, func() {
-				a.mediaGridFill(st.items, "library", st.reloading, true)
-			})
-			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-				ui.Button(func() string { return a.T("library.loadMore") }).Label("Load more").
-					Style(tapTarget()).Disabled(func() bool {
-					return st.busy.Get() || st.total.Get()-len(st.items.Get()) == 0
-				}).OnClick(loadMore)
-				ui.Show(st.busy.Get, func() {
-					ui.Text(func() string { return a.T("common.loading") }).Style(smallMuted)
+				ui.Show(func() bool {
+					return len(st.items.Get()) > 0 && a.libraryView.Get() == libraryViewList
+				}, func() {
+					a.mediaListFill(st.items, "library", st.reloading, true)
+				})
+				ui.Show(func() bool {
+					return len(st.items.Get()) > 0 && a.libraryView.Get() != libraryViewList
+				}, func() {
+					a.mediaGridFill(st.items, "library", st.reloading, true)
+				})
+				ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+					ui.Button(func() string { return a.T("library.loadMore") }).Label("Load more").
+						Style(tapTarget()).Disabled(func() bool {
+						return st.busy.Get() || st.total.Get()-len(st.items.Get()) == 0
+					}).OnClick(loadMore)
+					ui.Show(st.busy.Get, func() {
+						ui.Text(func() string { return a.T("common.loading") }).Style(smallMuted)
+					})
 				})
 			})
 		})

@@ -204,7 +204,7 @@ func (a *App) detailBody(b *detailBundle, expandedSeasons *ui.Signal[map[int]boo
 	}
 	a.detailHero(item, playBusy, playInternal, playExternal)
 
-	ui.Column().Style(s.Gap(16), s.MaxWidth(980), s.Padding(func() s.Edges {
+	ui.Column().Style(s.Gap(16), s.Width(s.Fill), s.AlignSelf(s.Center), s.MaxWidth(980), s.Padding(func() s.Edges {
 		if a.tv {
 			return s.Pad(tvEdgeY, tvEdgeX)
 		}
@@ -373,7 +373,7 @@ func (a *App) detailHero(item *client.MediaItem, playBusy *ui.Signal[bool], onPl
 		return 430
 	}), s.Background(s.Palette.Background), s.Overflow(s.Clip)).Children(func() {
 		a.backdropLayers(item.Backdrop())
-		ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Padding(func() s.Edges {
+		ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Padding(func() s.Edges {
 			if a.tv {
 				return s.Pad(tvEdgeY, tvEdgeX)
 			}
@@ -382,7 +382,7 @@ func (a *App) detailHero(item *client.MediaItem, playBusy *ui.Signal[bool], onPl
 			}
 			return s.Pad(24, 28)
 		})).Children(func() {
-			ui.Row().Style(s.Gap(func() float32 {
+			ui.Row().Style(s.Width(s.Fill), s.MaxWidth(980-56), s.Gap(func() float32 {
 				if a.compact() {
 					return 14
 				}

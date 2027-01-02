@@ -22,11 +22,13 @@ func (a *App) adminPermissionsPage() {
 		return a.api.AdminPermissions(ctx)
 	})
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
-		ui.Text(func() string { return a.T("admin.permissions") }).Style(titleStyle)
-		ui.Errored(a.errorBox(), func() {
-			ui.Loading(a.loadingBox(), func() {
-				ui.Dynamic(func() {
-					a.permissionsMatrix(entries.Get())
+		a.centeredColumn(16).Children(func() {
+			ui.Text(func() string { return a.T("admin.permissions") }).Style(titleStyle)
+			ui.Errored(a.errorBox(), func() {
+				ui.Loading(a.loadingBox(), func() {
+					ui.Dynamic(func() {
+						a.permissionsMatrix(entries.Get())
+					})
 				})
 			})
 		})

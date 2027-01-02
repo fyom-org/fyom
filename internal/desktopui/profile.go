@@ -48,7 +48,7 @@ func localeName(code string) string {
 func (a *App) profilePage() {
 	user := a.user.Get()
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
-		ui.Column().Style(s.Gap(14), s.MaxWidth(func() s.Length {
+		ui.Column().Style(s.Gap(14), s.Width(s.Fill), s.AlignSelf(s.Center), s.MaxWidth(func() s.Length {
 			if a.tv {
 				return 640
 			}

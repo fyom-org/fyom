@@ -108,45 +108,47 @@ func (a *App) adminUsersPage() {
 	}
 
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
-		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-			ui.Show(func() bool { return !a.compact() }, func() {
-				ui.Text(func() string { return a.T("admin.users") }).Style(titleStyle)
+		a.centeredColumn(16).Children(func() {
+			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+				ui.Show(func() bool { return !a.compact() }, func() {
+					ui.Text(func() string { return a.T("admin.users") }).Style(titleStyle)
+				})
+				ui.Spacer()
+				ui.Button(func() string { return a.T("admin.system.refresh") }).Label("Refresh users").
+					OnClick(func() { refreshIx.Set(refreshIx.Peek() + 1) })
 			})
-			ui.Spacer()
-			ui.Button(func() string { return a.T("admin.system.refresh") }).Label("Refresh users").
-				OnClick(func() { refreshIx.Set(refreshIx.Peek() + 1) })
-		})
-		ui.Errored(a.errorBox(), func() {
-			ui.Loading(a.loadingBox(), func() {
-				ui.Dynamic(func() {
-					list := users.Get()
-					a.adminUserForms(form, refreshIx)
-					ui.Text(func() string {
-						accounts := 0
-						admins := 0
-						disabled := 0
-						for _, u := range list {
-							if u.Role == "guest" {
-								continue
+			ui.Errored(a.errorBox(), func() {
+				ui.Loading(a.loadingBox(), func() {
+					ui.Dynamic(func() {
+						list := users.Get()
+						a.adminUserForms(form, refreshIx)
+						ui.Text(func() string {
+							accounts := 0
+							admins := 0
+							disabled := 0
+							for _, u := range list {
+								if u.Role == "guest" {
+									continue
+								}
+								accounts++
+								if u.Role == "admin" {
+									admins++
+								}
+								if u.Disabled {
+									disabled++
+								}
 							}
-							accounts++
-							if u.Role == "admin" {
-								admins++
-							}
-							if u.Disabled {
-								disabled++
-							}
+							return a.T("admin.users.summary", "accounts", accounts, "admins", admins, "disabled", disabled)
+						}).Style(smallMuted)
+						if len(list) == 0 {
+							ui.Text(func() string { return a.T("admin.users.empty") }).Style(muted)
+							return
 						}
-						return a.T("admin.users.summary", "accounts", accounts, "admins", admins, "disabled", disabled)
-					}).Style(smallMuted)
-					if len(list) == 0 {
-						ui.Text(func() string { return a.T("admin.users.empty") }).Style(muted)
-						return
-					}
-					for _, u := range list {
-						user := u
-						a.adminUserRow(user, form, openReset, openDelete)
-					}
+						for _, u := range list {
+							user := u
+							a.adminUserRow(user, form, openReset, openDelete)
+						}
+					})
 				})
 			})
 		})

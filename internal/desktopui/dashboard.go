@@ -18,25 +18,27 @@ func (a *App) dashboardPage() {
 	})
 
 	ui.ScrollView().Style(a.pagePad()).Children(func() {
-		ui.Text(func() string { return a.T("dashboard.title") }).Style(titleStyle)
-		ui.Text(func() string { return a.T("dashboard.continueWatching") }).Style(sectionStyle)
-		ui.Errored(a.errorBox(), func() {
-			ui.Loading(a.loadingBox(), func() {
-				ui.Dynamic(func() {
-					a.continueRows(cont.Get())
+		a.centeredColumn(16).Children(func() {
+			ui.Text(func() string { return a.T("dashboard.title") }).Style(titleStyle)
+			ui.Text(func() string { return a.T("dashboard.continueWatching") }).Style(sectionStyle)
+			ui.Errored(a.errorBox(), func() {
+				ui.Loading(a.loadingBox(), func() {
+					ui.Dynamic(func() {
+						a.continueRows(cont.Get())
+					})
 				})
 			})
-		})
-		ui.Text(func() string { return a.T("dashboard.recentlyAdded") }).Style(sectionStyle)
-		ui.Errored(a.errorBox(), func() {
-			ui.Loading(a.loadingBox(), func() {
-				ui.Dynamic(func() {
-					list := recent.Get()
-					if list == nil || len(list.Items) == 0 {
-						ui.Text(func() string { return a.T("dashboard.empty") }).Style(muted)
-						return
-					}
-					a.mediaGrid(list.Items, "recent", false)
+			ui.Text(func() string { return a.T("dashboard.recentlyAdded") }).Style(sectionStyle)
+			ui.Errored(a.errorBox(), func() {
+				ui.Loading(a.loadingBox(), func() {
+					ui.Dynamic(func() {
+						list := recent.Get()
+						if list == nil || len(list.Items) == 0 {
+							ui.Text(func() string { return a.T("dashboard.empty") }).Style(muted)
+							return
+						}
+						a.mediaGrid(list.Items, "recent", false)
+					})
 				})
 			})
 		})
