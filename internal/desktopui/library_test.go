@@ -864,6 +864,96 @@ func TestLibraryLoadMoreShowsOneLoading(t *testing.T) {
 	waitFor(t, tt, "load more finished", func() bool { return !tt.HasText("Loading…") })
 }
 
+func TestLibraryLoadMoreDoesNotDimPosterWall(t *testing.T) {
+	items := make([]client.MediaItem, 80)
+	for i := range items {
+		items[i] = client.MediaItem{
+			ID:    fmt.Sprintf("m%02d", i+1),
+			Type:  "movie",
+			Title: fmt.Sprintf("Film %02d", i+1),
+			Year:  new(2020),
+		}
+	}
+	fake := &libraryPageAPI{fakeAPI: &fakeAPI{}, items: items, total: len(items)}
+	app := NewApp(fake, &MemoryTokenStore{})
+	tt := ui.NewTester(app.View, 1000, 700)
+	t.Cleanup(tt.Close)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/library")
+	waitForText(t, tt, "Film 01")
+	waitFor(t, tt, "library loading finished", func() bool { return !tt.HasText("Loading…") })
+	settle(tt, 8)
+
+	grid, ok := tt.AccessByRole(ui.RoleList, "library")
+	if !ok {
+		t.Fatalf("library grid not found; texts=%q", tt.Texts())
+	}
+	center := ui.Point{X: grid.Bounds.X + grid.Bounds.W/2, Y: grid.Bounds.Y + grid.Bounds.H/2}
+	for range 24 {
+		if libraryItemVisible(tt, "Load more") {
+			break
+		}
+		tt.Scroll(center, 0, 480)
+		settle(tt, 2)
+	}
+	if !libraryItemVisible(tt, "Load more") {
+		t.Fatalf("could not scroll Load more into view; texts=%q", tt.Texts())
+	}
+	tt.Advance(libraryChromeMotionDuration)
+	settle(tt, 4)
+	grid, ok = tt.AccessByRole(ui.RoleList, "library")
+	if !ok {
+		t.Fatalf("library grid not found after scrolling to Load more; texts=%q", tt.Texts())
+	}
+	before := libraryGridLuma(tt, grid.Bounds)
+
+	block := make(chan struct{})
+	fake.mu.Lock()
+	fake.block = block
+	fake.mu.Unlock()
+
+	if err := tt.Click("Load more"); err != nil {
+		t.Fatalf("click Load more: %v; texts=%q", err, tt.Texts())
+	}
+	waitFor(t, tt, "second library page", func() bool { return fake.libraryCallCount() >= 2 })
+	waitForText(t, tt, "Loading…")
+	during, ok := tt.AccessByRole(ui.RoleList, "library")
+	if !ok {
+		t.Fatalf("library grid not found during load more; texts=%q", tt.Texts())
+	}
+	busy := libraryGridLuma(tt, during.Bounds)
+	if busy < before-8 || busy > before+8 {
+		t.Fatalf("load more changed poster wall brightness from %.1f to %.1f", before, busy)
+	}
+	close(block)
+	waitFor(t, tt, "load more finished", func() bool { return !tt.HasText("Loading…") })
+}
+
+func libraryGridLuma(tt *ui.Tester, r ui.Rect) float64 {
+	img := tt.Image()
+	b := img.Bounds()
+	x0 := max(b.Min.X, int(r.X))
+	y0 := max(b.Min.Y, int(r.Y))
+	x1 := min(b.Max.X, int(r.X+r.W))
+	y1 := min(b.Max.Y, int(r.Y+r.H))
+	if x1 <= x0 || y1 <= y0 {
+		return 0
+	}
+	var sum float64
+	n := 0
+	for y := y0; y < y1; y += 4 {
+		for x := x0; x < x1; x += 4 {
+			c := img.RGBAAt(x, y)
+			sum += 0.2126*float64(c.R) + 0.7152*float64(c.G) + 0.0722*float64(c.B)
+			n++
+		}
+	}
+	if n == 0 {
+		return 0
+	}
+	return sum / float64(n)
+}
+
 func TestLibraryLoadMoreKeepsScroll(t *testing.T) {
 	for _, view := range []string{libraryViewGrid, libraryViewList} {
 		t.Run(view, func(t *testing.T) {

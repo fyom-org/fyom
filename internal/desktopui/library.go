@@ -101,16 +101,20 @@ func (a *App) filterWidth(desktop, tv s.Length) s.Attr {
 }
 
 type libraryState struct {
-	query     *ui.Signal[string]
-	typeIx    *ui.Signal[int]
-	status    *ui.Signal[string]
-	genre     *ui.Signal[string]
-	sort      *ui.Signal[string]
-	library   *ui.Signal[string]
-	items     *ui.Signal[[]client.MediaItem]
-	page      *ui.Signal[int]
-	total     *ui.Signal[int]
-	busy      *ui.Signal[bool]
+	query   *ui.Signal[string]
+	typeIx  *ui.Signal[int]
+	status  *ui.Signal[string]
+	genre   *ui.Signal[string]
+	sort    *ui.Signal[string]
+	library *ui.Signal[string]
+	items   *ui.Signal[[]client.MediaItem]
+	page    *ui.Signal[int]
+	total   *ui.Signal[int]
+	busy    *ui.Signal[bool]
+	// reloading dims the current cards while a filter reload replaces
+	// them. Load more leaves the cards at full opacity so the poster
+	// wall does not flash.
+	reloading *ui.Signal[bool]
 	errTxt    *ui.Signal[string]
 	genres    *ui.Signal[[]string]
 	libraries *ui.Signal[[]client.Library]
@@ -138,6 +142,7 @@ func (a *App) libraryPage() {
 		page:         ui.NewSignal(0),
 		total:        ui.NewSignal(0),
 		busy:         ui.NewSignal(false),
+		reloading:    ui.NewSignal(false),
 		errTxt:       ui.NewSignal(""),
 		genres:       ui.NewSignalFunc[[]string]([]string{""}, nil),
 		libraries:    ui.NewSignalFunc[[]client.Library](nil, nil),
@@ -171,6 +176,7 @@ func (a *App) libraryPage() {
 			return
 		}
 		st.busy.Set(true)
+		st.reloading.Set(true)
 		st.reloadPending = false
 		var list *client.MediaList
 		a.mutate(func() error {
@@ -181,10 +187,12 @@ func (a *App) libraryPage() {
 			if st.reloadPending {
 				st.reloadPending = false
 				st.busy.Set(false)
+				st.reloading.Set(false)
 				reload()
 				return
 			}
 			st.busy.Set(false)
+			st.reloading.Set(false)
 			if err != nil {
 				st.errTxt.Set(a.errText(err))
 				return
@@ -405,12 +413,12 @@ func (a *App) libraryPage() {
 			ui.Show(func() bool {
 				return len(st.items.Get()) > 0 && a.libraryView.Get() == libraryViewList
 			}, func() {
-				a.mediaListFill(st.items, "library", st.busy, true)
+				a.mediaListFill(st.items, "library", st.reloading, true)
 			})
 			ui.Show(func() bool {
 				return len(st.items.Get()) > 0 && a.libraryView.Get() != libraryViewList
 			}, func() {
-				a.mediaGridFill(st.items, "library", st.busy, true)
+				a.mediaGridFill(st.items, "library", st.reloading, true)
 			})
 			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
 				ui.Button(func() string { return a.T("library.loadMore") }).Label("Load more").

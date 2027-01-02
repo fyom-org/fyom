@@ -62,6 +62,8 @@ do not promise stability.
 - Desktop library: Load more now shows one Loading label, next to the
   button. The extra Loading above the poster wall is gone, including the
   one that appeared once when the library opened.
+- Desktop library: Load more no longer dims the poster wall and then
+  restores it, which made the page flash.
 - Marking a movie, episode, or show as Watched now shows Watched in the
   library and detail pages. A show marks its aired episodes watched, and
   leftover progress leaves Continue Watching.
