@@ -1,7 +1,7 @@
 github.com/ProtonMail/go-crypto v1.4.1 h1:9RfcZHqEQUvP8RzecWEUafnZVtEvrBVL9BiF67IQOfM=
 github.com/ProtonMail/go-crypto v1.4.1/go.mod h1:e1OaTyu5SYVrO9gKOEhTc+5UcXtTUa+P3uLudwcgPqo=
-github.com/arixbit/mygo-player v0.9.5 h1:g/Y9iejdfdZK7YXfXIqZ7Wv/+btL+dc4yQ+jOQaaA8Q=
-github.com/arixbit/mygo-player v0.9.5/go.mod h1:ThapkMKCNguGcbaQfCoyZ9T1k0GfKLZRanyh2jM5tPo=
+github.com/arixbit/mygo-player v0.9.7 h1:JBM8kbazHPET8GikmAXz1QzMyY6b6RxOG1UuYAQ0sQE=
+github.com/arixbit/mygo-player v0.9.7/go.mod h1:JcXdT3hA/32MNsmZVWFDSEU/F8rOHs+fz7LuuUWffGw=
 github.com/aws/aws-sdk-go-v2 v1.51.2 h1:qctFgj+9zkrTcCOqHm5ZlrXToyVXLPUYF2uFSO4ZGfY=
 github.com/aws/aws-sdk-go-v2 v1.51.2/go.mod h1:w2QxbADxvPZZyTa2RUgI+/pPbAHdp6q9fi5tDcNVIEE=
 github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.8.2 h1:bv5wiQvwL27c/gdQIVi7XKQdX/Vc2XPJvlX468e9LAQ=

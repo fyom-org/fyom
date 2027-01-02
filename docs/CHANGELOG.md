@@ -19,6 +19,8 @@ do not promise stability.
 - Library density is now set on the Profile page in both the desktop
   app and the web UI. Library pages still apply the saved comfortable
   or compact grid.
+- Embedded playback uses `mygo-player` v0.9.7, matching MyGo
+  v1.0.0-beta.20.
 
 ### Added
 - Native UI: TV show pages group episodes by season and can expand or

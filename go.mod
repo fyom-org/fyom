@@ -3,7 +3,7 @@ module github.com/fyom-org/fyom
 go 1.27.3
 
 require (
-	github.com/arixbit/mygo-player v0.9.5
+	github.com/arixbit/mygo-player v0.9.7
 	github.com/aws/aws-sdk-go-v2 v1.51.2
 	github.com/aws/aws-sdk-go-v2/config v1.34.3
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.3
