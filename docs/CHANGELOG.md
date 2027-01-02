@@ -42,6 +42,8 @@ do not promise stability.
   the upstream package.
 
 ### Added
+- Desktop: a toolbar button collapses and expands the sidebar, and
+  the choice persists between launches.
 - Browser player: the subtitle menu lists playable embedded SubRip,
   WebVTT and PGS tracks, not only ASS/SSA.
 - Native UI: TV show pages group episodes by season and can expand or

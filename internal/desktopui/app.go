@@ -123,26 +123,27 @@ type App struct {
 	screen           screenOps
 	// tv lays the app out for a television and its remote; mediaSession
 	// brings the remote's media keys, where the platform has them.
-	tv              bool
-	mediaSession    MediaSession
-	oidcStart       *client.NativeOIDCStart
-	oidcState       string
-	oidcServer      *http.Server
-	oidcCloseOnce   *sync.Once
-	oidcTimeoutStop func()
-	locale          *ui.Signal[string]
-	libraryDensity  *ui.Signal[string]
-	libraryView     *ui.Signal[string]
-	seasonsExpanded *ui.Signal[bool]
-	showCast        *ui.Signal[bool]
-	user            *ui.Signal[*client.User]
-	booted          *ui.Signal[bool]
-	system          *ui.Signal[*client.SystemStatus]
-	authMode        *ui.Signal[string] // "login" or "register"
-	authNotice      *ui.Signal[string] // shown on the login form after registration
-	authExpired     *ui.Signal[string] // i18n key for an expired-session login notice
-	authUser        *ui.Signal[string] // username to prefill on the login form
-	oidc            *ui.Signal[*client.OIDCConfig]
+	tv               bool
+	mediaSession     MediaSession
+	oidcStart        *client.NativeOIDCStart
+	oidcState        string
+	oidcServer       *http.Server
+	oidcCloseOnce    *sync.Once
+	oidcTimeoutStop  func()
+	locale           *ui.Signal[string]
+	libraryDensity   *ui.Signal[string]
+	libraryView      *ui.Signal[string]
+	seasonsExpanded  *ui.Signal[bool]
+	showCast         *ui.Signal[bool]
+	sidebarCollapsed *ui.Signal[bool]
+	user             *ui.Signal[*client.User]
+	booted           *ui.Signal[bool]
+	system           *ui.Signal[*client.SystemStatus]
+	authMode         *ui.Signal[string] // "login" or "register"
+	authNotice       *ui.Signal[string] // shown on the login form after registration
+	authExpired      *ui.Signal[string] // i18n key for an expired-session login notice
+	authUser         *ui.Signal[string] // username to prefill on the login form
+	oidc             *ui.Signal[*client.OIDCConfig]
 
 	// writeClipboard and shareLink carry the player's stream address to
 	// another app; tests replace them.
@@ -158,29 +159,30 @@ func NewApp(api API, store TokenStore) *App {
 	}
 	prefs := &MemoryPreferencesStore{}
 	return &App{
-		api:             api,
-		store:           store,
-		prefs:           prefs,
-		tokenKey:        LocalServerID,
-		router:          ui.NewRouter("/"),
-		images:          newImageCache(),
-		locale:          ui.NewSignal("en"),
-		libraryDensity:  ui.NewSignal(normalizeLibraryDensity(prefs.Load().LibraryDensity)),
-		libraryView:     ui.NewSignal(normalizeLibraryView(prefs.Load().LibraryView)),
-		seasonsExpanded: ui.NewSignal(!prefs.Load().SeasonsCollapsed),
-		showCast:        ui.NewSignal(!prefs.Load().CastHidden),
-		user:            ui.NewSignal[*client.User](nil),
-		booted:          ui.NewSignal(false),
-		system:          ui.NewSignal[*client.SystemStatus](nil),
-		authMode:        ui.NewSignal("login"),
-		authNotice:      ui.NewSignal(""),
-		authExpired:     ui.NewSignal(""),
-		authUser:        ui.NewSignal(""),
-		oidc:            ui.NewSignal[*client.OIDCConfig](nil),
-		oidcWaiting:     ui.NewSignal(false),
-		fullscreenSig:   ui.NewSignal(false),
-		connErr:         ui.NewSignal(""),
-		screen:          defaultScreenOps(),
+		api:              api,
+		store:            store,
+		prefs:            prefs,
+		tokenKey:         LocalServerID,
+		router:           ui.NewRouter("/"),
+		images:           newImageCache(),
+		locale:           ui.NewSignal("en"),
+		libraryDensity:   ui.NewSignal(normalizeLibraryDensity(prefs.Load().LibraryDensity)),
+		libraryView:      ui.NewSignal(normalizeLibraryView(prefs.Load().LibraryView)),
+		seasonsExpanded:  ui.NewSignal(!prefs.Load().SeasonsCollapsed),
+		showCast:         ui.NewSignal(!prefs.Load().CastHidden),
+		sidebarCollapsed: ui.NewSignal(prefs.Load().SidebarCollapsed),
+		user:             ui.NewSignal[*client.User](nil),
+		booted:           ui.NewSignal(false),
+		system:           ui.NewSignal[*client.SystemStatus](nil),
+		authMode:         ui.NewSignal("login"),
+		authNotice:       ui.NewSignal(""),
+		authExpired:      ui.NewSignal(""),
+		authUser:         ui.NewSignal(""),
+		oidc:             ui.NewSignal[*client.OIDCConfig](nil),
+		oidcWaiting:      ui.NewSignal(false),
+		fullscreenSig:    ui.NewSignal(false),
+		connErr:          ui.NewSignal(""),
+		screen:           defaultScreenOps(),
 		writeClipboard: func(text string) error {
 			mygo.Clipboard.WriteText(text)
 			return nil
@@ -202,6 +204,7 @@ func (a *App) SetPreferencesStore(store PreferencesStore) {
 	a.libraryView.Set(normalizeLibraryView(store.Load().LibraryView))
 	a.seasonsExpanded.Set(!store.Load().SeasonsCollapsed)
 	a.showCast.Set(!store.Load().CastHidden)
+	a.sidebarCollapsed.Set(store.Load().SidebarCollapsed)
 }
 
 // LibraryDensity returns the persisted media-grid density.
@@ -291,6 +294,28 @@ func (a *App) saveShowCast(show bool) {
 	}
 	prefs := a.prefs.Load()
 	prefs.CastHidden = !show
+	_ = a.prefs.Save(prefs)
+}
+
+// SidebarCollapsed reports whether the desktop sidebar is hidden.
+func (a *App) SidebarCollapsed() bool { return a.sidebarCollapsed.Peek() }
+
+// setSidebarCollapsed hides or shows the desktop sidebar and saves the
+// choice for the next launch.
+func (a *App) setSidebarCollapsed(collapsed bool) {
+	if a.sidebarCollapsed.Peek() == collapsed {
+		return
+	}
+	a.sidebarCollapsed.Set(collapsed)
+	a.saveSidebarCollapsed(collapsed)
+}
+
+func (a *App) saveSidebarCollapsed(collapsed bool) {
+	if a.prefs == nil {
+		return
+	}
+	prefs := a.prefs.Load()
+	prefs.SidebarCollapsed = collapsed
 	_ = a.prefs.Save(prefs)
 }
 
@@ -664,7 +689,7 @@ func (a *App) openOnTap(picked *ui.Signal[string], open func(string)) {
 // bottom tab bar instead.
 func (a *App) shellView() {
 	ui.Row().Style(s.Direction(s.Horizontal), s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
-		ui.Show(func() bool { return !a.compact() && !a.playerChromeHidden() }, func() {
+		ui.Show(func() bool { return !a.compact() && !a.playerChromeHidden() && !a.sidebarCollapsed.Get() }, func() {
 			a.sidebar()
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
@@ -673,6 +698,7 @@ func (a *App) shellView() {
 					a.mobileHeader()
 				}, func() {
 					ui.Toolbar(func() {
+						a.sidebarToggle()
 						ui.BackButton(a.router)
 						ui.ForwardButton(a.router)
 						ui.Text(a.router.Title).Style(s.FontWeight(s.Bold))
@@ -689,6 +715,18 @@ func (a *App) shellView() {
 			})
 		})
 	})
+}
+
+func (a *App) sidebarToggle() {
+	label := func() string {
+		if a.sidebarCollapsed.Get() {
+			return a.T("nav.expandSidebar")
+		}
+		return a.T("nav.collapseSidebar")
+	}
+	ui.Button("").Label(label).Tooltip(label).Style(s.Padding(6, 8)).
+		OnClick(func() { a.setSidebarCollapsed(!a.sidebarCollapsed.Peek()) }).
+		Children(func() { ui.Icon(iconSidebar).Style(s.Width(16), s.Height(16)) })
 }
 
 func (a *App) sidebar() {
