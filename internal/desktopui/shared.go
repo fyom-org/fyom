@@ -349,9 +349,60 @@ func (a *App) mediaGridWithMetrics(items []client.MediaItem, label string, busy,
 	a.openOnTap(picked, a.openMedia)
 }
 
+// mediaListFill is the library list: one row per item, poster on the
+// left and title, metadata and status on the right.
+func (a *App) mediaListFill(items []client.MediaItem, label string, busy, fill bool) {
+	list := ui.List(func() []client.MediaItem { return items },
+		func(m client.MediaItem) string { return m.ID },
+		func(m client.MediaItem, _ ui.ListRow) {
+			a.mediaListRow(m)
+		}).EstimatedRowHeight(140).Label(label)
+	attrs := []s.Attr{s.Dynamic(func() s.Attr {
+		if busy {
+			return s.Opacity(0.55)
+		}
+		return s.Opacity(1)
+	})}
+	if fill {
+		attrs = append(attrs, s.Grow(1), s.Height(0))
+	}
+	list.Style(attrs...)
+}
+
+func (a *App) mediaListRow(item client.MediaItem) {
+	m := item
+	ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Padding(8), s.MinWidth(0), s.Width(s.Fill)).
+		OnClick(func() { a.openMedia(m.ID) }).
+		Children(func() {
+			ui.Box().Style(s.Width(80), s.NoShrink(true)).Children(func() {
+				a.posterFill(m.Poster(), 320)
+			})
+			ui.Column().Style(s.Gap(4), s.MinWidth(0), s.Grow(1)).Children(func() {
+				ui.Text(m.Title).Style(s.FontSize(14), s.FontWeight(s.Bold), s.MaxLines(1))
+				ui.Text(a.cardMetaLine(&m)).Style(smallMuted, s.MaxLines(1))
+				if st := m.UserStatus; st != "" && st != "none" {
+					mediaStatusBadge(a.T("status."+st), st, false)
+				}
+			})
+		})
+}
+
 // librarySkeleton fills the grid while the first page loads, preserving
 // the layout that the real cards will occupy.
 func (a *App) librarySkeleton() {
+	if a.libraryView.Get() == libraryViewList {
+		placeholders := []string{"s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"}
+		ui.List(placeholders, func(id string) string { return id }, func(_ string, _ ui.ListRow) {
+			ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Padding(8)).Children(func() {
+				ui.Box().Style(posterBox, s.Width(80), s.AspectRatio(2.0/3.0), s.Background(s.Palette.Surface))
+				ui.Column().Style(s.Gap(6), s.Grow(1)).Children(func() {
+					ui.Box().Style(s.Width(s.Percent(40)), s.Height(12), s.Radius(3), s.Background(s.Palette.Border))
+					ui.Box().Style(s.Width(s.Percent(24)), s.Height(10), s.Radius(3), s.Background(s.Palette.Border))
+				})
+			})
+		}).EstimatedRowHeight(140).Label("library").Style(s.Grow(1), s.Height(0))
+		return
+	}
 	metrics := a.libraryGridMetrics()
 	placeholders := []string{"s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"}
 	ui.GridView(placeholders, func(id string) string { return id }, func(_ string, _ ui.ListRow) {

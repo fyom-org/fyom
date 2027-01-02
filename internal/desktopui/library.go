@@ -121,16 +121,6 @@ func (a *App) libraryPage() {
 		libraries: ui.NewSignalFunc[[]client.Library](nil, nil),
 	}
 	ctx := ui.Current()
-	densityIndex := func(density string) int {
-		if density == libraryDensityCompact {
-			return 1
-		}
-		return 0
-	}
-	densityIx := ui.NewSignal(densityIndex(a.libraryDensity.Get()))
-	ui.Watch(a.libraryDensity.Get, func(density, _ string) {
-		densityIx.Set(densityIndex(density))
-	})
 	params := func(page int) client.ListParams {
 		typ := ""
 		switch st.typeIx.Peek() {
@@ -373,19 +363,6 @@ func (a *App) libraryPage() {
 			a.tvLibraryGrid(st, loadMore)
 			return
 		}
-		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-			ui.Spacer()
-			ui.Text(func() string { return a.T("library.density") }).Style(smallMuted)
-			ui.Segmented(densityIx,
-				a.T("library.densityComfortable"), a.T("library.densityCompact")).
-				Label(a.T("library.density")).OnChange(func() {
-				if densityIx.Peek() == 1 {
-					a.setLibraryDensity(libraryDensityCompact)
-					return
-				}
-				a.setLibraryDensity(libraryDensityComfortable)
-			})
-		})
 		ui.Text(st.errTxt).Style(errorStyle)
 		ui.Show(func() bool { return st.busy.Get() && st.page.Get() > 0 }, func() {
 			ui.Text(func() string { return a.T("common.loading") }).Style(smallMuted)
@@ -397,6 +374,10 @@ func (a *App) libraryPage() {
 			}
 			if len(st.items.Get()) == 0 {
 				ui.Text(func() string { return a.T("library.empty") }).Style(muted)
+				return
+			}
+			if a.libraryView.Get() == libraryViewList {
+				a.mediaListFill(st.items.Get(), "library", st.busy.Get(), true)
 				return
 			}
 			a.mediaGridFill(st.items.Get(), "library", st.busy.Get(), true)

@@ -131,6 +131,7 @@ type App struct {
 	oidcTimeoutStop func()
 	locale          *ui.Signal[string]
 	libraryDensity  *ui.Signal[string]
+	libraryView     *ui.Signal[string]
 	user            *ui.Signal[*client.User]
 	booted          *ui.Signal[bool]
 	system          *ui.Signal[*client.SystemStatus]
@@ -162,6 +163,7 @@ func NewApp(api API, store TokenStore) *App {
 		images:         newImageCache(),
 		locale:         ui.NewSignal("en"),
 		libraryDensity: ui.NewSignal(normalizeLibraryDensity(prefs.Load().LibraryDensity)),
+		libraryView:    ui.NewSignal(normalizeLibraryView(prefs.Load().LibraryView)),
 		user:           ui.NewSignal[*client.User](nil),
 		booted:         ui.NewSignal(false),
 		system:         ui.NewSignal[*client.SystemStatus](nil),
@@ -192,6 +194,7 @@ func (a *App) SetPreferencesStore(store PreferencesStore) {
 	}
 	a.prefs = store
 	a.libraryDensity.Set(normalizeLibraryDensity(store.Load().LibraryDensity))
+	a.libraryView.Set(normalizeLibraryView(store.Load().LibraryView))
 }
 
 // LibraryDensity returns the persisted media-grid density.
@@ -215,6 +218,29 @@ func (a *App) saveLibraryDensity(density string) {
 	}
 	prefs := a.prefs.Load()
 	prefs.LibraryDensity = density
+	_ = a.prefs.Save(prefs)
+}
+
+// LibraryView returns the persisted library layout.
+func (a *App) LibraryView() string { return a.libraryView.Peek() }
+
+// setLibraryView updates the library layout and saves the preference.
+// Invalid values fall back to grid.
+func (a *App) setLibraryView(view string) {
+	view = normalizeLibraryView(view)
+	if a.libraryView.Peek() == view {
+		return
+	}
+	a.libraryView.Set(view)
+	a.saveLibraryView(view)
+}
+
+func (a *App) saveLibraryView(view string) {
+	if a.prefs == nil {
+		return
+	}
+	prefs := a.prefs.Load()
+	prefs.LibraryView = view
 	_ = a.prefs.Save(prefs)
 }
 

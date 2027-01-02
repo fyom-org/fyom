@@ -480,18 +480,12 @@ func TestLibrarySelectorShownOnlyWithMultipleLibraries(t *testing.T) {
 
 func TestLibraryDensitySwitchUpdatesAndPersists(t *testing.T) {
 	store := &MemoryPreferencesStore{}
-	fake := &libraryPageAPI{
-		fakeAPI: &fakeAPI{},
-		items:   []client.MediaItem{{ID: "m1", Type: "movie", Title: "Film One", Year: new(2024)}},
-		total:   1,
-	}
-	app := NewApp(fake, &MemoryTokenStore{})
+	app := NewApp(&fakeAPI{}, &MemoryTokenStore{})
 	app.SetPreferencesStore(store)
-	tt := ui.NewTester(app.View, 1000, 760)
+	tt := ui.NewTester(app.View, 1000, 800)
 	loginAs(t, tt, "alice", "secret")
-	app.router.Push("/library")
-	waitFor(t, tt, "library request", func() bool { return fake.libraryCallCount() >= 1 })
-	waitForText(t, tt, "1 items")
+	app.router.Push("/profile")
+	waitForText(t, tt, "Library density")
 	settle(tt, 30)
 
 	if app.LibraryDensity() != libraryDensityComfortable {
@@ -511,17 +505,62 @@ func TestLibraryDensitySwitchUpdatesAndPersists(t *testing.T) {
 	}
 }
 
+func TestLibraryViewSwitchUpdatesAndPersists(t *testing.T) {
+	store := &MemoryPreferencesStore{}
+	fake := &libraryPageAPI{
+		fakeAPI: &fakeAPI{},
+		items:   []client.MediaItem{{ID: "m1", Type: "movie", Title: "Film One", Year: new(2024)}},
+		total:   1,
+	}
+	app := NewApp(fake, &MemoryTokenStore{})
+	app.SetPreferencesStore(store)
+	tt := ui.NewTester(app.View, 1000, 800)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/profile")
+	waitForText(t, tt, "Library view")
+	settle(tt, 30)
+
+	if app.LibraryView() != libraryViewGrid {
+		t.Fatalf("default view = %q, want grid", app.LibraryView())
+	}
+	if !tt.Checked("Grid") {
+		t.Fatalf("grid is not selected; texts=%q", tt.Texts())
+	}
+
+	clickWithScroll(t, tt, "List")
+	waitFor(t, tt, "list view", func() bool { return app.LibraryView() == libraryViewList })
+	if !tt.Checked("List") {
+		t.Fatalf("list is not selected; texts=%q", tt.Texts())
+	}
+	if store.Load().LibraryView != libraryViewList {
+		t.Fatalf("saved view = %q, want list", store.Load().LibraryView)
+	}
+
+	app.router.Push("/library")
+	waitFor(t, tt, "library request", func() bool { return fake.libraryCallCount() >= 1 })
+	waitForText(t, tt, "Film One")
+}
+
+func TestLibraryViewRestoredFromPreferences(t *testing.T) {
+	store := &MemoryPreferencesStore{Prefs: LibraryPreferences{LibraryView: libraryViewList}}
+	app := NewApp(&fakeAPI{}, &MemoryTokenStore{})
+	app.SetPreferencesStore(store)
+	tt := ui.NewTester(app.View, 1000, 800)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/profile")
+	waitForText(t, tt, "List")
+	if !tt.Checked("List") {
+		t.Fatalf("restored list view is not selected; texts=%q", tt.Texts())
+	}
+}
+
 func TestLibraryDensityRestoredFromPreferences(t *testing.T) {
 	store := &MemoryPreferencesStore{Prefs: LibraryPreferences{LibraryDensity: libraryDensityCompact}}
-	app := NewApp(&libraryPageAPI{
-		fakeAPI: &fakeAPI{},
-		items:   []client.MediaItem{{ID: "m1", Type: "movie", Title: "Film One"}},
-		total:   1,
-	}, &MemoryTokenStore{})
+	app := NewApp(&fakeAPI{}, &MemoryTokenStore{})
 	app.SetPreferencesStore(store)
-	tt := ui.NewTester(app.View, 1000, 760)
+	tt := ui.NewTester(app.View, 1000, 800)
 	loginAs(t, tt, "alice", "secret")
-	app.router.Push("/library")
+	app.router.Push("/profile")
 	waitForText(t, tt, "Compact")
 	if !tt.Checked("Compact") {
 		t.Fatalf("restored compact density is not selected; texts=%q", tt.Texts())

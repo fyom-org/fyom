@@ -81,6 +81,66 @@
         <LanguageSwitcher variant="full" />
       </div>
 
+      <div class="pref-row density-pref">
+        <div>
+          <span class="pref-label">{{ $t('profile.libraryView') }}</span>
+          <p class="hint">
+            {{ $t('profile.libraryViewHint') }}
+          </p>
+        </div>
+
+        <div class="density-switch" role="group" :aria-label="$t('profile.libraryView')">
+          <button
+            type="button"
+            :class="['view-btn', { active: view === 'grid' }]"
+            :aria-pressed="view === 'grid'"
+            :title="$t('profile.viewGrid')"
+            @click="setView('grid')"
+          >
+            {{ $t('profile.viewGrid') }}
+          </button>
+          <button
+            type="button"
+            :class="['view-btn', { active: view === 'list' }]"
+            :aria-pressed="view === 'list'"
+            :title="$t('profile.viewList')"
+            @click="setView('list')"
+          >
+            {{ $t('profile.viewList') }}
+          </button>
+        </div>
+      </div>
+
+      <div class="pref-row density-pref">
+        <div>
+          <span class="pref-label">{{ $t('profile.libraryDensity') }}</span>
+          <p class="hint">
+            {{ $t('profile.libraryDensityHint') }}
+          </p>
+        </div>
+
+        <div class="density-switch" role="group" :aria-label="$t('profile.libraryDensity')">
+          <button
+            type="button"
+            :class="['density-btn', { active: density === 'comfortable' }]"
+            :aria-pressed="density === 'comfortable'"
+            :title="$t('profile.densityComfortable')"
+            @click="setDensity('comfortable')"
+          >
+            {{ $t('profile.densityComfortable') }}
+          </button>
+          <button
+            type="button"
+            :class="['density-btn', { active: density === 'compact' }]"
+            :aria-pressed="density === 'compact'"
+            :title="$t('profile.densityCompact')"
+            @click="setDensity('compact')"
+          >
+            {{ $t('profile.densityCompact') }}
+          </button>
+        </div>
+      </div>
+
       <div v-if="userStore.user && !userStore.isGuest" class="pref-row">
         <div>
           <span class="pref-label">{{ $t('profile.preferredAudioLangs') }}</span>
@@ -291,6 +351,8 @@ import { useUserStore } from '@/stores/user';
 import { isValidAudioLangList, parseAudioLangPrefs } from '@/lib/player/audioTrack';
 import { getSafeApiErrorMessage, isUnauthorizedOrForbidden } from '@/lib/api/errors';
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
+import { useLibraryDensity } from '@/composables/useLibraryDensity';
+import { useLibraryView } from '@/composables/useLibraryView';
 
 type PasswordField = 'oldPassword' | 'newPassword' | 'confirmPassword';
 
@@ -300,6 +362,8 @@ const MIN_PASSWORD_LENGTH = 6;
 const router = useRouter();
 const userStore = useUserStore();
 const { t } = useI18n();
+const { density, setDensity } = useLibraryDensity();
+const { view, setView } = useLibraryView();
 
 const loading = ref(false);
 const loadError = ref('');
@@ -677,10 +741,39 @@ h3 {
   gap: 16px;
 }
 
-.language-pref {
+.language-pref,
+.density-pref {
   padding-top: 14px;
   margin-top: 14px;
   border-top: 1px solid rgb(255 255 255 / 5%);
+}
+
+.density-switch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 2px;
+  background: #12121f;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+
+.density-btn,
+.view-btn {
+  min-height: 28px;
+  padding: 2px 8px;
+  color: #8888aa;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+}
+
+.density-btn.active,
+.view-btn.active {
+  color: #fff;
+  background: var(--color-primary);
 }
 
 .pref-label {

@@ -8,7 +8,11 @@
 
 ## [未发布]
 
+### 变更
+- 媒体库密度改到个人资料页设置，桌面端与 Web 端同步。媒体库页面仍会应用已保存的舒适或紧凑网格。
+
 ### 新增
+- 媒体库：在海报网格之外增加列表视图。桌面端与 Web 端的个人资料页可选择网格或列表，设置保存在本机。
 - 发布：Windows ARM64 服务器与桌面 zip
   （`fyom-server-VERSION-windows-arm64.zip`、
   `fyom-desktop-VERSION-windows-arm64.zip`）。Windows CI 任务在 x64

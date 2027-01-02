@@ -14,7 +14,7 @@ func TestFilePreferencesStoreRoundTrip(t *testing.T) {
 		t.Fatalf("empty store = %+v, want zero value", got)
 	}
 
-	want := LibraryPreferences{LibraryDensity: libraryDensityCompact}
+	want := LibraryPreferences{LibraryDensity: libraryDensityCompact, LibraryView: libraryViewList}
 	if err := store.Save(want); err != nil {
 		t.Fatal(err)
 	}
@@ -40,5 +40,15 @@ func TestFilePreferencesStoreRejectsInvalidDensity(t *testing.T) {
 	}
 	if got := store.Load().LibraryDensity; got != "" {
 		t.Fatalf("invalid density = %q, want empty", got)
+	}
+}
+
+func TestFilePreferencesStoreRejectsInvalidView(t *testing.T) {
+	store := NewFilePreferencesStore(t.TempDir())
+	if err := store.Save(LibraryPreferences{LibraryView: "table"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Load().LibraryView; got != "" {
+		t.Fatalf("invalid view = %q, want empty", got)
 	}
 }

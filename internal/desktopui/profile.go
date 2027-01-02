@@ -126,6 +126,50 @@ func (a *App) profilePage() {
 				ui.Text(func() string { return a.T("profile.language") }).Style(fieldLbl)
 				a.selectNamed(lang, SupportedLocales, localeName).Label("Language").Style(s.Width(180), tapTarget())
 			})
+			densityIndex := func(density string) int {
+				if density == libraryDensityCompact {
+					return 1
+				}
+				return 0
+			}
+			densityIx := ui.NewSignal(densityIndex(a.libraryDensity.Get()))
+			ui.Watch(a.libraryDensity.Get, func(density, _ string) {
+				densityIx.Set(densityIndex(density))
+			})
+			viewIndex := func(view string) int {
+				if view == libraryViewList {
+					return 1
+				}
+				return 0
+			}
+			viewIx := ui.NewSignal(viewIndex(a.libraryView.Get()))
+			ui.Watch(a.libraryView.Get, func(view, _ string) {
+				viewIx.Set(viewIndex(view))
+			})
+			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				ui.Text(func() string { return a.T("profile.view") }).Style(fieldLbl)
+				ui.Segmented(viewIx,
+					a.T("profile.viewGrid"), a.T("profile.viewList")).
+					Label(a.T("profile.view")).OnChange(func() {
+					if viewIx.Peek() == 1 {
+						a.setLibraryView(libraryViewList)
+						return
+					}
+					a.setLibraryView(libraryViewGrid)
+				})
+			})
+			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				ui.Text(func() string { return a.T("profile.density") }).Style(fieldLbl)
+				ui.Segmented(densityIx,
+					a.T("profile.densityComfortable"), a.T("profile.densityCompact")).
+					Label(a.T("profile.density")).OnChange(func() {
+					if densityIx.Peek() == 1 {
+						a.setLibraryDensity(libraryDensityCompact)
+						return
+					}
+					a.setLibraryDensity(libraryDensityComfortable)
+				})
+			})
 			if user != nil && !user.IsGuest() {
 				ui.TextInput(audioLangs).Placeholder("ja, en").Label("Preferred audio languages").Style(tapTarget())
 				ui.Text(func() string { return a.T("profile.audioLangsHint") }).Style(smallMuted)

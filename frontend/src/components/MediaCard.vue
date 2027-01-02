@@ -1,7 +1,7 @@
 <template>
   <router-link v-slot="{ navigate }" :to="`/media/${item.id}`" custom>
     <div
-      :class="['media-card', { compact }]"
+      :class="['media-card', { compact, 'list-layout': list }]"
       role="link"
       tabindex="0"
       @click="navigate"
@@ -69,6 +69,7 @@ const props = defineProps<{
   libraryName?: string;
   landscape?: boolean;
   compact?: boolean;
+  list?: boolean;
 }>();
 
 const router = useRouter();
@@ -345,6 +346,35 @@ const statusLabel = computed(() => {
 
 .status-dropped {
   background: #ff6b6b;
+}
+
+.media-card.list-layout {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 8px;
+}
+
+.media-card.list-layout:hover {
+  background: #1a1a2e;
+}
+
+.media-card.list-layout .poster-wrap {
+  flex: 0 0 80px;
+  width: 80px;
+  height: 120px;
+}
+
+.media-card.list-layout .info {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.media-card.list-layout .title {
+  font-size: var(--font-size-md);
 }
 
 .media-card.compact .info {

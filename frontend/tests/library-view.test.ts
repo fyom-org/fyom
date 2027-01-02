@@ -52,6 +52,7 @@ async function mountView(path = '/library') {
 beforeEach(() => {
   setActivePinia(createPinia());
   window.localStorage.removeItem('fyom-library-density');
+  window.localStorage.removeItem('fyom-library-view');
   mockGet.mockReset();
   mockApiRequest.mockReset();
   mockApiRequest.mockResolvedValue(envelope([{ id: 'lib-1', name: 'Movies', type: 'movie' }]));
@@ -236,25 +237,26 @@ describe('LibraryView presentation', () => {
     wrapper.unmount();
   });
 
-  it('persists density and applies compact card sizing', async () => {
+  it('applies compact card sizing from the stored density', async () => {
+    const comfortable = await mountView();
+    expect(comfortable.find('.density-btn').exists()).toBe(false);
+    expect(comfortable.find('.grid').classes()).toContain('density-comfortable');
+    comfortable.unmount();
+
+    window.localStorage.setItem('fyom-library-density', 'compact');
+    const compact = await mountView();
+    expect(compact.find('.grid').classes()).toContain('density-compact');
+    expect(compact.find('.media-card').classes()).toContain('compact');
+    compact.unmount();
+  });
+
+  it('renders a list from the stored library view', async () => {
+    window.localStorage.setItem('fyom-library-view', 'list');
     const wrapper = await mountView();
-    const buttons = wrapper.findAll('.density-btn');
-    expect(buttons).toHaveLength(2);
-    expect(buttons[0].attributes('aria-pressed')).toBe('true');
-    expect(wrapper.find('.grid').classes()).toContain('density-comfortable');
-
-    await buttons[1].trigger('click');
-    expect(window.localStorage.getItem('fyom-library-density')).toBe('compact');
-    expect(buttons[1].attributes('aria-pressed')).toBe('true');
-    expect(wrapper.find('.grid').classes()).toContain('density-compact');
-    expect(wrapper.find('.media-card').classes()).toContain('compact');
+    expect(wrapper.find('.media-list').exists()).toBe(true);
+    expect(wrapper.find('.grid').exists()).toBe(false);
+    expect(wrapper.find('.media-card').classes()).toContain('list-layout');
     wrapper.unmount();
-
-    const restored = await mountView();
-    expect(restored.findAll('.density-btn')[1].attributes('aria-pressed')).toBe('true');
-    expect(restored.find('.grid').classes()).toContain('density-compact');
-    expect(restored.find('.media-card').classes()).toContain('compact');
-    restored.unmount();
   });
 
   it('falls back to comfortable for an invalid stored density', async () => {

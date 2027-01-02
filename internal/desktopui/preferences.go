@@ -10,6 +10,8 @@ import (
 const (
 	libraryDensityComfortable = "comfortable"
 	libraryDensityCompact     = "compact"
+	libraryViewGrid           = "grid"
+	libraryViewList           = "list"
 )
 
 // LibraryPreferences are the native UI preferences that persist between
@@ -17,6 +19,7 @@ const (
 // player settings and server credentials have separate stores.
 type LibraryPreferences struct {
 	LibraryDensity string `json:"library_density,omitempty"`
+	LibraryView    string `json:"library_view,omitempty"`
 }
 
 // PreferencesStore persists native UI preferences.
@@ -54,6 +57,11 @@ func (s *FilePreferencesStore) Load() LibraryPreferences {
 	case libraryDensityComfortable, libraryDensityCompact:
 	default:
 		prefs.LibraryDensity = ""
+	}
+	switch prefs.LibraryView {
+	case libraryViewGrid, libraryViewList:
+	default:
+		prefs.LibraryView = ""
 	}
 	return prefs
 }
@@ -114,4 +122,12 @@ func normalizeLibraryDensity(density string) string {
 		return libraryDensityCompact
 	}
 	return libraryDensityComfortable
+}
+
+// normalizeLibraryView maps missing or unknown values to grid.
+func normalizeLibraryView(view string) string {
+	if view == libraryViewList {
+		return libraryViewList
+	}
+	return libraryViewGrid
 }

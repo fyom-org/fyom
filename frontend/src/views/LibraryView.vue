@@ -146,33 +146,8 @@
         {{ resultLabel }}
       </div>
 
-      <div class="meta-actions">
-        <div class="density-switch" role="group" :aria-label="$t('library.density')">
-          <button
-            type="button"
-            :class="['density-btn', { active: density === 'comfortable' }]"
-            :aria-pressed="density === 'comfortable'"
-            :title="$t('library.densityComfortable')"
-            @click="setDensity('comfortable')"
-          >
-            {{ $t('library.densityComfortable') }}
-          </button>
-          <button
-            type="button"
-            :class="['density-btn', { active: density === 'compact' }]"
-            :aria-pressed="density === 'compact'"
-            :title="$t('library.densityCompact')"
-            @click="setDensity('compact')"
-          >
-            {{ $t('library.densityCompact') }}
-          </button>
-        </div>
-        <button
-          v-if="hasActiveFilters"
-          type="button"
-          class="clear-filters-btn"
-          @click="clearFilters"
-        >
+      <div v-if="hasActiveFilters" class="meta-actions">
+        <button type="button" class="clear-filters-btn" @click="clearFilters">
           {{ $t('library.clearFilters') }}
         </button>
       </div>
@@ -185,14 +160,25 @@
 
     <div
       v-if="!hasFetched"
-      :class="['grid', 'skeleton-grid', `density-${density}`]"
+      :class="
+        view === 'list'
+          ? ['media-list', 'skeleton-grid']
+          : ['grid', 'skeleton-grid', `density-${density}`]
+      "
       aria-busy="true"
       aria-live="polite"
     >
-      <div v-for="n in 12" :key="n" class="skeleton-card" aria-hidden="true">
+      <div
+        v-for="n in 12"
+        :key="n"
+        :class="view === 'list' ? 'skeleton-row' : 'skeleton-card'"
+        aria-hidden="true"
+      >
         <div class="skeleton-poster"></div>
-        <div class="skeleton-line"></div>
-        <div class="skeleton-line short"></div>
+        <div class="skeleton-copy">
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line short"></div>
+        </div>
       </div>
       <span class="sr-only">{{ $t('library.loadingLibrary') }}</span>
     </div>
@@ -202,12 +188,16 @@
         {{ $t('common.loading') }}
       </div>
 
-      <div v-if="displayItems.length > 0" :class="['grid', `density-${density}`]">
+      <div
+        v-if="displayItems.length > 0"
+        :class="view === 'list' ? 'media-list' : ['grid', `density-${density}`]"
+      >
         <MediaCard
           v-for="media in displayItems"
           :key="media.id"
           :item="media"
-          :compact="density === 'compact'"
+          :compact="view === 'grid' && density === 'compact'"
+          :list="view === 'list'"
           @status-changed="onStatusChanged"
         />
       </div>
@@ -238,6 +228,8 @@ import { getActiveImportJobs, getMediaByStatus, getMediaGenres, getMediaList } f
 import { apiRequest } from '@/api/request';
 import { getSafeApiErrorMessage, isRecord } from '@/lib/api/errors';
 import { useLocaleFormat } from '@/composables/useLocaleFormat';
+import { useLibraryDensity } from '@/composables/useLibraryDensity';
+import { useLibraryView } from '@/composables/useLibraryView';
 import MediaCard from '@/components/MediaCard.vue';
 
 const { t } = useI18n();
@@ -265,16 +257,6 @@ interface MediaListResponse {
 
 const PAGE_SIZE = 20;
 const IMPORT_POLL_INTERVAL_MS = 2500;
-const DENSITY_KEY = 'fyom-library-density';
-type Density = 'comfortable' | 'compact';
-
-function readDensity(): Density {
-  try {
-    return window.localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'comfortable';
-  } catch {
-    return 'comfortable';
-  }
-}
 
 const TYPE_ALL = 'movie,show';
 const TYPE_MOVIE = 'movie';
@@ -349,16 +331,8 @@ const activeType = ref(TYPE_ALL);
 const activeSort = ref('title_asc');
 const activeStatus = ref(STATUS_ALL);
 const selectedGenre = ref('');
-const density = ref<Density>(readDensity());
-
-function setDensity(value: Density) {
-  density.value = value;
-  try {
-    window.localStorage.setItem(DENSITY_KEY, value);
-  } catch {
-    // Storage may be unavailable; the in-memory choice still applies.
-  }
-}
+const { density } = useLibraryDensity();
+const { view } = useLibraryView();
 
 let searchTimer: number | undefined;
 let fetchGeneration = 0;
@@ -932,31 +906,6 @@ function onStatusChanged(id: string, newStatus: string) {
   margin-left: auto;
 }
 
-.density-switch {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  background: #1a1a2e;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-}
-
-.density-btn {
-  min-height: 28px;
-  padding: 2px 8px;
-  color: #8888aa;
-  background: transparent;
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: var(--font-size-sm);
-}
-
-.density-btn.active {
-  color: #fff;
-  background: var(--color-primary);
-}
-
 .result-info {
   color: #666688;
   font-size: var(--font-size-sm);
@@ -1015,6 +964,29 @@ function onStatusChanged(id: string, newStatus: string) {
 .grid.density-compact {
   grid-template-columns: repeat(auto-fill, minmax(min(100px, 100%), 1fr));
   gap: var(--spacing-sm);
+}
+
+.media-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.skeleton-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+}
+
+.skeleton-row .skeleton-poster {
+  flex: 0 0 80px;
+  width: 80px;
+}
+
+.skeleton-copy {
+  flex: 1;
+  min-width: 0;
 }
 
 .empty-state {
