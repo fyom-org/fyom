@@ -9,6 +9,8 @@ do not promise stability.
 ## [Unreleased]
 
 ### Changed
+- Desktop media detail uses the same watch-status labels and Clear
+  action as the web UI.
 - Frontend HTTP requests use the native `fetch` API. The `ofetch`
   dependency is removed.
 - The Nix dev shell keeps the tools the Taskfile and CI invoke, and drops

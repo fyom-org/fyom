@@ -313,8 +313,8 @@ func TestLibraryLocalizedStatusPillsFitCompactPhone(t *testing.T) {
 		labels   []string
 	}{
 		{"en", []string{"watching", "want_to_watch", "watched", "dropped"}, []string{"Watching", "Want to watch", "Watched", "Dropped"}},
-		{"zh", []string{"watching", "want_to_watch", "watched", "dropped"}, []string{"在看", "想看", "已看", "弃剧"}},
-		{"ja", []string{"watching", "want_to_watch", "watched", "dropped"}, []string{"視聴中", "見たい", "視聴済み", "中止"}},
+		{"zh", []string{"watching", "want_to_watch", "watched", "dropped"}, []string{"在看", "想看", "看过", "弃剧"}},
+		{"ja", []string{"watching", "want_to_watch", "watched", "dropped"}, []string{"視聴中", "視聴したい", "視聴済み", "中止"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.locale, func(t *testing.T) {

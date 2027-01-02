@@ -9,6 +9,7 @@
 ## [未リリース]
 
 ### 変更
+- デスクトップのメディア詳細は、視聴状態の表記とクリア操作を Web UI と揃えました。
 - フロントエンドの HTTP リクエストはネイティブの `fetch` を使い、`ofetch` 依存を外しました。
 - Nix 開発シェルは Taskfile と CI が実際に使うツールだけを残し、未使用の CMake、Ninja、libclang、dbmate、グローバル TypeScript を外しました。
 - Nix flake の入力を更新しました。Playwright は nixpkgs の `playwright-driver` に合わせて 1.65.2 に固定しています。

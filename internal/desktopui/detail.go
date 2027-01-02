@@ -113,15 +113,21 @@ func (a *App) fetchBundle(ctx context.Context, id string) (*detailBundle, error)
 	return b, nil
 }
 
-var statusValues = []string{"none", "want_to_watch", "watching", "watched", "dropped"}
+// markStatusValues are the statuses a viewer can set, matching the web
+// detail page. Clearing a status is a separate action, not a fifth mark.
+var markStatusValues = []string{"want_to_watch", "watching", "watched", "dropped"}
 
-func statusIndex(status string) int {
-	for i, v := range statusValues {
+func markStatusIndex(status string) int {
+	for i, v := range markStatusValues {
 		if v == status {
 			return i
 		}
 	}
-	return 0
+	return -1
+}
+
+func hasMarkedStatus(status string) bool {
+	return markStatusIndex(status) >= 0
 }
 
 func (a *App) detailPage(id string) {
@@ -148,7 +154,8 @@ func (a *App) detailBody(b *detailBundle, expandedSeasons *ui.Signal[map[int]boo
 		return
 	}
 	item := b.item
-	statusIx := ui.NewSignal(statusIndex(item.UserStatus))
+	statusNow := ui.NewSignal(item.UserStatus)
+	statusIx := ui.NewSignal(markStatusIndex(item.UserStatus))
 	versionID := ui.NewSignal(defaultVersionID(item))
 	playBusy := ui.NewSignal(false)
 
@@ -253,40 +260,36 @@ func (a *App) detailBody(b *detailBundle, expandedSeasons *ui.Signal[map[int]boo
 		if u := a.user.Peek(); u != nil && u.IsGuest() {
 			ui.Text(func() string { return a.T("profile.guestNote") }).Style(muted)
 		} else {
-			ui.Text(func() string { return a.T("detail.status") }).Style(fieldLbl)
-			labels := make([]string, 0, len(statusValues))
-			for _, v := range statusValues {
+			ui.Text(func() string {
+				if hasMarkedStatus(statusNow.Get()) {
+					return a.T("detail.status")
+				}
+				return a.T("detail.markAs")
+			}).Style(fieldLbl)
+			labels := make([]string, 0, len(markStatusValues))
+			for _, v := range markStatusValues {
 				labels = append(labels, a.T("status."+v))
 			}
-			statusStr := ui.NewSignal(statusValues[statusIndex(item.UserStatus)])
+			statusStr := ui.NewSignal(item.UserStatus)
+			if !hasMarkedStatus(statusStr.Peek()) {
+				statusStr.Set("")
+			}
 			ui.Watch(statusIx.Get, func(ix, _ int) {
-				if ix >= 0 && ix < len(statusValues) && statusStr.Peek() != statusValues[ix] {
-					statusStr.Set(statusValues[ix])
+				if ix >= 0 && ix < len(markStatusValues) && statusStr.Peek() != markStatusValues[ix] {
+					statusStr.Set(markStatusValues[ix])
+				}
+				if ix < 0 && statusStr.Peek() != "" {
+					statusStr.Set("")
 				}
 			})
 			ui.Watch(statusStr.Get, func(v, _ string) {
-				if ix := statusIndex(v); ix != statusIx.Peek() {
+				if ix := markStatusIndex(v); ix != statusIx.Peek() {
 					statusIx.Set(ix)
 				}
 			})
-			// Segments follow the arrows, so a remote passing over them
-			// would change the status: a television picks from a list.
-			ui.Show(func() bool { return a.compact() || a.tv }, func() {
-				a.selectNamed(statusStr, statusValues, func(v string) string {
-					return a.T("status." + v)
-				}).Label("Status").Style(tapTarget())
-			}, func() {
-				ui.Segmented(statusIx, labels...).Label("Status")
-			})
-			ui.Watch(statusIx.Get, func(ix, _ int) {
-				if ix == statusIndex(item.UserStatus) {
-					return
-				}
-				var want string
-				switch ix {
-				case 0, 1, 2, 3, 4:
-					want = statusValues[ix]
-				default:
+			saveStatus := func(want string) {
+				current := statusNow.Peek()
+				if want == current || (want == "none" && !hasMarkedStatus(current)) {
 					return
 				}
 				a.mutate(func() error {
@@ -294,12 +297,39 @@ func (a *App) detailBody(b *detailBundle, expandedSeasons *ui.Signal[map[int]boo
 				}, func(err error) {
 					if err != nil {
 						a.toast(a.errText(err))
-						statusIx.Set(statusIndex(item.UserStatus))
+						statusIx.Set(markStatusIndex(statusNow.Peek()))
 						return
 					}
 					item.UserStatus = want
+					statusNow.Set(want)
+					statusIx.Set(markStatusIndex(want))
 					a.toast(a.T("common.saved"))
 				})
+			}
+			// Segments follow the arrows, so a remote passing over them
+			// would change the status: a television picks from a list.
+			ui.Show(func() bool { return a.compact() || a.tv }, func() {
+				a.selectNamed(statusStr, markStatusValues, func(v string) string {
+					if v == "" {
+						return a.T("detail.markAs")
+					}
+					return a.T("status." + v)
+				}).Label("Status").Style(tapTarget())
+			}, func() {
+				ui.Segmented(statusIx, labels...).Label("Status")
+			})
+			ui.Show(func() bool { return hasMarkedStatus(statusNow.Get()) }, func() {
+				ui.Button(func() string { return a.T("detail.clear") }).Label("Clear").
+					Style(tapTarget()).OnClick(func() { saveStatus("none") })
+			})
+			ui.Watch(statusIx.Get, func(ix, _ int) {
+				if ix == markStatusIndex(statusNow.Peek()) {
+					return
+				}
+				if ix < 0 || ix >= len(markStatusValues) {
+					return
+				}
+				saveStatus(markStatusValues[ix])
 			})
 		}
 		if item.Type == "show" {

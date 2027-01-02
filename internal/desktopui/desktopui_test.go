@@ -747,6 +747,25 @@ func TestProfileAdminRetainsAdminNavigationAfterPreferencesSave(t *testing.T) {
 	}
 }
 
+func TestDetailClearStatusMatchesWeb(t *testing.T) {
+	api := &statusAPI{fakeAPI: &fakeAPI{}}
+	app := NewApp(api, &MemoryTokenStore{})
+	tt := ui.NewTester(app.View, 1100, 800)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/media/m1")
+	waitForText(t, tt, "Status:")
+	waitForText(t, tt, "Clear")
+	if tt.HasText("None") {
+		t.Fatalf("detail status still offers None; texts=%q", tt.Texts())
+	}
+	clickWithScroll(t, tt, "Clear")
+	waitFor(t, tt, "clear sets status to none", func() bool { return api.saved() == "none" })
+	waitForText(t, tt, "Mark as:")
+	if tt.HasText("Clear") {
+		t.Fatalf("Clear stayed visible after clearing status; texts=%q", tt.Texts())
+	}
+}
+
 func TestShowDetailExternalPlayResolvesEpisode(t *testing.T) {
 	fake := &fakeAPI{}
 	app := NewApp(fake, &MemoryTokenStore{})
