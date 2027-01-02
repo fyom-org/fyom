@@ -871,6 +871,48 @@ func TestDetailHeroLogoAndBackdrop(t *testing.T) {
 	}
 }
 
+// The detail backdrop fills the whole content viewport, like the web's
+// fixed .backdrop, and stays fixed behind the content while it scrolls.
+func TestDetailBackdropFillsViewportAndStaysFixed(t *testing.T) {
+	red := solidPNG(t, 32, 32, color.RGBA{R: 255, A: 255})
+	blue := solidPNG(t, 32, 32, color.RGBA{B: 255, A: 255})
+	fake := &fakeAPI{fetchBytes: func(url string) ([]byte, error) {
+		if strings.Contains(url, "backdrop") {
+			return red, nil
+		}
+		return blue, nil
+	}}
+	app := NewApp(fake, &MemoryTokenStore{})
+	tt := ui.NewTester(app.View, 1000, 760)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/media/m1")
+	waitForText(t, tt, "A tagline.")
+	settle(tt, 60)
+
+	redPixels := func(img *image.RGBA, x0, y0, x1, y1 int) int {
+		n := 0
+		for y := y0; y < y1; y++ {
+			for x := x0; x < x1; x++ {
+				c := img.RGBAAt(x, y)
+				if int(c.R) > int(c.G)+10 && int(c.R) > int(c.B)+10 {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	// Below the old 430px hero band the backdrop is still visible,
+	// fading toward the page background.
+	if n := redPixels(tt.Image(), 300, 480, 950, 600); n < 1000 {
+		t.Errorf("backdrop pixels below the hero band = %d, want >1000", n)
+	}
+	tt.Scroll(ui.Point{X: 700, Y: 500}, 0, 300)
+	settle(tt, 30)
+	if n := redPixels(tt.Image(), 300, 480, 950, 600); n < 1000 {
+		t.Errorf("backdrop pixels after scrolling = %d, want the backdrop to stay fixed", n)
+	}
+}
+
 // Without image bytes (404s), the hero falls back to plain title text
 // and the page stays usable.
 func TestDetailHeroLogoFallbackOnFetchFailure(t *testing.T) {

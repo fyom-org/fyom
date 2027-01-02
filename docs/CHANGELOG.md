@@ -9,6 +9,9 @@ do not promise stability.
 ## [Unreleased]
 
 ### Changed
+- Desktop: the detail page backdrop fills the whole content viewport
+  and stays fixed behind the scrolling content, matching the web page's
+  immersive background, with the bottom progress bar.
 - Desktop: page content is centered in the window; wide pages cap at
   a maximum width and center instead of stretching to the right edge.
 - Library: scrolling the poster wall down hides the title and

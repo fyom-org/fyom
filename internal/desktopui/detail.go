@@ -137,14 +137,36 @@ func (a *App) detailPage(id string) {
 	// No page padding: the hero bleeds to the content edges and the
 	// body column carries its own padding (see detailBody).
 	expandedSeasons := ui.NewSignalFunc(map[int]bool{}, nil)
-	ui.ScrollView().Style(s.Grow(1)).Children(func() {
-		ui.Errored(a.errorBox(), func() {
-			ui.Loading(a.loadingBox(), func() {
-				ui.Dynamic(func() {
-					a.detailBody(bundle.Get(), expandedSeasons)
+	ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
+		ui.Dynamic(func() {
+			if b := bundle.Get(); b != nil && b.item != nil {
+				a.detailBackdrop(b)
+			}
+		})
+		ui.ScrollView().Style(s.Grow(1)).Children(func() {
+			ui.Errored(a.errorBox(), func() {
+				ui.Loading(a.loadingBox(), func() {
+					ui.Dynamic(func() {
+						a.detailBody(bundle.Get(), expandedSeasons)
+					})
 				})
 			})
 		})
+	})
+}
+
+// detailBackdrop paints the fixed full-page backdrop behind the detail
+// content, as the web page's fixed .backdrop does, with its bottom
+// progress bar while the item is in progress.
+func (a *App) detailBackdrop(b *detailBundle) {
+	a.backdropLayers(b.item.Backdrop())
+	if b.prog == nil || b.prog.Position <= 0 || b.prog.Duration <= 0 || b.prog.Finished {
+		return
+	}
+	ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(4),
+		s.Background(s.RGBA(255, 255, 255, 0.28))).PassThrough(true).Children(func() {
+		ui.Box().Style(s.Height(4), s.Width(s.Percent(float32(progressPercent(b.prog.Position, b.prog.Duration)))),
+			ui.GradientFill(backdropProgressGradient)).PassThrough(true)
 	})
 }
 
@@ -357,11 +379,10 @@ func (a *App) detailBody(b *detailBundle, expandedSeasons *ui.Signal[map[int]boo
 	})
 }
 
-// detailHero is the immersive banner at the top of the detail page:
-// blurred backdrop fades into the page background (backdropLayers),
-// with the poster, title logo (or image, when loaded), tagline,
-// facts, and playback actions anchored to its bottom edge — the
-// native counterpart of the web's fixed .backdrop hero.
+// detailHero is the banner at the top of the detail page, over the
+// page-wide backdrop (detailBackdrop): the poster, title logo (or
+// image, when loaded), tagline, facts, and playback actions anchored
+// to its bottom edge — the native counterpart of the web's hero.
 func (a *App) detailHero(item *client.MediaItem, playBusy *ui.Signal[bool], onPlay, onExternal func()) {
 	ui.Box().Style(s.Width(s.Fill), s.Height(func() s.Length {
 		if a.compact() {
@@ -371,8 +392,7 @@ func (a *App) detailHero(item *client.MediaItem, playBusy *ui.Signal[bool], onPl
 			return 360 // leaves the overview in view under it
 		}
 		return 430
-	}), s.Background(s.Palette.Background), s.Overflow(s.Clip)).Children(func() {
-		a.backdropLayers(item.Backdrop())
+	}), s.Overflow(s.Clip)).Children(func() {
 		ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Padding(func() s.Edges {
 			if a.tv {
 				return s.Pad(tvEdgeY, tvEdgeX)

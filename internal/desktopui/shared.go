@@ -146,6 +146,15 @@ var heroFadeGradient = ui.LinearGradient{
 	},
 }
 
+// backdropProgressGradient is the web backdrop's 4px progress fill.
+var backdropProgressGradient = ui.LinearGradient{
+	Angle: 90, // left -> right
+	Stops: []ui.GradientStop{
+		{Color: s.Hex("#6c63ff"), At: 0},
+		{Color: s.Hex("#2196f3"), At: 1},
+	},
+}
+
 var playerTopScrim = ui.LinearGradient{
 	Angle: 180,
 	Stops: []ui.GradientStop{
