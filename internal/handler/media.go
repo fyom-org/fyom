@@ -1090,6 +1090,14 @@ func (h *MediaHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if req.Status == "none" && item.Type == "show" {
+		if err := h.clearShowEpisodes(r.Context(), userIDStr, item.ID); err != nil {
+			h.logger.Error("failed to clear show episodes", "media_id", id, "user_id", userIDStr, "err", err)
+			response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")
+			return
+		}
+	}
+
 	response.Success(w, map[string]interface{}{
 		"status": req.Status,
 	})
@@ -1113,6 +1121,22 @@ func (h *MediaHandler) markWatched(ctx context.Context, userID string, item *mod
 		ids = append(ids, episodeIDs...)
 	}
 	return h.repo.FinishProgress(ctx, userID, ids)
+}
+
+// clearShowEpisodes undoes a show-level Watched mark: aired episodes
+// go back to none so they no longer display as watched, and the show's
+// derived status can become none.
+func (h *MediaHandler) clearShowEpisodes(ctx context.Context, userID, showID string) error {
+	episodeIDs, err := h.repo.ListAiredRepresentativeEpisodeIDs(ctx, showID)
+	if err != nil {
+		return err
+	}
+	for _, episodeID := range episodeIDs {
+		if err := h.statusRepo.SetStatus(ctx, userID, episodeID, "none"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // effectiveUserStatus returns the status clients should display.

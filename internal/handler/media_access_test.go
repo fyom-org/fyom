@@ -599,6 +599,62 @@ func TestManualWatchedClearsWatchingAndContinue(t *testing.T) {
 	assert.Empty(t, showContResp.Data)
 }
 
+func TestClearShowAfterWatchedClearsEpisodeStatus(t *testing.T) {
+	f := setupMediaAccessRouter(t)
+	ctx := context.Background()
+	statusRepo := repository.NewUserMediaStatusRepository(f.db)
+
+	rec := doReq(t, f.router, http.MethodPut, "/api/v1/media/"+f.showAllowed+"/status", f.normalToken, `{"status":"watched"}`)
+	require.Equal(t, http.StatusOK, rec.Code, "body=%s", rec.Body.String())
+
+	epWatched, err := statusRepo.GetStatus(ctx, "u-normal", f.episodeOK)
+	require.NoError(t, err)
+	assert.Equal(t, "watched", epWatched)
+
+	rec = doReq(t, f.router, http.MethodPut, "/api/v1/media/"+f.showAllowed+"/status", f.normalToken, `{"status":"none"}`)
+	require.Equal(t, http.StatusOK, rec.Code, "body=%s", rec.Body.String())
+
+	show := doReq(t, f.router, http.MethodGet, "/api/v1/library/"+f.showAllowed, f.normalToken, "")
+	require.Equal(t, http.StatusOK, show.Code, "body=%s", show.Body.String())
+	var showResp struct {
+		Data struct {
+			UserStatus string `json:"user_status"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(show.Body.Bytes(), &showResp))
+	assert.Equal(t, "none", showResp.Data.UserStatus)
+
+	episode := doReq(t, f.router, http.MethodGet, "/api/v1/library/"+f.episodeOK, f.normalToken, "")
+	require.Equal(t, http.StatusOK, episode.Code, "body=%s", episode.Body.String())
+	var episodeResp struct {
+		Data struct {
+			UserStatus string `json:"user_status"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(episode.Body.Bytes(), &episodeResp))
+	assert.Equal(t, "none", episodeResp.Data.UserStatus)
+
+	epStatus, err := statusRepo.GetStatus(ctx, "u-normal", f.episodeOK)
+	require.NoError(t, err)
+	assert.Equal(t, "none", epStatus)
+
+	listed := doReq(t, f.router, http.MethodGet, "/api/v1/library/"+f.showAllowed+"/episodes", f.normalToken, "")
+	require.Equal(t, http.StatusOK, listed.Code, "body=%s", listed.Body.String())
+	var listedResp struct {
+		Data []struct {
+			ID         string `json:"id"`
+			UserStatus string `json:"user_status"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(listed.Body.Bytes(), &listedResp))
+	require.NotEmpty(t, listedResp.Data)
+	for _, ep := range listedResp.Data {
+		if ep.ID == f.episodeOK {
+			assert.Equal(t, "none", ep.UserStatus)
+		}
+	}
+}
+
 func TestContinueWatchingLimitAndShowID(t *testing.T) {
 	f := setupMediaAccessRouter(t)
 	ctx := context.Background()
