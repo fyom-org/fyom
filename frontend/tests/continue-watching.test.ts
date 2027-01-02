@@ -60,6 +60,21 @@ describe('getContinueWatching', () => {
     await expect(getContinueWatching()).resolves.toEqual({ items: [item], total: 1 });
   });
 
+  it('sends optional limit and show_id query params', async () => {
+    mockGet.mockResolvedValue({
+      data: { code: 0, message: 'ok', data: [item] },
+      status: 200,
+      statusText: 'OK',
+    });
+
+    await getContinueWatching({ showId: 'show1', limit: 100 });
+
+    expect(mockGet).toHaveBeenCalledWith('/library/continue', {
+      query: { show_id: 'show1', limit: 100 },
+      authFailureMode: 'soft',
+    });
+  });
+
   it('returns an empty list for empty or malformed payloads', async () => {
     mockGet.mockResolvedValue({
       data: { code: 0, message: 'ok', data: [] },

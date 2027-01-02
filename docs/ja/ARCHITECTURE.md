@@ -156,7 +156,7 @@ JSON のリクエスト/レスポンス（`pkg/response` による統一エン�
 | PUT | `/api/v1/auth/me/preferences` | ロケール設定 |
 | GET | `/api/v1/libraries` | アクセス可能なライブラリ |
 | GET | `/api/v1/library` | メディア一覧（ページネーション、フィルタリング可） |
-| GET | `/api/v1/library/continue` | 視聴を継続するリスト |
+| GET | `/api/v1/library/continue` | 視聴を継続するリスト。既定は 20 件で、未完了の進捗が新しい順。任意の `limit`（1–100）と `show_id`（その番組のエピソードのみ）。 |
 | GET | `/api/v1/library/by-status` | ユーザー状態別のメディア |
 | GET | `/api/v1/library/jobs/{id}` | インポートジョブの状態 |
 | GET | `/api/v1/library/{id}/episodes` | 番組のエピソード一覧 |

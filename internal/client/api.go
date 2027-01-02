@@ -207,8 +207,22 @@ func (c *Client) ListByStatus(ctx context.Context, status string, page, pageSize
 // endpoint returns in the same MediaItem.Duration field — callers
 // must treat Duration as seconds here (and Position as seconds).
 func (c *Client) ContinueWatching(ctx context.Context) ([]MediaItem, error) {
+	return c.continueWatching(ctx, nil)
+}
+
+// ContinueWatchingForShow fetches unfinished progress for one show.
+// The home strip stays on the default 20-item window; series Play uses
+// this so an older in-progress episode is not hidden behind that cap.
+func (c *Client) ContinueWatchingForShow(ctx context.Context, showID string) ([]MediaItem, error) {
+	q := url.Values{}
+	q.Set("show_id", showID)
+	q.Set("limit", "100")
+	return c.continueWatching(ctx, q)
+}
+
+func (c *Client) continueWatching(ctx context.Context, query url.Values) ([]MediaItem, error) {
 	var out []MediaItem
-	if err := c.call(ctx, http.MethodGet, "/api/v1/library/continue", nil, nil, &out); err != nil {
+	if err := c.call(ctx, http.MethodGet, "/api/v1/library/continue", query, nil, &out); err != nil {
 		return nil, err
 	}
 	return out, nil

@@ -393,7 +393,7 @@ contract (auth, admin, system). Highlights:
 | `GET` | `/system/status` | System status (incl. `supported_locales`) |
 | `GET` | `/libraries` | Accessible libraries |
 | `GET` | `/library` | List media (paginated, filterable) |
-| `GET` | `/library/continue` / `/library/by-status` | Continue watching / by user status |
+| `GET` | `/library/continue` / `/library/by-status` | Continue watching (default 20, optional `limit` and `show_id`) / by user status |
 | `GET` | `/library/:id` | Single item detail |
 | `GET` | `/library/:id/episodes` | List episodes for a show |
 | `GET` | `/library/jobs/:id` | Import job status |

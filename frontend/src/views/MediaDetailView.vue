@@ -1011,7 +1011,10 @@ async function fetchSiblingEpisodes(showId: string, generation: number): Promise
 }
 
 async function fetchSeriesPlayData(showId: string, generation: number): Promise<void> {
-  const [epRes, contRes] = await Promise.allSettled([getEpisodes(showId), getContinueWatching()]);
+  const [epRes, contRes] = await Promise.allSettled([
+    getEpisodes(showId),
+    getContinueWatching({ showId, limit: 100 }),
+  ]);
   if (generation !== fetchGeneration) return;
   seriesEpisodes.value = epRes.status === 'fulfilled' ? epRes.value : [];
   seriesContinue.value = contRes.status === 'fulfilled' ? contRes.value.items : [];

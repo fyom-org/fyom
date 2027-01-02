@@ -61,7 +61,8 @@ func (r *MediaRepository) GetProgress(ctx context.Context, userID, mediaItemID s
 
 // GetContinueWatching returns media items with unfinished progress for a user.
 // allowedLibraryIDs: nil means no filter (admin), non-empty filters by m.library_id IN (...).
-func (r *MediaRepository) GetContinueWatching(ctx context.Context, userID string, limit int, allowedLibraryIDs []string) ([]MediaItemWithProgress, error) {
+// showID, when set, keeps only episodes of that show.
+func (r *MediaRepository) GetContinueWatching(ctx context.Context, userID string, limit int, allowedLibraryIDs []string, showID string) ([]MediaItemWithProgress, error) {
 	query := "SELECT " + PrefixedMediaColumns("m") + `,
 		w.position, w.duration, w.finished,
 		COALESCE(parent.title, '') AS show_title
@@ -78,6 +79,10 @@ func (r *MediaRepository) GetContinueWatching(ctx context.Context, userID string
 			args = append(args, id)
 		}
 		query += fmt.Sprintf(" AND m.library_id IN (%s)", strings.Join(placeholders, ","))
+	}
+	if showID != "" {
+		query += " AND m.parent_id = ?"
+		args = append(args, showID)
 	}
 
 	query += " AND m.status = 'available' AND " + VisibleVersionPredicate("m")

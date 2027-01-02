@@ -106,7 +106,7 @@ func (a *App) fetchBundle(ctx context.Context, id string) (*detailBundle, error)
 		if eps, err := a.api.Episodes(ctx, id); err == nil {
 			b.eps = eps
 		}
-		if cont, err := a.api.ContinueWatching(ctx); err == nil {
+		if cont, err := a.api.ContinueWatchingForShow(ctx, id); err == nil {
 			b.cont = cont
 		}
 	}

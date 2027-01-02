@@ -40,6 +40,8 @@ type fakeAPI struct {
 	activeJobsCalls int
 	// continueItems, when set, replace the Continue Watching response.
 	continueItems []client.MediaItem
+	// showContinueItems, when set, replace the show-scoped Continue Watching response.
+	showContinueItems []client.MediaItem
 
 	// counters for the admin mutations the remote-admin tests observe
 	libraryDeletes, libraryItemDeletes, checkMissing, imports int
@@ -170,6 +172,23 @@ func (f *fakeAPI) ContinueWatching(context.Context) ([]client.MediaItem, error) 
 	items[0].Position = 30
 	items[0].Duration = new(600)
 	return items[:1], nil
+}
+
+func (f *fakeAPI) ContinueWatchingForShow(ctx context.Context, showID string) ([]client.MediaItem, error) {
+	if f.showContinueItems != nil {
+		return f.showContinueItems, nil
+	}
+	items, err := f.ContinueWatching(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []client.MediaItem
+	for _, item := range items {
+		if item.ShowID == showID {
+			out = append(out, item)
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeAPI) MediaDetail(_ context.Context, id string) (*client.MediaItem, error) {
@@ -737,6 +756,26 @@ func TestShowDetailExternalPlayResolvesEpisode(t *testing.T) {
 	waitForText(t, tt, "Play with external player")
 	clickWithScroll(t, tt, "Play with external player")
 	waitFor(t, tt, "external play targets first episode", func() bool { return fake.extPlayID == "ep1" })
+}
+
+func TestShowDetailResumeUsesShowScopedContinueWatching(t *testing.T) {
+	home := make([]client.MediaItem, 20)
+	for i := range home {
+		home[i] = client.MediaItem{ID: "movie-" + string(rune('a'+i)), Type: "movie", Title: "Film"}
+	}
+	fake := &fakeAPI{
+		continueItems: home,
+		showContinueItems: []client.MediaItem{{
+			ID: "ep2", Type: "episode", Title: "Episode 2", ShowID: "show1",
+		}},
+	}
+	app := NewApp(fake, &MemoryTokenStore{})
+	tt := ui.NewTester(app.View, 1100, 800)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/media/show1")
+	waitForText(t, tt, "Play with external player")
+	clickWithScroll(t, tt, "Play with external player")
+	waitFor(t, tt, "external play resumes the show episode", func() bool { return fake.extPlayID == "ep2" })
 }
 
 func solidPNG(t *testing.T, w, h int, c color.RGBA) []byte {

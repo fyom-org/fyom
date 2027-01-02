@@ -33,6 +33,7 @@ type API interface {
 	ListByStatus(ctx context.Context, status string, page, pageSize int, libraryID string) (*client.MediaList, error)
 	Genres(ctx context.Context, p client.ListParams) ([]string, error)
 	ContinueWatching(ctx context.Context) ([]client.MediaItem, error)
+	ContinueWatchingForShow(ctx context.Context, showID string) ([]client.MediaItem, error)
 	ExchangeOIDC(ctx context.Context, code string) (*client.LoginData, error)
 	NativeOIDCStart(ctx context.Context, redirectURI string) (*client.NativeOIDCStart, error)
 	NativeOIDCExchange(ctx context.Context, code, state string) (*client.LoginData, error)

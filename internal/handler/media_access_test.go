@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -488,6 +489,57 @@ func TestMediaAccess_ContinueWatchingFiltersForbiddenLibraries(t *testing.T) {
 			assert.Equal(t, "Allowed Show", it["show_title"], "episode must carry its parent show title")
 		}
 	}
+}
+
+func TestContinueWatchingLimitAndShowID(t *testing.T) {
+	f := setupMediaAccessRouter(t)
+	ctx := context.Background()
+	mediaRepo := repository.NewMediaRepository(f.db)
+
+	require.NoError(t, mediaRepo.UpsertProgress(ctx, "u-normal", f.episodeOK, 50, 200, false))
+	_, err := f.db.ExecContext(ctx, `UPDATE watch_progress SET updated_at = ? WHERE media_item_id = ?`,
+		"2026-01-01T00:00:00Z", f.episodeOK)
+	require.NoError(t, err)
+
+	for i := 0; i < 20; i++ {
+		id := fmt.Sprintf("movie-home-%02d", i)
+		require.NoError(t, mediaRepo.Create(ctx, &model.MediaItem{
+			ID: id, Type: "movie", Title: id, FilePath: filepath.Join(t.TempDir(), id+".mkv"),
+			ProviderID: "local", LibraryID: f.libAllowed, Status: "available",
+		}))
+		require.NoError(t, mediaRepo.UpsertProgress(ctx, "u-normal", id, 40, 200, false))
+		_, err := f.db.ExecContext(ctx, `UPDATE watch_progress SET updated_at = ? WHERE media_item_id = ?`,
+			fmt.Sprintf("2026-01-01T00:01:%02dZ", i), id)
+		require.NoError(t, err)
+	}
+
+	home := doReq(t, f.router, http.MethodGet, "/api/v1/library/continue", f.normalToken, "")
+	require.Equal(t, http.StatusOK, home.Code, "body=%s", home.Body.String())
+	var homeResp struct {
+		Data []map[string]interface{} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(home.Body.Bytes(), &homeResp))
+	require.Len(t, homeResp.Data, 20)
+	for _, item := range homeResp.Data {
+		assert.NotEqual(t, f.episodeOK, item["id"])
+	}
+
+	limited := doReq(t, f.router, http.MethodGet, "/api/v1/library/continue?limit=1", f.normalToken, "")
+	require.Equal(t, http.StatusOK, limited.Code)
+	var limitedResp struct {
+		Data []map[string]interface{} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(limited.Body.Bytes(), &limitedResp))
+	require.Len(t, limitedResp.Data, 1)
+
+	show := doReq(t, f.router, http.MethodGet, "/api/v1/library/continue?show_id="+f.showAllowed, f.normalToken, "")
+	require.Equal(t, http.StatusOK, show.Code, "body=%s", show.Body.String())
+	var showResp struct {
+		Data []map[string]interface{} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(show.Body.Bytes(), &showResp))
+	require.Len(t, showResp.Data, 1)
+	assert.Equal(t, f.episodeOK, showResp.Data[0]["id"])
 }
 
 // ─── Job endpoint ────────────────────────────────────────────────────────────

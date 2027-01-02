@@ -393,7 +393,7 @@ JWT ベアラートークンが必要で、リクエストごとに DB に照会
 | `GET` | `/system/status` | システムステータス（`supported_locales` を含む） |
 | `GET` | `/libraries` | アクセス可能なライブラリ |
 | `GET` | `/library` | メディアの一覧（ページング、フィルタリング可） |
-| `GET` | `/library/continue` / `/library/by-status` | 続きを見る / ユーザーステータス別 |
+| `GET` | `/library/continue` / `/library/by-status` | 続きを見る（既定 20 件、任意の `limit` と `show_id`） / ユーザーステータス別 |
 | `GET` | `/library/:id` | 単一項目の詳細 |
 | `GET` | `/library/:id/episodes` | シリーズのエピソード一覧 |
 | `GET` | `/library/jobs/:id` | インポートジョブの状態 |

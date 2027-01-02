@@ -876,7 +876,13 @@ func (h *MediaHandler) UpdateProgress(w http.ResponseWriter, r *http.Request) {
 	response.NoContent(w)
 }
 
+const (
+	defaultContinueWatchingLimit = 20
+	maxContinueWatchingLimit     = 100
+)
+
 // GetContinueWatching returns media items with unfinished progress for the current user.
+// Optional query: limit (1–100, default 20) and show_id (episodes of one show).
 func (h *MediaHandler) GetContinueWatching(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == nil {
@@ -891,7 +897,15 @@ func (h *MediaHandler) GetContinueWatching(w http.ResponseWriter, r *http.Reques
 
 	allowedIDs := middleware.GetAllowedLibraryIDs(r)
 
-	items, err := h.repo.GetContinueWatching(r.Context(), userIDStr, 20, allowedIDs)
+	limit := defaultContinueWatchingLimit
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if n, err := strconv.Atoi(l); err == nil && n > 0 && n <= maxContinueWatchingLimit {
+			limit = n
+		}
+	}
+	showID := strings.TrimSpace(r.URL.Query().Get("show_id"))
+
+	items, err := h.repo.GetContinueWatching(r.Context(), userIDStr, limit, allowedIDs, showID)
 	if err != nil {
 		h.logger.Error("failed to get continue watching", "err", err)
 		response.ErrorCode(w, http.StatusInternalServerError, errors.CodeInternal, "")

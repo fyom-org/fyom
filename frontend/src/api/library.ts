@@ -867,10 +867,17 @@ export async function getMediaByStatus(
   return normalizeMediaListResponse(response.data);
 }
 
-export async function getContinueWatching(): Promise<ContinueWatchingResponse> {
+export async function getContinueWatching(options?: {
+  limit?: number;
+  showId?: string;
+}): Promise<ContinueWatchingResponse> {
   const response = await authRequest.get<ApiEnvelope<ContinueWatchingResponse>>(
     '/library/continue',
     {
+      query: stripUndefined({
+        limit: options?.limit,
+        show_id: options?.showId,
+      }),
       authFailureMode: 'soft',
     }
   );

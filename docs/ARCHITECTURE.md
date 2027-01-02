@@ -155,7 +155,7 @@ error.
 | PUT | `/api/v1/auth/me/preferences` | Locale preferences |
 | GET | `/api/v1/libraries` | Accessible libraries |
 | GET | `/api/v1/library` | List media (paginated, filterable) |
-| GET | `/api/v1/library/continue` | Continue-watching list |
+| GET | `/api/v1/library/continue` | Continue-watching list. Default 20 items, newest unfinished progress first. Optional `limit` (1–100) and `show_id` (episodes of one show). |
 | GET | `/api/v1/library/by-status` | Media by user status |
 | GET | `/api/v1/library/jobs/{id}` | Import job status |
 | GET | `/api/v1/library/{id}/episodes` | Episodes of a show |

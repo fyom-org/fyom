@@ -9,6 +9,8 @@ do not promise stability.
 ## [Unreleased]
 
 ### Changed
+- `/api/v1/library/continue` accepts optional `limit` (1–100, default 20)
+  and `show_id`. Home Continue Watching still shows the 20 newest items.
 - The sidebar no longer shows the signed-in username or a Sign out
   button in the desktop app or the web UI. Sign out remains on the
   Profile page.
@@ -43,6 +45,8 @@ do not promise stability.
   cross-compiles arm64 on the x64 runner.
 
 ### Fixed
+- Series detail Play resumes an in-progress episode even when that
+  episode is outside the home Continue Watching window of 20 items.
 - Browser player: the audio and subtitle menus show the track that is
   selected after a switch, and after the preferred default track is
   applied on open.

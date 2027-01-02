@@ -139,7 +139,7 @@ fyom 是一个**媒体目录与资源分发器**，而不是媒体服务器：�
 | PUT | `/api/v1/auth/me/preferences` | 语言偏好 |
 | GET | `/api/v1/libraries` | 可访问的库 |
 | GET | `/api/v1/library` | 列出媒体（分页、可筛选） |
-| GET | `/api/v1/library/continue` | 继续观看列表 |
+| GET | `/api/v1/library/continue` | 继续观看列表。默认 20 条，按未看完进度的更新时间从新到旧。可选 `limit`（1–100）和 `show_id`（只返回该剧的集）。 |
 | GET | `/api/v1/library/by-status` | 按用户状态筛选的媒体 |
 | GET | `/api/v1/library/jobs/{id}` | 导入任务状态 |
 | GET | `/api/v1/library/{id}/episodes` | 某剧集的各集 |

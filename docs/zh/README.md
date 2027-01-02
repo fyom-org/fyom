@@ -388,7 +388,7 @@ log:
 | `GET` | `/system/status` | 系统状态（包含 `supported_locales`） |
 | `GET` | `/libraries` | 可访问的媒体库 |
 | `GET` | `/library` | 列出媒体（分页、可筛选） |
-| `GET` | `/library/continue` / `/library/by-status` | 继续观看 / 按用户状态 |
+| `GET` | `/library/continue` / `/library/by-status` | 继续观看（默认 20 条，可选 `limit` 与 `show_id`） / 按用户状态 |
 | `GET` | `/library/:id` | 单个条目详情 |
 | `GET` | `/library/:id/episodes` | 列出某剧集的单集 |
 | `GET` | `/library/jobs/:id` | 导入任务状态 |
