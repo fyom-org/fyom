@@ -760,6 +760,10 @@ func (a *App) page(r *ui.Route) {
 		a.detailPage(r.Param("id"))
 	case r.Match("/play/{id}"):
 		r.Title(a.T("player.title"))
+		// The player closes its libmpv instance when the page is left.
+		// Keeping the page would restore that closed instance on Forward
+		// and show the unavailable fallback instead of playing again.
+		r.KeepAlive(false)
 		a.playerPage(r.Param("id"))
 	case r.Match("/profile"):
 		r.Title(a.T("nav.profile"))

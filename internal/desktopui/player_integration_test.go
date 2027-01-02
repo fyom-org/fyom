@@ -517,3 +517,57 @@ func TestEmbeddedSubtitleUserPrefFallback(t *testing.T) {
 		return false
 	})
 }
+
+// TestPlayerForwardReopensAfterFinishedPlayback covers leaving a finished
+// title and returning with Forward. The player page closes libmpv on the
+// way out, so Forward has to open the item again instead of restoring
+// the closed page.
+func TestPlayerForwardReopensAfterFinishedPlayback(t *testing.T) {
+	requireEmbeddedPlayer(t)
+
+	dir := t.TempDir()
+	clip := filepath.Join(dir, "clip.mkv")
+	cmd := exec.Command("ffmpeg", "-y",
+		"-f", "lavfi", "-i", "testsrc=duration=2:size=320x240:rate=10",
+		"-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+		"-map", "0:v", "-map", "1:a",
+		"-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+		clip)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Skipf("ffmpeg clip generation failed: %v\n%s", err, out)
+	}
+
+	app := newTestApp()
+	players := &openedPlayers{}
+	app.onPlayerOpen = players.add
+	app.SetPlaybackResolver(fakeResolver{src: clip})
+	tt := ui.NewTester(app.View, 1100, 800)
+	t.Cleanup(tt.Close)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/media/m1")
+	waitForText(t, tt, "Play")
+	if err := tt.Click("Play"); err != nil {
+		t.Fatalf("click Play: %v texts=%q", err, tt.Texts())
+	}
+	waitForTextReal(t, tt, "0:02", 30*time.Second)
+	waitFor(t, tt, "playback ended", func() bool {
+		p := players.last()
+		return p != nil && p.Snapshot().EOF
+	})
+
+	if err := tt.Click("Back"); err != nil {
+		t.Fatalf("click Back: %v texts=%q", err, tt.Texts())
+	}
+	waitFor(t, tt, "returned from player", func() bool { return app.router.Path() == "/media/m1" })
+	if err := tt.Click("Forward"); err != nil {
+		t.Fatalf("click Forward: %v texts=%q", err, tt.Texts())
+	}
+	waitFor(t, tt, "forward to player", func() bool { return app.router.Path() == "/play/m1" })
+	waitForTextReal(t, tt, "0:02", 30*time.Second)
+	if tt.HasText("The built-in player is unavailable for this item. Open it in your external player instead.") {
+		t.Fatalf("Forward showed the unavailable fallback; texts=%q", tt.Texts())
+	}
+	if players.last() == nil {
+		t.Fatal("Forward did not open the embedded player again")
+	}
+}

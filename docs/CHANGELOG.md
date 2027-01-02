@@ -59,6 +59,8 @@ do not promise stability.
   cross-compiles arm64 on the x64 runner.
 
 ### Fixed
+- Desktop player: Forward after leaving a finished title opens the
+  built-in player again, instead of saying it is unavailable.
 - Desktop library: Load more now shows one Loading label, next to the
   button. The extra Loading above the poster wall is gone, including the
   one that appeared once when the library opened.
