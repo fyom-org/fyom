@@ -9,6 +9,9 @@ do not promise stability.
 ## [Unreleased]
 
 ### Changed
+- The Nix dev shell keeps the tools the Taskfile and CI invoke, and drops
+  unused packages such as CMake, Ninja, libclang, dbmate, and a global
+  TypeScript install.
 - `/api/v1/library/continue` accepts optional `limit` (1–100, default 20)
   and `show_id`. Home Continue Watching still shows the 20 newest items.
 - The sidebar no longer shows the signed-in username or a Sign out

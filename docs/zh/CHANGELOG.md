@@ -9,6 +9,7 @@
 ## [未发布]
 
 ### 变更
+- Nix 开发环境只保留 Taskfile 与 CI 实际用到的工具，去掉未使用的 CMake、Ninja、libclang、dbmate 和全局 TypeScript。
 - `/api/v1/library/continue` 接受可选的 `limit`（1–100，默认 20）和 `show_id`。首页继续观看仍显示最近 20 条。
 - 桌面端与 Web 端的侧栏不再显示当前用户名和退出登录。退出登录仍在个人资料页。
 - 媒体库密度改到个人资料页设置，桌面端与 Web 端同步。媒体库页面仍会应用已保存的舒适或紧凑网格。
