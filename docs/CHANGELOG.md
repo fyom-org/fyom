@@ -9,6 +9,8 @@ do not promise stability.
 ## [Unreleased]
 
 ### Changed
+- Frontend HTTP requests use the native `fetch` API. The `ofetch`
+  dependency is removed.
 - The Nix dev shell keeps the tools the Taskfile and CI invoke, and drops
   unused packages such as CMake, Ninja, libclang, dbmate, and a global
   TypeScript install.

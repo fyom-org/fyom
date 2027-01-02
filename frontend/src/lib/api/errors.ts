@@ -209,9 +209,9 @@ export function isUnauthorizedOrForbidden(error: unknown): boolean {
 }
 
 /**
- * Type guard for API errors (formerly axios errors).
- * Works with both ofetch FetchError and plain error objects that have
- * a `.response` property (duck-type compatible).
+ * Type guard for API errors.
+ * Works with ApiRequestError and plain error objects that have a
+ * `.response` property (duck-type compatible).
  */
 export function isApiError(error: unknown): boolean {
   return (

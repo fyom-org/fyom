@@ -1,4 +1,3 @@
-import { ofetch } from 'ofetch';
 import { getApiBaseUrl } from '@/lib/runtime/desktop';
 import { getCurrentLocale } from '@/composables/useLocale';
 
@@ -19,7 +18,7 @@ export type AuthFailureMode =
 export interface FyomRequestConfig {
   authFailureMode?: AuthFailureMode;
 
-  // Standard fetch/ofetch passthrough.
+  // Standard fetch passthrough.
   method?: string;
   body?: BodyInit | Record<string, unknown> | unknown[] | null;
   query?: Record<string, unknown>;
@@ -43,8 +42,39 @@ interface HttpClientResponse<T> {
   statusText: string;
 }
 
+interface ApiErrorResponse {
+  status: number;
+  statusText: string;
+  data: unknown;
+  _data: unknown;
+}
+
+export class ApiRequestError extends Error {
+  readonly status: number;
+  readonly statusText: string;
+  readonly data: unknown;
+  readonly response: ApiErrorResponse;
+
+  constructor(method: string, url: string, status: number, statusText: string, data: unknown) {
+    super(`[${method}] ${JSON.stringify(url)}: ${status} ${statusText}`);
+    this.name = 'ApiRequestError';
+    this.status = status;
+    this.statusText = statusText;
+    this.data = data;
+    this.response = {
+      status,
+      statusText,
+      data,
+      _data: data,
+    };
+  }
+}
+
 const DEFAULT_TIMEOUT_MS = 10000;
 const apiBaseUrl = getApiBaseUrl();
+const PAYLOAD_METHODS = new Set(['PATCH', 'POST', 'PUT', 'DELETE']);
+const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
+const JSON_CONTENT_TYPE = /^application\/(?:[\w!#$%&*.^`~-]*\+)?json(?:;.+)?$/i;
 
 /**
  * Read the persisted access token.
@@ -116,34 +146,209 @@ function buildRequestHeaders(
   return headers;
 }
 
+function joinUrl(baseURL: string, path: string): string {
+  if (/^https?:\/\//i.test(path)) {
+    return path;
+  }
+
+  const base = baseURL.endsWith('/') ? baseURL.slice(0, -1) : baseURL;
+  const suffix = path.startsWith('/') ? path : `/${path}`;
+  return `${base}${suffix}`;
+}
+
+function appendQuery(url: string, query?: Record<string, unknown>): string {
+  if (!query) {
+    return url;
+  }
+
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null) {
+      continue;
+    }
+
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item === undefined || item === null) {
+          continue;
+        }
+        params.append(key, String(item));
+      }
+      continue;
+    }
+
+    params.set(key, String(value));
+  }
+
+  const encoded = params.toString();
+  if (!encoded) {
+    return url;
+  }
+
+  return url.includes('?') ? `${url}&${encoded}` : `${url}?${encoded}`;
+}
+
+function isJsonBody(value: unknown): boolean {
+  if (value === undefined || value === null) {
+    return false;
+  }
+
+  if (typeof value !== 'object') {
+    return false;
+  }
+
+  if (Array.isArray(value)) {
+    return true;
+  }
+
+  if (
+    value instanceof FormData ||
+    value instanceof URLSearchParams ||
+    value instanceof Blob ||
+    value instanceof ArrayBuffer ||
+    ArrayBuffer.isView(value)
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+function encodeBody(
+  method: string,
+  body: FyomRequestConfig['body'],
+  headers: Record<string, string>
+): BodyInit | undefined {
+  if (body === undefined || body === null || !PAYLOAD_METHODS.has(method)) {
+    return undefined;
+  }
+
+  if (!isJsonBody(body)) {
+    return body as BodyInit;
+  }
+
+  const hasContentType = Object.keys(headers).some((key) => key.toLowerCase() === 'content-type');
+  if (!hasContentType) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const hasAccept = Object.keys(headers).some((key) => key.toLowerCase() === 'accept');
+  if (!hasAccept) {
+    headers.Accept = 'application/json';
+  }
+
+  return typeof body === 'string' ? body : JSON.stringify(body);
+}
+
+function detectResponseKind(contentType: string): 'json' | 'text' | 'blob' {
+  if (!contentType) {
+    return 'json';
+  }
+
+  const mediaType = contentType.split(';')[0]?.trim() ?? '';
+  if (JSON_CONTENT_TYPE.test(mediaType) || JSON_CONTENT_TYPE.test(contentType)) {
+    return 'json';
+  }
+
+  if (mediaType.startsWith('text/')) {
+    return 'text';
+  }
+
+  return 'blob';
+}
+
+async function parseResponseBody(response: Response, method: string): Promise<unknown> {
+  if (NULL_BODY_STATUSES.has(response.status) || method === 'HEAD') {
+    return undefined;
+  }
+
+  const kind = detectResponseKind(response.headers.get('content-type') ?? '');
+  if (kind === 'blob') {
+    return response.blob();
+  }
+
+  const text = await response.text();
+  if (kind === 'text') {
+    return text;
+  }
+
+  if (!text) {
+    return text;
+  }
+
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
+  }
+}
+
+function createTimeoutSignal(
+  timeoutMs: number,
+  external?: AbortSignal
+): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+  }, timeoutMs);
+
+  const onExternalAbort = () => {
+    controller.abort(external?.reason);
+  };
+
+  if (external) {
+    if (external.aborted) {
+      controller.abort(external.reason);
+    } else {
+      external.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      external?.removeEventListener('abort', onExternalAbort);
+    },
+  };
+}
+
 async function http<T>(
   baseURL: string,
   url: string,
   options: FyomRequestConfig = {},
   attachAuth = false
 ): Promise<HttpClientResponse<T>> {
+  const method = (options.method ?? 'GET').toUpperCase();
   const headers = buildRequestHeaders(options, attachAuth);
+  const requestUrl = appendQuery(joinUrl(baseURL, url), options.query);
+  const body = encodeBody(method, options.body, headers);
+  const timeout = createTimeoutSignal(options.timeout ?? DEFAULT_TIMEOUT_MS, options.signal);
 
   try {
-    const response = await ofetch.raw<T>(url, {
-      baseURL,
-      method: options.method,
-      body: options.body,
-      query: options.query,
+    const response = await fetch(requestUrl, {
+      method,
       headers,
-      timeout: options.timeout ?? DEFAULT_TIMEOUT_MS,
-      signal: options.signal,
+      body,
+      signal: timeout.signal,
       credentials: options.credentials,
     });
+    const data = await parseResponseBody(response, method);
+
+    if (response.status >= 400 && response.status < 600) {
+      throw new ApiRequestError(method, requestUrl, response.status, response.statusText, data);
+    }
 
     return {
-      data: response._data as T,
+      data: data as T,
       status: response.status,
       statusText: response.statusText,
     };
   } catch (error: unknown) {
-    handleAuthFailure(error, options, url);
+    handleAuthFailure(error, { ...options, method }, url);
     throw error;
+  } finally {
+    timeout.cleanup();
   }
 }
 
@@ -239,7 +444,11 @@ function createHttpClient(attachAuth: boolean) {
  * - 401 with authFailureMode: 'silent' never signals (background requests).
  * - Any other 401 dispatches auth:session-expired.
  */
-function handleAuthFailure(error: unknown, config: FyomRequestConfig | undefined, url: string): void {
+function handleAuthFailure(
+  error: unknown,
+  config: FyomRequestConfig | undefined,
+  url: string
+): void {
   const status = getErrorStatus(error);
 
   if (status !== 401) {

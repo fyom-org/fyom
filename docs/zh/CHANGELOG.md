@@ -9,6 +9,7 @@
 ## [未发布]
 
 ### 变更
+- 前端 HTTP 请求改用原生 `fetch`，并移除 `ofetch` 依赖。
 - Nix 开发环境只保留 Taskfile 与 CI 实际用到的工具，去掉未使用的 CMake、Ninja、libclang、dbmate 和全局 TypeScript。
 - 已刷新 Nix flake 输入。Playwright 固定为 1.65.2，与 nixpkgs 的 `playwright-driver` 一致。
 - 前端依赖已更新，包括 Vue 3.5.49、vue-i18n 11.7.4、vue-router 5.7.7、Pinia 4.1.1 和 Vite 8.4.6。

@@ -57,7 +57,6 @@
   },
   "dependencies": {
     "@aimessoft/liberika-web": "0.4.0",
-    "ofetch": "1.5.1",
     "pinia": "^4.1.1",
     "vue": "^3.5.49",
     "vue-i18n": "^11.7.4",

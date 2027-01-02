@@ -9,6 +9,7 @@
 ## [未リリース]
 
 ### 変更
+- フロントエンドの HTTP リクエストはネイティブの `fetch` を使い、`ofetch` 依存を外しました。
 - Nix 開発シェルは Taskfile と CI が実際に使うツールだけを残し、未使用の CMake、Ninja、libclang、dbmate、グローバル TypeScript を外しました。
 - Nix flake の入力を更新しました。Playwright は nixpkgs の `playwright-driver` に合わせて 1.65.2 に固定しています。
 - フロントエンド依存を更新しました。Vue 3.5.49、vue-i18n 11.7.4、vue-router 5.7.7、Pinia 4.1.1、Vite 8.4.6 を含みます。
