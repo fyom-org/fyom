@@ -8,6 +8,12 @@
 
 ## [未发布]
 
+### 新增
+- 发布：Windows ARM64 服务器与桌面 zip
+  （`fyom-server-VERSION-windows-arm64.zip`、
+  `fyom-desktop-VERSION-windows-arm64.zip`）。Windows CI 任务在 x64
+  runner 上交叉编译 arm64。
+
 ### 修复
 - 桌面端（macOS）：**用外部播放器播放** 会从 `/Applications` 与
   `~/Applications` 下的 `.app` 包识别 IINA 和 VLC，也接受配置里的

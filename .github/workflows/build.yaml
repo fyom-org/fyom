@@ -343,8 +343,18 @@ jobs:
           retention-days: 7
 
   build-windows:
-    name: build-windows
+    name: build-windows (${{ matrix.asset_arch }})
     runs-on: windows-latest
+    # arm64 is cross-compiled on the x64 runner (CGO off, pure Go).
+    # The collect step verifies the PE machine type.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goarch: amd64
+            asset_arch: x64
+          - goarch: arm64
+            asset_arch: arm64
     needs:
       - preflight
       - lint-test-nix
@@ -398,6 +408,9 @@ jobs:
           VERSION: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           BUILD_TIME: ${{ steps.build-time.outputs.value }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+          FYOM_ARCH: ${{ matrix.asset_arch }}
         run: |
           $ErrorActionPreference = "Stop"
           $env:FYOM_VARIANT = "server"
@@ -409,10 +422,41 @@ jobs:
         shell: pwsh
         env:
           TAG_NAME: ${{ github.ref_name }}
+          ASSET_ARCH: ${{ matrix.asset_arch }}
+          TARGET_GOARCH: ${{ matrix.goarch }}
         run: |
           $ErrorActionPreference = "Stop"
 
           $version = $env:TAG_NAME -replace '^v', ''
+          $assetArch = $env:ASSET_ARCH
+
+          function Get-PeMachine([string]$Path) {
+            $bytes = [System.IO.File]::ReadAllBytes($Path)
+            if ($bytes.Length -lt 64) {
+              throw "$Path is too small to be a PE binary."
+            }
+            $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+            if ($peOffset -lt 0 -or ($peOffset + 6) -gt $bytes.Length) {
+              throw "$Path has an invalid PE header offset."
+            }
+            return [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          }
+
+          switch ($env:TARGET_GOARCH) {
+            "amd64" { $expectedMachine = 0x8664 }
+            "arm64" { $expectedMachine = 0xAA64 }
+            default { throw "Unsupported Windows target arch: $($env:TARGET_GOARCH)" }
+          }
+
+          foreach ($bin in @("dist/fyom.exe", "dist/fyom-desktop.exe")) {
+            if (-not (Test-Path $bin)) {
+              throw "Built binary not found: $bin"
+            }
+            $machine = Get-PeMachine $bin
+            if ($machine -ne $expectedMachine) {
+              throw ("{0} machine type 0x{1:X4} does not match target arch {2} (expected 0x{3:X4})." -f $bin, $machine, $env:TARGET_GOARCH, $expectedMachine)
+            }
+          }
 
           if (Test-Path "release-assets") {
             Remove-Item "release-assets" -Recurse -Force
@@ -420,25 +464,25 @@ jobs:
 
           New-Item -ItemType Directory -Path "release-assets" | Out-Null
 
-          $serverZips = @(Get-ChildItem "release" -File -Filter "fyom-server-*-windows-*.zip")
-          $desktopZips = @(Get-ChildItem "release" -File -Filter "fyom-desktop-*-windows-*.zip")
+          $serverZips = @(Get-ChildItem "release" -File -Filter "fyom-server-*-windows-$assetArch.zip")
+          $desktopZips = @(Get-ChildItem "release" -File -Filter "fyom-desktop-*-windows-$assetArch.zip")
 
           if ($serverZips.Count -ne 1 -or $desktopZips.Count -ne 1) {
-            Write-Error "Expected exactly one server and one desktop Windows .zip archive."
+            Write-Error "Expected exactly one server and one desktop Windows .zip archive for $assetArch."
             $serverZips | ForEach-Object { Write-Host $_.FullName }
             $desktopZips | ForEach-Object { Write-Host $_.FullName }
             exit 1
           }
 
-          Copy-Item $serverZips[0].FullName "release-assets/fyom-server-$version-windows-x64.zip"
-          Copy-Item $desktopZips[0].FullName "release-assets/fyom-desktop-$version-windows-x64.zip"
+          Copy-Item $serverZips[0].FullName "release-assets/fyom-server-$version-windows-$assetArch.zip"
+          Copy-Item $desktopZips[0].FullName "release-assets/fyom-desktop-$version-windows-$assetArch.zip"
 
           Get-ChildItem "release-assets"
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: release-assets-windows
+          name: release-assets-windows-${{ matrix.asset_arch }}
           path: release-assets/*
           if-no-files-found: error
           retention-days: 7
@@ -637,12 +681,12 @@ jobs:
           asset_count="$(find staged -maxdepth 1 -type f | wc -l)"
 
           # Core assets: linux server tar (amd64, arm64), linux desktop
-          # deb+tar (amd64, arm64), windows server+desktop zip, macos
-          # server+desktop zip (arm64, x64) = 12, Android arm64+x86_64
-          # apk and the universal aab = 15; macOS desktop dmg is
-          # optional per arch (+0-2).
-          if [ "$asset_count" -lt 15 ] || [ "$asset_count" -gt 17 ]; then
-            echo "Expected 15 to 17 release assets, found $asset_count."
+          # deb+tar (amd64, arm64), windows server+desktop zip (x64,
+          # arm64), macos server+desktop zip (arm64, x64) = 14, Android
+          # arm64+x86_64 apk and the universal aab = 17; macOS desktop
+          # dmg is optional per arch (+0-2).
+          if [ "$asset_count" -lt 17 ] || [ "$asset_count" -gt 19 ]; then
+            echo "Expected 17 to 19 release assets, found $asset_count."
             find staged -maxdepth 1 -type f -printf '%f\n'
             exit 1
           fi
@@ -656,6 +700,8 @@ jobs:
             "fyom-desktop-${version}-linux-arm64.tar.gz"
             "fyom-server-${version}-windows-x64.zip"
             "fyom-desktop-${version}-windows-x64.zip"
+            "fyom-server-${version}-windows-arm64.zip"
+            "fyom-desktop-${version}-windows-arm64.zip"
             "fyom-server-${version}-macos-arm64.zip"
             "fyom-desktop-${version}-macos-arm64.zip"
             "fyom-server-${version}-macos-x64.zip"

@@ -412,7 +412,7 @@ GitHub Releases 中：
 | Linux 桌面 `.deb`（`fyom-desktop-VERSION-linux-ARCH.deb`，`/usr/bin/fyom-desktop` + 桌面入口 + 图标） | `task package:linux:deb`（需要 `dpkg-deb`，位于 Nix shell 中） | nix CI 任务（交叉编译，关闭 CGO） |
 | macOS 服务器 zip（`fyom-server-VERSION-macos-ARCH.zip`，裸 `fyom` 二进制） | `task package:macos:server` | Linux CI 任务（交叉编译，关闭 CGO） |
 | macOS 桌面 zip + dmg（`fyom-desktop-VERSION-macos-ARCH.zip/.dmg`，`fyom.app` 捆绑包） | `task package:macos:app` | Linux CI 任务（交叉编译，关闭 CGO；有打包工具时才生成 dmg） |
-| Windows zip（`fyom-server-...zip` / `fyom-desktop-...zip`，各含一个二进制） | `FYOM_VARIANT=... task package:windows:zip` | Windows CI 任务 |
+| Windows zip（`fyom-server-VERSION-windows-ARCH.zip` / `fyom-desktop-VERSION-windows-ARCH.zip`，各含一个二进制；ARCH 为 x64/arm64） | `FYOM_VARIANT=... task package:windows:zip` | Windows CI 任务（x64 原生构建，arm64 交叉编译，关闭 CGO） |
 
 产物文件名中内嵌 `VERSION`（Taskfile 变量，CI 中来自 git 标签；`.deb`
 版本号被规范化为以数字开头）。捆绑包目前**未签名**（没有代码签名/公证——

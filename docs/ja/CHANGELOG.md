@@ -8,6 +8,12 @@
 
 ## [未リリース]
 
+### 追加
+- リリース：Windows ARM64 のサーバーおよびデスクトップ zip
+  （`fyom-server-VERSION-windows-arm64.zip`、
+  `fyom-desktop-VERSION-windows-arm64.zip`）。Windows CI ジョブは
+  x64 runner 上で arm64 をクロスコンパイルします。
+
 ### 修正
 - デスクトップ（macOS）：**外部プレイヤーで再生** が `/Applications` と
   `~/Applications` の `.app` バンドルから IINA と VLC を検出するようになり、

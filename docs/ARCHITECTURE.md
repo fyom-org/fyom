@@ -449,7 +449,7 @@ staged into tagged GitHub Releases:
 | Linux desktop `.deb` (`fyom-desktop-VERSION-linux-ARCH.deb`, `/usr/bin/fyom-desktop` + desktop entry + icon) | `task package:linux:deb` (needs `dpkg-deb`, in the Nix shell) | nix CI job (cross-compiled, CGO off) |
 | macOS server zip (`fyom-server-VERSION-macos-ARCH.zip`, bare `fyom` binary) | `task package:macos:server` | Linux CI job (cross-compiled, CGO off) |
 | macOS desktop zip + dmg (`fyom-desktop-VERSION-macos-ARCH.zip/.dmg`, `fyom.app` bundle) | `task package:macos:app` | Linux CI job (cross-compiled, CGO off; dmg only when a packager is available) |
-| Windows zips (`fyom-server-...zip` / `fyom-desktop-...zip`, one binary each) | `FYOM_VARIANT=... task package:windows:zip` | Windows CI job |
+| Windows zips (`fyom-server-VERSION-windows-ARCH.zip` / `fyom-desktop-VERSION-windows-ARCH.zip`, one binary each; ARCH is x64/arm64) | `FYOM_VARIANT=... task package:windows:zip` | Windows CI job (x64 native, arm64 cross-compiled, CGO off) |
 
 Artifact file names embed `VERSION` (Taskfile var, from the git tag
 in CI; `.deb` versions are normalized to start with a digit).

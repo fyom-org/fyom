@@ -371,7 +371,7 @@ tasks:
         EOF
 
   package:windows:zip:
-    desc: "Build Windows zip for FYOM_VARIANT (server|desktop, default server) under release/"
+    desc: "Build Windows zip for FYOM_VARIANT (server|desktop, default server) under release/ (honors FYOM_ARCH/GOARCH for cross-compile)"
     deps:
       - _build:backend
       - _build:desktop-bin
@@ -382,9 +382,11 @@ tasks:
 
         ver="{{.VERSION}}"
         variant="{{default "server" .FYOM_VARIANT}}"
-        arch="$(uname -m)"
+        # FYOM_ARCH / GOARCH override the host arch so cross-compiled
+        # packages are labeled for the target, not the runner.
+        arch="${FYOM_ARCH:-${GOARCH:-$(uname -m)}}"
         case "$arch" in
-          x86_64|AMD64) arch="x64" ;;
+          x86_64|AMD64|amd64|x64) arch="x64" ;;
           aarch64|arm64|ARM64) arch="arm64" ;;
           *) arch="x64" ;;
         esac

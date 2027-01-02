@@ -468,7 +468,7 @@ MyGo シェルは `desktop` ビルドタグ（`cmd/fyom/desktop.go`）の後ろ�
 | Linux デスクトップ `.deb`（`fyom-desktop-VERSION-linux-ARCH.deb`、`/usr/bin/fyom-desktop` + デスクトップエントリ + アイコン） | `task package:linux:deb`（`dpkg-deb` が必要。Nix シェル内にあります） | nix CI ジョブ（クロスコンパイル、CGO 無効） |
 | macOS サーバー zip（`fyom-server-VERSION-macos-ARCH.zip`、単体の `fyom` バイナリ） | `task package:macos:server` | Linux CI ジョブ（クロスコンパイル、CGO 無効） |
 | macOS デスクトップ zip + dmg（`fyom-desktop-VERSION-macos-ARCH.zip/.dmg`、`fyom.app` バンドル） | `task package:macos:app` | Linux CI ジョブ（クロスコンパイル、CGO 無効。dmg はパッカーがあるときだけ） |
-| Windows zip（`fyom-server-...zip` / `fyom-desktop-...zip`、それぞれバイナリ 1 つ） | `FYOM_VARIANT=... task package:windows:zip` | Windows CI ジョブ |
+| Windows zip（`fyom-server-VERSION-windows-ARCH.zip` / `fyom-desktop-VERSION-windows-ARCH.zip`、それぞれバイナリ 1 つ。ARCH は x64/arm64） | `FYOM_VARIANT=... task package:windows:zip` | Windows CI ジョブ（x64 はネイティブ、arm64 はクロスコンパイル、CGO 無効） |
 
 成果物のファイル名には `VERSION` が埋め込まれます（Taskfile の変数で、CI
 では git タグに由来します。`.deb` のバージョンは数字で始まるよう正規化

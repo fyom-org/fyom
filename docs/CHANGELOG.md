@@ -8,6 +8,12 @@ do not promise stability.
 
 ## [Unreleased]
 
+### Added
+- Release: Windows ARM64 server and desktop zips
+  (`fyom-server-VERSION-windows-arm64.zip`,
+  `fyom-desktop-VERSION-windows-arm64.zip`). The Windows CI job
+  cross-compiles arm64 on the x64 runner.
+
 ### Fixed
 - Desktop (macOS): **Play with external player** detects IINA and VLC
   from their `.app` bundles under `/Applications` and `~/Applications`,
