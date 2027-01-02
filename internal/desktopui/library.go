@@ -102,23 +102,28 @@ type libraryState struct {
 	// was in flight; the next callback reruns the query with the latest
 	// filters instead of silently dropping it.
 	reloadPending bool
+
+	// chromeHidden hides the title and filters while the poster wall is
+	// scrolled down, and shows them again on the way back up.
+	chromeHidden *ui.Signal[bool]
 }
 
 func (a *App) libraryPage() {
 	st := &libraryState{
-		query:     ui.NewSignal(""),
-		typeIx:    ui.NewSignal(0),
-		status:    ui.NewSignal(""),
-		genre:     ui.NewSignal(""),
-		sort:      ui.NewSignal("title_asc"),
-		library:   ui.NewSignal(""),
-		items:     ui.NewSignalFunc[[]client.MediaItem](nil, nil),
-		page:      ui.NewSignal(0),
-		total:     ui.NewSignal(0),
-		busy:      ui.NewSignal(false),
-		errTxt:    ui.NewSignal(""),
-		genres:    ui.NewSignalFunc[[]string]([]string{""}, nil),
-		libraries: ui.NewSignalFunc[[]client.Library](nil, nil),
+		query:        ui.NewSignal(""),
+		typeIx:       ui.NewSignal(0),
+		status:       ui.NewSignal(""),
+		genre:        ui.NewSignal(""),
+		sort:         ui.NewSignal("title_asc"),
+		library:      ui.NewSignal(""),
+		items:        ui.NewSignalFunc[[]client.MediaItem](nil, nil),
+		page:         ui.NewSignal(0),
+		total:        ui.NewSignal(0),
+		busy:         ui.NewSignal(false),
+		errTxt:       ui.NewSignal(""),
+		genres:       ui.NewSignalFunc[[]string]([]string{""}, nil),
+		libraries:    ui.NewSignalFunc[[]client.Library](nil, nil),
+		chromeHidden: ui.NewSignal(false),
 	}
 	ctx := ui.Current()
 	params := func(page int) client.ListParams {
@@ -287,110 +292,129 @@ func (a *App) libraryPage() {
 	}
 	ctx.After(libraryImportPollInterval, pollImports)
 
-	ui.Column().Style(s.Grow(1), a.pagePadStyle(), s.Gap(14), s.MinWidth(0)).Children(func() {
-		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-			ui.Text(func() string { return a.T("library.title") }).Style(titleStyle)
-			ui.Spacer()
-			ui.Text(func() string {
-				return a.T("library.count", "count", st.total.Get())
-			}).Style(smallMuted)
-		})
-		filterRow := s.Of(s.Gap(12), s.Align(s.Center), s.Wrap(true))
-		if a.tv {
-			filterRow = s.Of(s.Gap(12), s.Align(s.Center), s.Overflow(s.ScrollX), s.Wrap(false), s.Padding(4, 2))
-		}
-		ui.Row().Style(filterRow).Children(func() {
-			ui.Show(func() bool { return st.status.Get() == "" }, func() {
-				ui.SearchField(st.query).Placeholder(func() string { return a.T("library.search") }).Label("Search").Style(a.filterWidth(280, 180))
-			})
-			ui.Show(func() bool { return len(st.libraries.Get()) > 1 }, func() {
-				ids := make([]string, 1, 1+len(st.libraries.Get()))
-				for _, lib := range st.libraries.Get() {
-					ids = append(ids, lib.ID)
-				}
-				a.selectNamed(st.library, ids, func(v string) string {
-					if v == "" {
-						return a.T("library.allLibraries")
-					}
-					for _, lib := range st.libraries.Get() {
-						if lib.ID == v {
-							return lib.Name
-						}
-					}
-					return v
-				}).Label("Library").Style(a.filterWidth(170, 150))
-			})
-			a.selectNamed(st.status, []string{"", "watching", "want_to_watch", "watched", "dropped"}, func(v string) string {
-				if v == "" {
-					return a.T("library.typeAll")
-				}
-				return a.T("status." + v)
-			}).Label("Status").Style(a.filterWidth(160, 120))
-			ui.Show(func() bool { return st.status.Get() == "" }, func() {
+	ui.Column().Style(s.Grow(1), a.pagePadStyle(), s.Gap(14), s.MinWidth(0)).
+		OnScroll(func(ev ui.ScrollEvent) bool {
+			noteLibraryChromeScroll(st, ev.DY)
+			return false
+		}).
+		Children(func() {
+			ui.Show(func() bool { return !st.chromeHidden.Get() }, func() {
+				ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+					ui.Text(func() string { return a.T("library.title") }).Style(titleStyle)
+					ui.Spacer()
+					ui.Text(func() string {
+						return a.T("library.count", "count", st.total.Get())
+					}).Style(smallMuted)
+				})
+				filterRow := s.Of(s.Gap(12), s.Align(s.Center), s.Wrap(true))
 				if a.tv {
-					a.tvTypeSelect(st.typeIx)
-				} else {
-					ui.Segmented(st.typeIx,
-						a.T("library.typeAll"), a.T("library.typeMovie"), a.T("library.typeShow")).Label("Type")
+					filterRow = s.Of(s.Gap(12), s.Align(s.Center), s.Overflow(s.ScrollX), s.Wrap(false), s.Padding(4, 2))
 				}
-				a.selectNamed(st.genre, st.genres, func(v string) string {
-					if v == "" {
-						return a.T("library.allGenres")
-					}
-					return v
-				}).Label("Genre").Style(a.filterWidth(180, 130))
-				a.selectNamed(st.sort, []string{"title_asc", "year_desc", "year_asc", "rating_desc", "created_desc"}, func(v string) string {
-					switch v {
-					case "year_desc":
-						return a.T("library.sortYearDesc")
-					case "year_asc":
-						return a.T("library.sortYearAsc")
-					case "rating_desc":
-						return a.T("library.sortRatingDesc")
-					case "created_desc":
-						return a.T("library.sortRecent")
-					}
-					return a.T("library.sortTitleAsc")
-				}).Label("Sort").Style(a.filterWidth(170, 130))
+				ui.Row().Style(filterRow).Children(func() {
+					ui.Show(func() bool { return st.status.Get() == "" }, func() {
+						ui.SearchField(st.query).Placeholder(func() string { return a.T("library.search") }).Label("Search").Style(a.filterWidth(280, 180))
+					})
+					ui.Show(func() bool { return len(st.libraries.Get()) > 1 }, func() {
+						ids := make([]string, 1, 1+len(st.libraries.Get()))
+						for _, lib := range st.libraries.Get() {
+							ids = append(ids, lib.ID)
+						}
+						a.selectNamed(st.library, ids, func(v string) string {
+							if v == "" {
+								return a.T("library.allLibraries")
+							}
+							for _, lib := range st.libraries.Get() {
+								if lib.ID == v {
+									return lib.Name
+								}
+							}
+							return v
+						}).Label("Library").Style(a.filterWidth(170, 150))
+					})
+					a.selectNamed(st.status, []string{"", "watching", "want_to_watch", "watched", "dropped"}, func(v string) string {
+						if v == "" {
+							return a.T("library.typeAll")
+						}
+						return a.T("status." + v)
+					}).Label("Status").Style(a.filterWidth(160, 120))
+					ui.Show(func() bool { return st.status.Get() == "" }, func() {
+						if a.tv {
+							a.tvTypeSelect(st.typeIx)
+						} else {
+							ui.Segmented(st.typeIx,
+								a.T("library.typeAll"), a.T("library.typeMovie"), a.T("library.typeShow")).Label("Type")
+						}
+						a.selectNamed(st.genre, st.genres, func(v string) string {
+							if v == "" {
+								return a.T("library.allGenres")
+							}
+							return v
+						}).Label("Genre").Style(a.filterWidth(180, 130))
+						a.selectNamed(st.sort, []string{"title_asc", "year_desc", "year_asc", "rating_desc", "created_desc"}, func(v string) string {
+							switch v {
+							case "year_desc":
+								return a.T("library.sortYearDesc")
+							case "year_asc":
+								return a.T("library.sortYearAsc")
+							case "rating_desc":
+								return a.T("library.sortRatingDesc")
+							case "created_desc":
+								return a.T("library.sortRecent")
+							}
+							return a.T("library.sortTitleAsc")
+						}).Label("Sort").Style(a.filterWidth(170, 130))
+					})
+				})
 			})
-		})
-		if a.tv {
+			if a.tv {
+				ui.Text(st.errTxt).Style(errorStyle)
+				ui.Show(func() bool { return st.page.Get() == 0 && st.errTxt.Get() == "" }, a.loadingBox())
+				ui.Show(func() bool { return st.page.Get() > 0 && len(st.items.Get()) == 0 }, func() {
+					ui.Text(a.T("library.empty")).Style(muted)
+				})
+				a.tvLibraryGrid(st, loadMore)
+				return
+			}
 			ui.Text(st.errTxt).Style(errorStyle)
-			ui.Show(func() bool { return st.page.Get() == 0 && st.errTxt.Get() == "" }, a.loadingBox())
-			ui.Show(func() bool { return st.page.Get() > 0 && len(st.items.Get()) == 0 }, func() {
-				ui.Text(a.T("library.empty")).Style(muted)
-			})
-			a.tvLibraryGrid(st, loadMore)
-			return
-		}
-		ui.Text(st.errTxt).Style(errorStyle)
-		ui.Show(func() bool { return st.busy.Get() && st.page.Get() > 0 }, func() {
-			ui.Text(func() string { return a.T("common.loading") }).Style(smallMuted)
-		})
-		// Keep the grid or list mounted across Load more. Rebuilding it
-		// from a Dynamic that reads items or busy resets the scroll.
-		ui.Show(func() bool { return len(st.items.Get()) == 0 && st.page.Get() == 0 }, a.librarySkeleton)
-		ui.Show(func() bool { return st.page.Get() > 0 && len(st.items.Get()) == 0 }, func() {
-			ui.Text(func() string { return a.T("library.empty") }).Style(muted)
-		})
-		ui.Show(func() bool {
-			return len(st.items.Get()) > 0 && a.libraryView.Get() == libraryViewList
-		}, func() {
-			a.mediaListFill(st.items, "library", st.busy, true)
-		})
-		ui.Show(func() bool {
-			return len(st.items.Get()) > 0 && a.libraryView.Get() != libraryViewList
-		}, func() {
-			a.mediaGridFill(st.items, "library", st.busy, true)
-		})
-		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-			ui.Button(func() string { return a.T("library.loadMore") }).Label("Load more").
-				Style(tapTarget()).Disabled(func() bool {
-				return st.busy.Get() || st.total.Get()-len(st.items.Get()) == 0
-			}).OnClick(loadMore)
-			ui.Show(st.busy.Get, func() {
+			ui.Show(func() bool { return st.busy.Get() && st.page.Get() > 0 }, func() {
 				ui.Text(func() string { return a.T("common.loading") }).Style(smallMuted)
 			})
+			// Keep the grid or list mounted across Load more. Rebuilding it
+			// from a Dynamic that reads items or busy resets the scroll.
+			ui.Show(func() bool { return len(st.items.Get()) == 0 && st.page.Get() == 0 }, a.librarySkeleton)
+			ui.Show(func() bool { return st.page.Get() > 0 && len(st.items.Get()) == 0 }, func() {
+				ui.Text(func() string { return a.T("library.empty") }).Style(muted)
+			})
+			ui.Show(func() bool {
+				return len(st.items.Get()) > 0 && a.libraryView.Get() == libraryViewList
+			}, func() {
+				a.mediaListFill(st.items, "library", st.busy, true)
+			})
+			ui.Show(func() bool {
+				return len(st.items.Get()) > 0 && a.libraryView.Get() != libraryViewList
+			}, func() {
+				a.mediaGridFill(st.items, "library", st.busy, true)
+			})
+			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+				ui.Button(func() string { return a.T("library.loadMore") }).Label("Load more").
+					Style(tapTarget()).Disabled(func() bool {
+					return st.busy.Get() || st.total.Get()-len(st.items.Get()) == 0
+				}).OnClick(loadMore)
+				ui.Show(st.busy.Get, func() {
+					ui.Text(func() string { return a.T("common.loading") }).Style(smallMuted)
+				})
+			})
 		})
-	})
+}
+
+// noteLibraryChromeScroll hides the library title and filters when the
+// poster wall scrolls down, and shows them again when it scrolls up.
+func noteLibraryChromeScroll(st *libraryState, dy float32) {
+	if dy > 0 && !st.chromeHidden.Peek() {
+		st.chromeHidden.Set(true)
+		return
+	}
+	if dy < 0 && st.chromeHidden.Peek() {
+		st.chromeHidden.Set(false)
+	}
 }

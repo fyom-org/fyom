@@ -752,6 +752,45 @@ func libraryItemVisible(tt *ui.Tester, title string) bool {
 	return ok && r.H > 0 && r.W > 0
 }
 
+func TestLibraryScrollHidesAndRestoresChrome(t *testing.T) {
+	items := make([]client.MediaItem, 80)
+	for i := range items {
+		items[i] = client.MediaItem{
+			ID:    fmt.Sprintf("m%02d", i+1),
+			Type:  "movie",
+			Title: fmt.Sprintf("Film %02d", i+1),
+			Year:  new(2020),
+		}
+	}
+	fake := &libraryPageAPI{fakeAPI: &fakeAPI{}, items: items, total: len(items)}
+	app := NewApp(fake, &MemoryTokenStore{})
+	tt := ui.NewTester(app.View, 1000, 700)
+	t.Cleanup(tt.Close)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/library")
+	waitForText(t, tt, "Film 01")
+	waitForText(t, tt, "Search")
+	waitForText(t, tt, "80 items")
+	settle(tt, 20)
+
+	grid, ok := tt.AccessByRole(ui.RoleList, "library")
+	if !ok {
+		t.Fatalf("library grid not found; texts=%q", tt.Texts())
+	}
+	center := ui.Point{X: grid.Bounds.X + grid.Bounds.W/2, Y: grid.Bounds.Y + grid.Bounds.H/2}
+	tt.Scroll(center, 0, 480)
+	settle(tt, 8)
+	if tt.HasText("Search") || tt.HasText("80 items") {
+		t.Fatalf("library chrome stayed visible after scrolling down; texts=%q", tt.Texts())
+	}
+
+	tt.Scroll(center, 0, -480)
+	settle(tt, 8)
+	if !tt.HasText("Search") || !tt.HasText("80 items") {
+		t.Fatalf("library chrome did not return after scrolling up; texts=%q", tt.Texts())
+	}
+}
+
 func TestLibraryLoadMoreKeepsScroll(t *testing.T) {
 	for _, view := range []string{libraryViewGrid, libraryViewList} {
 		t.Run(view, func(t *testing.T) {
