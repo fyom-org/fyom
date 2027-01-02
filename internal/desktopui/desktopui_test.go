@@ -834,9 +834,25 @@ func TestPlayerRouteHidesShellChrome(t *testing.T) {
 	app.router.Push("/play/m1")
 	waitForText(t, tt, "Open external player")
 	settle(tt, 90)
-	for _, gone := range []string{"Sign out", "Navigation", "fyom"} {
+	for _, gone := range []string{"Navigation", "fyom"} {
 		if tt.HasText(gone) {
 			t.Errorf("shell chrome text %q still visible on play route; texts=%q", gone, tt.Texts())
 		}
 	}
+}
+
+func TestSidebarOmitsUsernameAndSignOut(t *testing.T) {
+	app := newTestApp()
+	tt := ui.NewTester(app.View, 1000, 760)
+	loginAs(t, tt, "alice", "secret")
+	if tt.HasText("Sign out") {
+		t.Fatalf("sidebar still shows Sign out; texts=%q", tt.Texts())
+	}
+	if tt.HasText("alice") {
+		t.Fatalf("sidebar still shows the signed-in username; texts=%q", tt.Texts())
+	}
+
+	app.router.Push("/profile")
+	waitForText(t, tt, "Sign out")
+	waitForText(t, tt, "alice")
 }

@@ -13,21 +13,6 @@
 
       <div class="sidebar-bottom">
         <router-link to="/" class="nav-link back-link"> {{ $t('nav.backToLibrary') }} </router-link>
-
-        <div class="user-info">
-          <div class="user-meta">
-            <span class="username" :title="username">
-              {{ username }}
-            </span>
-            <span class="role">
-              {{ roleLabel }}
-            </span>
-          </div>
-
-          <button type="button" class="logout-btn" :disabled="loggingOut" @click="handleLogout">
-            {{ loggingOut ? $t('nav.signingOut') : $t('nav.logout') }}
-          </button>
-        </div>
       </div>
     </aside>
 
@@ -38,21 +23,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useUserStore } from '@/stores/user';
 
 interface AdminNavItem {
   label: string;
   to: string;
 }
 
-const router = useRouter();
-const userStore = useUserStore();
 const { t } = useI18n();
-
-const loggingOut = ref(false);
 
 const navItems = computed<AdminNavItem[]>(() => [
   {
@@ -88,30 +67,6 @@ const navItems = computed<AdminNavItem[]>(() => [
     to: '/admin/settings',
   },
 ]);
-
-const username = computed(() => {
-  return userStore.user?.username?.trim() || t('nav.admin');
-});
-
-const roleLabel = computed(() => {
-  return userStore.user?.role || 'admin';
-});
-
-async function handleLogout(): Promise<void> {
-  if (loggingOut.value) return;
-
-  loggingOut.value = true;
-
-  try {
-    userStore.logout();
-
-    await router.replace({
-      path: '/login',
-    });
-  } finally {
-    loggingOut.value = false;
-  }
-}
 </script>
 
 <style scoped>
@@ -195,60 +150,6 @@ async function handleLogout(): Promise<void> {
   content: '← ';
 }
 
-.user-info {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 20px 0;
-}
-
-.user-meta {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.username {
-  max-width: 120px;
-  color: var(--color-muted);
-  font-size: 12px;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.role {
-  color: var(--color-faint);
-  font-size: 11px;
-  text-transform: capitalize;
-}
-
-.logout-btn {
-  flex: 0 0 auto;
-  padding: 4px 0;
-  color: var(--color-muted);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 700;
-  transition:
-    color 0.15s ease,
-    opacity 0.15s ease;
-}
-
-.logout-btn:hover:not(:disabled) {
-  color: #ff8f8f;
-}
-
-.logout-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
 .admin-content {
   flex: 1;
   min-width: 0;
@@ -297,14 +198,6 @@ async function handleLogout(): Promise<void> {
     margin-top: 12px;
   }
 
-  .user-info {
-    padding: 10px 20px 0;
-  }
-
-  .username {
-    max-width: 220px;
-  }
-
   .admin-content {
     padding: 20px;
   }
@@ -319,16 +212,6 @@ async function handleLogout(): Promise<void> {
     text-align: left;
   }
 
-  .user-info {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .logout-btn {
-    width: 100%;
-    text-align: left;
-  }
-
   .admin-content {
     padding: 16px;
   }
@@ -336,8 +219,7 @@ async function handleLogout(): Promise<void> {
 
 @media (prefers-reduced-motion: reduce) {
   .nav-link,
-  .brand-link,
-  .logout-btn {
+  .brand-link {
     transition: none;
   }
 }

@@ -606,7 +606,6 @@ var (
 	errorStyle   = s.Of(s.TextColor(s.Palette.Danger), s.FontSize(13))
 	sideBarStyle = s.Of(s.Width(208), s.Padding(16, 0), s.Background(s.Palette.Surface), s.NoShrink(true))
 	sideTitle    = s.Of(s.FontSize(15), s.FontWeight(s.Bold), s.Padding(4, 20, 10))
-	sideUser     = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(8, 20, 2))
 )
 
 func (a *App) centered(body func()) {
@@ -694,12 +693,6 @@ func (a *App) sidebar() {
 				})
 			}
 		}).Label("Pages").Style(s.Grow(1))
-		if u := a.user.Get(); u != nil {
-			ui.Text(u.Username).Style(sideUser)
-		}
-		ui.Row().Style(s.Padding(6, 12)).Children(func() {
-			ui.Button(func() string { return a.T("nav.logout") }).OnClick(func() { a.logout() })
-		})
 	})
 }
 

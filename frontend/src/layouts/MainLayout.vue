@@ -59,15 +59,6 @@
             </router-link>
           </div>
         </div>
-      <div v-if="username" class="sidebar-footer">
-        <div class="user-summary">
-          <span class="username" :title="username">{{ username }}</span>
-          <span v-if="roleLabel" class="role">{{ roleLabel }}</span>
-        </div>
-        <button type="button" class="logout-btn" :disabled="loggingOut" @click="handleLogout">
-          {{ loggingOut ? $t('nav.signingOut') : $t('nav.logout') }}
-        </button>
-      </div>
       </aside>
 
       <div
@@ -97,7 +88,6 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import { getLibraries, type Library } from '@/api/library';
 import { useUserStore } from '@/stores/user';
 
@@ -110,23 +100,6 @@ const isMobile = ref(getInitialIsMobile());
 const sidebarOpen = ref(!isMobile.value);
 
 const isAdmin = computed(() => userStore.isAdmin);
-
-const router = useRouter();
-const loggingOut = ref(false);
-
-const username = computed(() => userStore.user?.username?.trim() || '');
-const roleLabel = computed(() => userStore.user?.role || '');
-
-async function handleLogout(): Promise<void> {
-  if (loggingOut.value) return;
-  loggingOut.value = true;
-  try {
-    userStore.logout();
-    await router.replace({ path: '/login' });
-  } finally {
-    loggingOut.value = false;
-  }
-}
 
 onMounted(() => {
   window.addEventListener('resize', handleResize);
@@ -278,31 +251,6 @@ function libraryIcon(type: string): string {
   color: var(--color-accent);
 }
 
-.logout-btn {
-  width: 100%;
-  padding: 6px var(--spacing-sm);
-  color: var(--color-muted);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-size: var(--font-size-sm);
-  font-weight: 700;
-  text-align: left;
-  transition:
-    color 0.15s ease,
-    background-color 0.15s ease;
-}
-
-.logout-btn:hover:not(:disabled) {
-  color: var(--color-danger);
-  background: var(--color-surface-hover);
-}
-
-.logout-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
 .library-section {
   margin-top: var(--spacing-sm);
   padding-top: var(--spacing-sm);
@@ -333,35 +281,6 @@ function libraryIcon(type: string): string {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.sidebar-footer {
-  padding: 12px var(--spacing-sm);
-  border-top: 1px solid var(--color-border-soft);
-}
-
-.user-summary {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-bottom: 8px;
-  padding: 0 var(--spacing-sm);
-}
-
-.username {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.role {
-  color: var(--color-faint);
-  font-size: 11px;
-  text-transform: capitalize;
 }
 
 .floating-sidebar-toggle {

@@ -51,7 +51,10 @@ func TestCompactShellSwitchesChrome(t *testing.T) {
 	}
 	tt.Resize(1000, 760)
 	settle(tt, 30)
-	waitForText(t, tt, "Sign out")
+	waitForText(t, tt, "fyom")
+	if tt.HasText("Sign out") {
+		t.Errorf("sidebar still shows Sign out after resizing; texts=%q", tt.Texts())
+	}
 	if r, ok := tt.Find("Profile"); !ok || r.Y > 400 {
 		t.Errorf("Profile is not in the sidebar after resizing: %+v ok=%v", r, ok)
 	}

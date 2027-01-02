@@ -9,6 +9,9 @@ do not promise stability.
 ## [Unreleased]
 
 ### Changed
+- The sidebar no longer shows the signed-in username or a Sign out
+  button in the desktop app or the web UI. Sign out remains on the
+  Profile page.
 - Library density is now set on the Profile page in both the desktop
   app and the web UI. Library pages still apply the saved comfortable
   or compact grid.
