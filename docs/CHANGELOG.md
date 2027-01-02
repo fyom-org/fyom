@@ -9,6 +9,8 @@ do not promise stability.
 ## [Unreleased]
 
 ### Changed
+- Desktop: the detail page Status control and Clear button share one row
+  with the status label, matching the web UI.
 - Desktop: the detail page backdrop fills the whole content viewport
   and stays fixed behind the scrolling content, matching the web page's
   immersive background, with the bottom progress bar.

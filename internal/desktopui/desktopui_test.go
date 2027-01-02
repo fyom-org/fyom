@@ -758,6 +758,20 @@ func TestDetailClearStatusMatchesWeb(t *testing.T) {
 	app.router.Push("/media/m1")
 	waitForText(t, tt, "Status:")
 	waitForText(t, tt, "Clear")
+	statusRect, ok := tt.Find("Status")
+	if !ok {
+		t.Fatalf("Status control not found; texts=%q", tt.Texts())
+	}
+	clearRect, ok := tt.Find("Clear")
+	if !ok {
+		t.Fatalf("Clear button not found; texts=%q", tt.Texts())
+	}
+	if diff := (statusRect.Y + statusRect.H/2) - (clearRect.Y + clearRect.H/2); diff < -6 || diff > 6 {
+		t.Errorf("Clear is not on the Status row: status=%+v clear=%+v", statusRect, clearRect)
+	}
+	if clearRect.X <= statusRect.X {
+		t.Errorf("Clear is not after Status on the row: status=%+v clear=%+v", statusRect, clearRect)
+	}
 	if tt.HasText("None") {
 		t.Fatalf("detail status still offers None; texts=%q", tt.Texts())
 	}

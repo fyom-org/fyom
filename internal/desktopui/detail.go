@@ -282,12 +282,12 @@ func (a *App) detailBody(b *detailBundle, expandedSeasons *ui.Signal[map[int]boo
 		if u := a.user.Peek(); u != nil && u.IsGuest() {
 			ui.Text(func() string { return a.T("profile.guestNote") }).Style(muted)
 		} else {
-			ui.Text(func() string {
+			statusLabel := func() string {
 				if hasMarkedStatus(statusNow.Get()) {
 					return a.T("detail.status")
 				}
 				return a.T("detail.markAs")
-			}).Style(fieldLbl)
+			}
 			labels := make([]string, 0, len(markStatusValues))
 			for _, v := range markStatusValues {
 				labels = append(labels, a.T("status."+v))
@@ -328,21 +328,42 @@ func (a *App) detailBody(b *detailBundle, expandedSeasons *ui.Signal[map[int]boo
 					a.toast(a.T("common.saved"))
 				})
 			}
-			// Segments follow the arrows, so a remote passing over them
-			// would change the status: a television picks from a list.
-			ui.Show(func() bool { return a.compact() || a.tv }, func() {
-				a.selectNamed(statusStr, markStatusValues, func(v string) string {
+			clearBtn := func() {
+				ui.Show(func() bool { return hasMarkedStatus(statusNow.Get()) }, func() {
+					ui.Button(func() string { return a.T("detail.clear") }).Label("Clear").
+						Style(tapTarget()).OnClick(func() { saveStatus("none") })
+				})
+			}
+			statusSelect := func() ui.Element {
+				return a.selectNamed(statusStr, markStatusValues, func(v string) string {
 					if v == "" {
 						return a.T("detail.markAs")
 					}
 					return a.T("status." + v)
 				}).Label("Status").Style(tapTarget())
+			}
+			// Segments follow the arrows, so a remote passing over them
+			// would change the status: a television picks from a list.
+			ui.Show(a.compact, func() {
+				ui.Column().Style(s.Gap(6)).Children(func() {
+					ui.Text(statusLabel).Style(fieldLbl)
+					ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true)).Children(func() {
+						statusSelect()
+						clearBtn()
+					})
+				})
 			}, func() {
-				ui.Segmented(statusIx, labels...).Label("Status")
-			})
-			ui.Show(func() bool { return hasMarkedStatus(statusNow.Get()) }, func() {
-				ui.Button(func() string { return a.T("detail.clear") }).Label("Clear").
-					Style(tapTarget()).OnClick(func() { saveStatus("none") })
+				ui.Show(func() bool { return a.tv }, func() {
+					ui.Text(statusLabel).Style(fieldLbl)
+					statusSelect()
+					clearBtn()
+				}, func() {
+					ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true)).Children(func() {
+						ui.Text(statusLabel).Style(fieldLbl)
+						ui.Segmented(statusIx, labels...).Label("Status")
+						clearBtn()
+					})
+				})
 			})
 			ui.Watch(statusIx.Get, func(ix, _ int) {
 				if ix == markStatusIndex(statusNow.Peek()) {
