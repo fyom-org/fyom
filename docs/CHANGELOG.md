@@ -32,6 +32,9 @@ do not promise stability.
   cross-compiles arm64 on the x64 runner.
 
 ### Fixed
+- Desktop: Profile change-password fields now show the current, new,
+  and confirm labels and placeholders, matching the rest of the native
+  forms.
 - Desktop: **Load more** on the library page keeps the current scroll
   position instead of jumping back to the top.
 - Release: Windows CI accepts the Taskfile output names `dist/fyom`

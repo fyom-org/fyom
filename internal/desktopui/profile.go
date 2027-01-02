@@ -249,9 +249,15 @@ func (a *App) passwordSection() {
 		})
 	}
 	ui.Text(func() string { return a.T("profile.changePassword") }).Style(sectionStyle)
-	ui.TextInput(oldPw).Password(true).OnSubmit(submit).Label("Current password").Style(tapTarget())
-	ui.TextInput(newPw).Password(true).OnSubmit(submit).Label("New password").Style(tapTarget())
-	ui.TextInput(confirm).Password(true).OnSubmit(submit).Label("Confirm new password").Style(tapTarget())
+	ui.Text(func() string { return a.T("profile.oldPassword") }).Style(fieldLbl)
+	ui.TextInput(oldPw).Password(true).Placeholder(func() string { return a.T("profile.oldPassword") }).
+		OnSubmit(submit).Label("Current password").Style(tapTarget())
+	ui.Text(func() string { return a.T("profile.newPassword") }).Style(fieldLbl)
+	ui.TextInput(newPw).Password(true).Placeholder(func() string { return a.T("profile.newPassword") }).
+		OnSubmit(submit).Label("New password").Style(tapTarget())
+	ui.Text(func() string { return a.T("profile.confirmNew") }).Style(fieldLbl)
+	ui.TextInput(confirm).Password(true).Placeholder(func() string { return a.T("profile.confirmNew") }).
+		OnSubmit(submit).Label("Confirm new password").Style(tapTarget())
 	ui.Text(errText).Style(errorStyle)
 	ui.PrimaryButton(func() string {
 		if busy.Get() {
