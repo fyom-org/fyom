@@ -104,6 +104,10 @@ func TestGroupEpisodeVersions_KeyedByFilenameIdentity(t *testing.T) {
 	require.Len(t, out, 8)
 }
 
+func TestEpisodeVersionLabel_IgnoresDirectoryToken(t *testing.T) {
+	require.Equal(t, "2160p", episodeVersionLabel("/tmp/nix-shell.M9X9za/Show/Season 01/Show - S01E01 - 2160p.mkv"))
+}
+
 func TestEpisodeVersionLabel_WhitespaceAndBrackets(t *testing.T) {
 	require.Equal(t, "2160p", episodeVersionLabel("Show - S01E01 2160p.mkv"))
 	require.Equal(t, "2160p", episodeVersionLabel("Show.S01E01.2160p.mkv"))

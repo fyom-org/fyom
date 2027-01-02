@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -118,7 +119,7 @@ func isMultiEpisodeFile(filename string) bool {
 // Unlike movie version names, episode labels may be separated from the
 // token by whitespace alone ("S01E01 2160p").
 func episodeVersionLabel(filename string) string {
-	base := trimExt(filename)
+	base := trimExt(filepath.Base(filename))
 	loc := episodeTokenPattern.FindStringIndex(base)
 	if loc == nil {
 		return ""
