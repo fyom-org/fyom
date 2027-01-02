@@ -25,6 +25,38 @@ func fileExists(path string) bool {
 	return !info.IsDir()
 }
 
+func bundleDirExists(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	return info.IsDir()
+}
+
+func bundleExecutable(appPath string, names ...string) (string, bool) {
+	if !bundleDirExists(appPath) {
+		return "", false
+	}
+	for _, name := range names {
+		cand := filepath.Join(appPath, "Contents", "MacOS", name)
+		if fileExists(cand) {
+			return cand, true
+		}
+	}
+	return "", false
+}
+
+func isAppBundlePath(command string) bool {
+	return strings.HasSuffix(strings.ToLower(filepath.Base(command)), ".app")
+}
+
+func (s *Service) os() string {
+	if s.goos != "" {
+		return s.goos
+	}
+	return runtime.GOOS
+}
+
 func (s *Service) lookPathOK(name string) (string, bool) {
 	p, err := s.lookPath(name)
 	if err == nil {
@@ -33,7 +65,53 @@ func (s *Service) lookPathOK(name string) (string, bool) {
 	return "", false
 }
 
-var wellKnownMPV = []string{"/opt/homebrew/bin/mpv", "/usr/local/bin/mpv", `C:\Program Files\mpv\mpv.exe`}
+func (s *Service) applicationDirs() []string {
+	if s.appDirs != nil {
+		return s.appDirs
+	}
+	dirs := []string{"/Applications"}
+	homeFn := s.homeDir
+	if homeFn == nil {
+		homeFn = os.UserHomeDir
+	}
+	home, err := homeFn()
+	if err != nil || home == "" {
+		return dirs
+	}
+	userApps := filepath.Join(home, "Applications")
+	if userApps != "/Applications" {
+		dirs = append(dirs, userApps)
+	}
+	return dirs
+}
+
+func (s *Service) findDarwinBundle(appName string, execNames ...string) (string, bool) {
+	if s.os() != "darwin" {
+		return "", false
+	}
+	for _, dir := range s.applicationDirs() {
+		if bin, ok := bundleExecutable(filepath.Join(dir, appName), execNames...); ok {
+			return bin, true
+		}
+	}
+	return "", false
+}
+
+func bundleLaunchBinary(kind, appPath string) (string, bool) {
+	switch kind {
+	case "iina":
+		return bundleExecutable(appPath, "iina-cli", "IINA")
+	case "vlc":
+		return bundleExecutable(appPath, "VLC")
+	case "mpv":
+		return bundleExecutable(appPath, "mpv")
+	default:
+		name := strings.TrimSuffix(filepath.Base(appPath), filepath.Ext(appPath))
+		return bundleExecutable(appPath, name)
+	}
+}
+
+var wellKnownMPV = []string{"/opt/homebrew/bin/mpv", "/usr/local/bin/mpv", "/opt/local/bin/mpv", `C:\Program Files\mpv\mpv.exe`}
 var wellKnownVLC = []string{"/opt/homebrew/bin/vlc", "/usr/local/bin/vlc", `C:\Program Files\VideoLAN\VLC\vlc.exe`}
 
 func (s *Service) detectByKind(kind string) (*resolvedDriver, bool) {
@@ -47,7 +125,13 @@ func (s *Service) detectByKind(kind string) (*resolvedDriver, bool) {
 				return &resolvedDriver{id: "mpv", name: "mpv", kind: "mpv", binary: cand, startSupported: true}, true
 			}
 		}
+		if bin, ok := s.findDarwinBundle("mpv.app", "mpv"); ok {
+			return &resolvedDriver{id: "mpv", name: "mpv", kind: "mpv", binary: bin, startSupported: true}, true
+		}
 	case "vlc":
+		if bin, ok := s.findDarwinBundle("VLC.app", "VLC"); ok {
+			return &resolvedDriver{id: "vlc", name: "VLC", kind: "vlc", binary: bin, startSupported: true}, true
+		}
 		if p, ok := s.lookPathOK("vlc"); ok {
 			return &resolvedDriver{id: "vlc", name: "VLC", kind: "vlc", binary: p, startSupported: true}, true
 		}
@@ -57,10 +141,8 @@ func (s *Service) detectByKind(kind string) (*resolvedDriver, bool) {
 			}
 		}
 	case "iina":
-		if runtime.GOOS == "darwin" {
-			if fileExists("/Applications/IINA.app") {
-				return &resolvedDriver{id: "iina", name: "IINA", kind: "iina", binary: "open", startSupported: true}, true
-			}
+		if bin, ok := s.findDarwinBundle("IINA.app", "iina-cli", "IINA"); ok {
+			return &resolvedDriver{id: "iina", name: "IINA", kind: "iina", binary: bin, startSupported: true}, true
 		}
 	case "generic":
 		if bin, ok := s.openerBinary(); ok {
@@ -71,7 +153,7 @@ func (s *Service) detectByKind(kind string) (*resolvedDriver, bool) {
 }
 
 func (s *Service) openerBinary() (string, bool) {
-	switch runtime.GOOS {
+	switch s.os() {
 	case "windows":
 		if p, ok := s.lookPathOK("explorer.exe"); ok {
 			return p, true
@@ -128,18 +210,39 @@ func (s *Service) detectConfigured() (*resolvedDriver, bool) {
 	}
 	kind := inferKind(s.cfg.Command)
 	binary := s.cfg.Command
-	if kind == "iina" {
-		binary = "open"
-	} else if strings.ContainsRune(s.cfg.Command, filepath.Separator) {
-		if !fileExists(s.cfg.Command) {
-			return nil, false
-		}
-	} else {
-		p, ok := s.lookPathOK(s.cfg.Command)
+	switch {
+	case isAppBundlePath(binary) || (strings.ContainsRune(binary, filepath.Separator) && bundleDirExists(binary)):
+		bin, ok := bundleLaunchBinary(kind, binary)
 		if !ok {
 			return nil, false
 		}
-		binary = p
+		binary = bin
+	case strings.ContainsRune(s.cfg.Command, filepath.Separator):
+		if !fileExists(s.cfg.Command) {
+			return nil, false
+		}
+	default:
+		if p, ok := s.lookPathOK(s.cfg.Command); ok {
+			binary = p
+			break
+		}
+		if kind == "iina" {
+			if p, ok := s.lookPathOK("iina-cli"); ok {
+				binary = p
+				break
+			}
+			if bin, ok := s.findDarwinBundle("IINA.app", "iina-cli", "IINA"); ok {
+				binary = bin
+				break
+			}
+		}
+		if kind == "vlc" {
+			if bin, ok := s.findDarwinBundle("VLC.app", "VLC"); ok {
+				binary = bin
+				break
+			}
+		}
+		return nil, false
 	}
 	startSupported := kind == "mpv" || kind == "vlc" || kind == "iina"
 	return &resolvedDriver{
@@ -225,6 +328,7 @@ func buildArgs(d *resolvedDriver, target LaunchTarget, position int, cfgArgs []s
 			flags = append(flags, "--")
 		}
 	case "iina":
+		flags = append(flags, "--no-stdin")
 		if position > 0 {
 			flags = append(flags, "--mpv-start="+strconv.Itoa(position)+"s")
 		}
@@ -233,12 +337,6 @@ func buildArgs(d *resolvedDriver, target LaunchTarget, position int, cfgArgs []s
 	args := append(flags, processed...)
 	if !substituted {
 		args = append(args, target.Value)
-	}
-	if d.kind == "iina" {
-		out := make([]string, 0, 3+len(args))
-		out = append(out, "-a", "IINA", "--args")
-		out = append(out, args...)
-		return out
 	}
 	return args
 }

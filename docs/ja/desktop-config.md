@@ -43,8 +43,8 @@ MyGo デスクトップシェル（`--mode desktop`）向けの
 }
 ```
 
-- `player.command`：外部プレイヤーのバイナリ（例： `mpv`、`iina`、
-  `vlc`）。再生は `internal/playback.PlayerInvoker` によって
+- `player.command`：外部プレイヤーのバイナリ、または macOS の `.app` バンドル（例： `mpv`、`iina`、
+  `vlc`、`/Applications/IINA.app`）。再生は `internal/playback.Service` によって
   ファイアアンドフォーゲット方式で行われ、fyom は監視しません。
 - `player.args`：メディア URI の前に渡される追加の引数。
 - `player.allowedRoots`：ローカルファイルリゾルバーが再生を

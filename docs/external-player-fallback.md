@@ -138,9 +138,9 @@ stream URL** and **Open in another app** instead (see
 
 | Driver | Platforms | Detection | Start offset | Notes |
 |---|---|---|---|---|
-| mpv | Linux/macOS/Windows | `LookPath("mpv")`, then well-known paths (`/opt/homebrew/bin/mpv`, `/usr/local/bin/mpv`, `%ProgramFiles%\mpv\mpv.exe`) | `--start=N` | Also `--sub-auto=fuzzy` for same-directory sidecars |
-| VLC | Linux/Windows CLI; macOS via `open -a VLC --args` | `LookPath("vlc")` | `--start-time=N` (best effort on macOS) | |
-| IINA | macOS only | `/Applications/IINA.app` present | `--mpv-start=Ns` via `open -a IINA --args` | Single-instance semantics belong to the OS |
+| mpv | Linux/macOS/Windows | `LookPath("mpv")`, then well-known paths (`/opt/homebrew/bin/mpv`, `/usr/local/bin/mpv`, `/opt/local/bin/mpv`, `%ProgramFiles%\mpv\mpv.exe`); on macOS also `mpv.app` under `/Applications` and `~/Applications` | `--start=N` | Also `--sub-auto=fuzzy` for same-directory sidecars |
+| VLC | Linux/Windows CLI; macOS app bundle | macOS: `VLC.app` under `/Applications` and `~/Applications`, then `LookPath("vlc")` and well-known CLI paths; other platforms: `LookPath("vlc")` then well-known CLI paths | `--start-time=N` | macOS launches `VLC.app/Contents/MacOS/VLC` |
+| IINA | macOS only | `IINA.app` under `/Applications` and `~/Applications`, requiring `Contents/MacOS/iina-cli` or `IINA` | `--no-stdin` and `--mpv-start=Ns` via `iina-cli` | App bundles are directories; detection checks the bundle executable, not `fileExists` on the `.app` path |
 | Generic opener | all | `xdg-open` / `open` / `explorer.exe` | unsupported (labelled in UI) | Local path targets only; never URL targets |
 
 Resolution order for an unrequested launch: configured command
@@ -151,10 +151,11 @@ gets substitution; without one, the target is appended last (after
 a `--` separator where the driver supports it). The user's last
 choice is remembered in frontend local storage and preselected.
 
-macOS and Windows launch mechanics (bundle `open -a` handling,
-detached process creation) are implemented per the driver table but
-verified only on Linux in this change set; macOS/Windows validation
-follows on those machines.
+macOS launches IINA and VLC through the executables inside the
+detected `.app` bundle. Detached process creation is shared with
+Linux. Bundle detection is covered by unit tests with fake `.app`
+trees; a packaged macOS desktop build still needs a manual launch
+check on that OS.
 
 ### 3. Endpoint contract
 
@@ -278,8 +279,11 @@ created and removed at runtime):
   driver supports it cover these).
 - Windows drive-letter and UNC paths are passed as plain argv paths
   (no URI conversion), so no UNC URI form is needed.
-- macOS GUI-launched apps have a minimal PATH; well-known install
-  locations are probed in addition to PATH.
+- macOS GUI-launched apps have a minimal PATH; well-known CLI
+  locations and `.app` bundles under `/Applications` and
+  `~/Applications` are probed in addition to PATH.
+- `player.command` may be an `.app` bundle path; fyom resolves it to
+  the bundle executable before launch.
 - Network mounts (SMB/NFS at an OS path) look local and are served as
   local paths.
 - Library removed between page load and click: roots resolve at call

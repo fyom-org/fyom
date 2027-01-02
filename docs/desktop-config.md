@@ -43,9 +43,10 @@ From `PlatformConfigPath()` in `internal/desktop/config.go`:
 }
 ```
 
-- `player.command` — external player binary (e.g. `mpv`, `iina`,
-  `vlc`). Playback is fire-and-forget via
-  `internal/playback.PlayerInvoker`; fyom does not monitor it.
+- `player.command` — external player binary or macOS `.app` bundle
+  (e.g. `mpv`, `iina`, `vlc`, `/Applications/IINA.app`). Playback is
+  fire-and-forget via `internal/playback.Service`; fyom does not
+  monitor it.
 - `player.args` — extra arguments passed before the media URI.
 - `player.allowedRoots` — roots the local file resolver restricts
   playback to (normalized to absolute paths on load).

@@ -43,9 +43,9 @@
 }
 ```
 
-- `player.command`——外部播放器二进制文件（例如 `mpv`、`iina`、
-  `vlc`）。播放通过
-  `internal/playback.PlayerInvoker` 以“即发即忘”的方式进行；fyom 不监控它。
+- `player.command`——外部播放器二进制文件或 macOS `.app` 包（例如 `mpv`、`iina`、
+  `vlc`、`/Applications/IINA.app`）。播放通过
+  `internal/playback.Service` 以“即发即忘”的方式进行；fyom 不监控它。
 - `player.args`——在媒体 URI 之前传递的额外参数。
 - `player.allowedRoots`——本地文件解析器把播放限制在其中的
   根目录（加载时规范化为绝对路径）。

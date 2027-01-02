@@ -8,6 +8,15 @@ do not promise stability.
 
 ## [Unreleased]
 
+### Fixed
+- Desktop (macOS): **Play with external player** detects IINA and VLC
+  from their `.app` bundles under `/Applications` and `~/Applications`,
+  including a configured `.app` path. IINA launches through `iina-cli`
+  with `--no-stdin` and the saved start offset; VLC launches through
+  the bundle executable. A machine with only IINA or VLC installed no
+  longer falls through to the system opener or reports that no player
+  was found.
+
 ## [v27.01.02] - 2027-01-02
 
 ### Added

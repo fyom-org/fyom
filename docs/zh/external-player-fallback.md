@@ -73,14 +73,14 @@ detail page / player page
 
 | 驱动 | 平台 | 检测方式 | 起始偏移 | 备注 |
 |---|---|---|---|---|
-| mpv | Linux/macOS/Windows | `LookPath("mpv")`，然后是常见路径（`/opt/homebrew/bin/mpv`、`/usr/local/bin/mpv`、`%ProgramFiles%\mpv\mpv.exe`） | `--start=N` | 对于同目录的外挂文件另加 `--sub-auto=fuzzy` |
-| VLC | Linux/Windows 命令行；macOS 通过 `open -a VLC --args` | `LookPath("vlc")` | `--start-time=N`（在 macOS 上尽力而为） | |
-| IINA | 仅 macOS | 存在 `/Applications/IINA.app` | 通过 `open -a IINA --args` 的 `--mpv-start=Ns` | 单实例语义由操作系统负责 |
+| mpv | Linux/macOS/Windows | `LookPath("mpv")`，然后是常见路径（`/opt/homebrew/bin/mpv`、`/usr/local/bin/mpv`、`/opt/local/bin/mpv`、`%ProgramFiles%\mpv\mpv.exe`）；macOS 还会查找 `/Applications` 与 `~/Applications` 下的 `mpv.app` | `--start=N` | 对于同目录的外挂文件另加 `--sub-auto=fuzzy` |
+| VLC | Linux/Windows 命令行；macOS 应用包 | macOS：`/Applications` 与 `~/Applications` 下的 `VLC.app`，然后是 `LookPath("vlc")` 与常见命令行路径；其他平台：`LookPath("vlc")` 然后是常见命令行路径 | `--start-time=N` | macOS 启动 `VLC.app/Contents/MacOS/VLC` |
+| IINA | 仅 macOS | `/Applications` 与 `~/Applications` 下的 `IINA.app`，且需存在 `Contents/MacOS/iina-cli` 或 `IINA` | 通过 `iina-cli` 传递 `--no-stdin` 与 `--mpv-start=Ns` | `.app` 是目录；检测检查包内可执行文件，而不是对 `.app` 路径做普通文件存在判断 |
 | 通用 opener | 全部 | `xdg-open` / `open` / `explorer.exe` | 不支持（在界面中标注） | 仅限本地路径目标；绝不用于 URL 目标 |
 
 未指定时的启动解析顺序：已配置的命令（桌面配置，驱动类型由其 basename 推断）优先，然后按 mpv、VLC、IINA、通用的顺序选择第一个检测到的驱动。`player.args` 中带有 `{target}` 占位符的已配置命令会进行替换；如果没有占位符，目标会追加在最后（在驱动支持的情况下位于 `--` 分隔符之后）。用户上次的选择会保存在前端本地存储中并预先选中。
 
-macOS 和 Windows 的启动机制（包 `open -a` 处理、分离的进程创建）已按驱动表实现，但在本次变更集中仅在 Linux 上经过验证；macOS/Windows 的验证将在这些机器上进行。
+macOS 通过已检测到的 `.app` 包内可执行文件启动 IINA 与 VLC。分离进程的创建与 Linux 共用。包检测由带假 `.app` 目录树的单元测试覆盖；打包后的 macOS 桌面构建仍需在该系统上做一次手动启动检查。
 
 ### 3. 端点契约
 
@@ -158,7 +158,8 @@ Authorization: Bearer token
 
 - 带有空格、CJK 字符、与号、百分号、引号或前导连字符的文件名（绝对路径加上 `--`（在驱动支持的情况下）可以覆盖这些情况）。
 - Windows 盘符路径和 UNC 路径作为普通 argv 路径传递（不做 URI 转换），因此不需要 UNC URI 形式。
-- 通过 GUI 启动的 macOS 应用只有最小的 PATH；除 PATH 之外还会探测常见的安装位置。
+- 通过 GUI 启动的 macOS 应用只有最小的 PATH；除 PATH 之外还会探测常见的命令行安装位置，以及 `/Applications` 与 `~/Applications` 下的 `.app` 包。
+- `player.command` 可以是 `.app` 包路径；fyom 会在启动前解析到包内可执行文件。
 - 网络挂载（位于操作系统路径上的 SMB/NFS）看起来像本地，并作为本地路径提供。
 - 媒体库在页面加载和点击之间被移除：根目录在调用时解析，因此启动会以失败即关闭的方式结束，结果为 path-not-allowed 或 file-not-found。
 - 被标记为缺失的条目以 file-not-found 失败，不会启动。

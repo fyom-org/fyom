@@ -75,14 +75,14 @@ detail page / player page
 
 | ドライバー | プラットフォーム | 検出 | 開始オフセット | 備考 |
 |---|---|---|---|---|
-| mpv | Linux/macOS/Windows | `LookPath("mpv")`、その後よく知られたパス（`/opt/homebrew/bin/mpv`、`/usr/local/bin/mpv`、`%ProgramFiles%\mpv\mpv.exe`） | `--start=N` | 同一ディレクトリのサイドカーには `--sub-auto=fuzzy` も指定 |
-| VLC | Linux/Windows は CLI、macOS は `open -a VLC --args` | `LookPath("vlc")` | `--start-time=N`（macOS ではベストエフォート） | |
-| IINA | macOS のみ | `/Applications/IINA.app` が存在する | `open -a IINA --args` 経由の `--mpv-start=Ns` | 単一インスタンスのセマンティクスは OS に属します |
+| mpv | Linux/macOS/Windows | `LookPath("mpv")`、その後よく知られたパス（`/opt/homebrew/bin/mpv`、`/usr/local/bin/mpv`、`/opt/local/bin/mpv`、`%ProgramFiles%\mpv\mpv.exe`）。macOS では `/Applications` と `~/Applications` の `mpv.app` も探す | `--start=N` | 同一ディレクトリのサイドカーには `--sub-auto=fuzzy` も指定 |
+| VLC | Linux/Windows は CLI、macOS はアプリバンドル | macOS: `/Applications` と `~/Applications` の `VLC.app`、その後 `LookPath("vlc")` とよく知られた CLI パス。他プラットフォーム: `LookPath("vlc")` の後によく知られた CLI パス | `--start-time=N` | macOS では `VLC.app/Contents/MacOS/VLC` を起動する |
+| IINA | macOS のみ | `/Applications` と `~/Applications` の `IINA.app`。`Contents/MacOS/iina-cli` または `IINA` が必要 | `iina-cli` 経由の `--no-stdin` と `--mpv-start=Ns` | `.app` はディレクトリなので、`.app` パス自体の通常ファイル判定ではなくバンドル内実行ファイルを確認する |
 | 汎用 opener | すべて | `xdg-open` / `open` / `explorer.exe` | 非対応（UI でラベル付け） | ローカルパスのターゲットのみ。URL ターゲットには決して使用しない |
 
 指定のない起動の解決順序：設定されたコマンド（デスクトップ設定。ドライバーの種類はその basename から推測）が優先され、その後 mpv、VLC、IINA、汎用の順で最初に検出されたドライバーが選ばれます。`player.args` に `{target}` プレースホルダーを含む設定済みコマンドは置換を受けます。プレースホルダーがない場合、ターゲットは最後に追加されます（ドライバーが対応している場合は `--` セパレーターの後）。ユーザーの最後の選択はフロントエンドのローカルストレージに記憶され、事前に選択されます。
 
-macOS と Windows の起動メカニズム（バンドルの `open -a` 処理、デタッチされたプロセスの生成）はドライバー表のとおりに実装されていますが、この変更セットでは Linux 上でのみ検証されています。macOS/Windows の検証はそれらのマシンで行われます。
+macOS では、検出した `.app` バンドル内の実行ファイルから IINA と VLC を起動します。デタッチしたプロセス生成は Linux と共通です。バンドル検出は偽の `.app` ツリーを使う単体テストで覆います。パッケージした macOS デスクトップビルドでは、その OS 上での手動起動確認が引き続き必要です。
 
 ### 3. エンドポイントの契約
 
@@ -160,7 +160,8 @@ Authorization: Bearer token
 
 - スペース、CJK 文字、アンパーサンド、パーセント記号、引用符、または先頭のダッシュを含むファイル名（絶対パスと、ドライバーが対応している場合の `--` で対応できます）。
 - Windows のドライブ文字パスと UNC パスは、通常の argv パスとして渡されます（URI 変換なし）。そのため UNC URI 形式は必要ありません。
-- macOS で GUI から起動されたアプリは最小限の PATH を持ちます。PATH に加えて、よく知られたインストール場所が探られます。
+- macOS で GUI から起動されたアプリは最小限の PATH を持ちます。PATH に加えて、よく知られた CLI のインストール場所と、`/Applications` および `~/Applications` の `.app` バンドルが探られます。
+- `player.command` には `.app` バンドルのパスを指定できます。fyom は起動前にバンドル内の実行ファイルへ解決します。
 - ネットワークマウント（OS パス上の SMB/NFS）はローカルに見え、ローカルパスとして提供されます。
 - ページの読み込みとクリックの間にライブラリが削除された場合：ルートは呼び出し時に解決されるため、起動は path-not-allowed または file-not-found としてフェイルクローズします。
 - 欠落とフラグ付けされたアイテムは、起動せずに file-not-found として失敗します。

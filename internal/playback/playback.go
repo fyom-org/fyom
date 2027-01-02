@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"runtime"
 	"time"
 
 	"github.com/fyom-org/fyom/internal/model"
@@ -99,6 +100,9 @@ type Service struct {
 
 	lookPath func(string) (string, error)
 	startCmd func(name string, args ...string) *exec.Cmd
+	goos     string
+	homeDir  func() (string, error)
+	appDirs  []string
 }
 
 // NewService creates a playback service. A nil logger falls back to
@@ -114,6 +118,8 @@ func NewService(cfg Config, libRepo *repository.LibraryRepository, registry *pro
 		logger:   logger,
 		lookPath: exec.LookPath,
 		startCmd: exec.Command,
+		goos:     runtime.GOOS,
+		homeDir:  os.UserHomeDir,
 	}
 }
 
