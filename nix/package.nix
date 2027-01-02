@@ -5,7 +5,7 @@
   bun,
   nodejs,
   fetchFromGitHub,
-  version ? "27.01.02",
+  version ? "27.01.03",
   # Named `source`, not `src`: callPackage would otherwise fill it from
   # the (renamed, throwing) nixpkgs `src` attribute.
   source ? null,
