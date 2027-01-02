@@ -367,20 +367,21 @@ func (a *App) libraryPage() {
 		ui.Show(func() bool { return st.busy.Get() && st.page.Get() > 0 }, func() {
 			ui.Text(func() string { return a.T("common.loading") }).Style(smallMuted)
 		})
-		ui.Dynamic(func() {
-			if len(st.items.Get()) == 0 && st.page.Get() == 0 {
-				a.librarySkeleton()
-				return
-			}
-			if len(st.items.Get()) == 0 {
-				ui.Text(func() string { return a.T("library.empty") }).Style(muted)
-				return
-			}
-			if a.libraryView.Get() == libraryViewList {
-				a.mediaListFill(st.items.Get(), "library", st.busy.Get(), true)
-				return
-			}
-			a.mediaGridFill(st.items.Get(), "library", st.busy.Get(), true)
+		// Keep the grid or list mounted across Load more. Rebuilding it
+		// from a Dynamic that reads items or busy resets the scroll.
+		ui.Show(func() bool { return len(st.items.Get()) == 0 && st.page.Get() == 0 }, a.librarySkeleton)
+		ui.Show(func() bool { return st.page.Get() > 0 && len(st.items.Get()) == 0 }, func() {
+			ui.Text(func() string { return a.T("library.empty") }).Style(muted)
+		})
+		ui.Show(func() bool {
+			return len(st.items.Get()) > 0 && a.libraryView.Get() == libraryViewList
+		}, func() {
+			a.mediaListFill(st.items, "library", st.busy, true)
+		})
+		ui.Show(func() bool {
+			return len(st.items.Get()) > 0 && a.libraryView.Get() != libraryViewList
+		}, func() {
+			a.mediaGridFill(st.items, "library", st.busy, true)
 		})
 		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
 			ui.Button(func() string { return a.T("library.loadMore") }).Label("Load more").

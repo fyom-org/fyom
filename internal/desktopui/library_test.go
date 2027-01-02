@@ -2,6 +2,7 @@ package desktopui
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -65,6 +66,24 @@ func (f *libraryPageAPI) Libraries(context.Context) ([]client.Library, error) {
 	return f.libraries, nil
 }
 
+func paginateMedia(items []client.MediaItem, page, pageSize int) []client.MediaItem {
+	if pageSize <= 0 {
+		pageSize = libraryPageSize
+	}
+	if page < 1 {
+		page = 1
+	}
+	start := (page - 1) * pageSize
+	if start >= len(items) {
+		return nil
+	}
+	end := start + pageSize
+	if end > len(items) {
+		end = len(items)
+	}
+	return items[start:end]
+}
+
 func (f *libraryPageAPI) ListByStatus(_ context.Context, status string, page, _ int, libraryID string) (*client.MediaList, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -72,7 +91,7 @@ func (f *libraryPageAPI) ListByStatus(_ context.Context, status string, page, _ 
 	f.lastStatus = status
 	f.lastStatusPage = page
 	f.lastLibrary = libraryID
-	return &client.MediaList{Items: f.statusItems, Total: len(f.statusItems), Page: page, PageSize: libraryPageSize}, nil
+	return &client.MediaList{Items: paginateMedia(f.statusItems, page, libraryPageSize), Total: len(f.statusItems), Page: page, PageSize: libraryPageSize}, nil
 }
 
 func (f *libraryPageAPI) ListMedia(_ context.Context, p client.ListParams) (*client.MediaList, error) {
@@ -87,12 +106,17 @@ func (f *libraryPageAPI) ListMedia(_ context.Context, p client.ListParams) (*cli
 	count := p.PageSize == libraryPageSize
 	if count {
 		f.libraryCalls++
+		items = paginateMedia(items, p.Page, p.PageSize)
 	}
 	f.mu.Unlock()
 	if count && block != nil {
 		<-block
 	}
-	return &client.MediaList{Items: items, Total: total, Page: 1, PageSize: libraryPageSize}, nil
+	page := p.Page
+	if page < 1 {
+		page = 1
+	}
+	return &client.MediaList{Items: items, Total: total, Page: page, PageSize: p.PageSize}, nil
 }
 
 func TestStatusColorsMatchSharedWebPalette(t *testing.T) {
@@ -720,5 +744,80 @@ func TestLibraryGridCompactUsesMoreColumnsAndKeepsStatus(t *testing.T) {
 	}
 	if !ttCompact.HasText("Watching") {
 		t.Errorf("compact card lost status badge; texts=%q", ttCompact.Texts())
+	}
+}
+
+func libraryItemVisible(tt *ui.Tester, title string) bool {
+	r, ok := tt.Find(title)
+	return ok && r.H > 0 && r.W > 0
+}
+
+func TestLibraryLoadMoreKeepsScroll(t *testing.T) {
+	for _, view := range []string{libraryViewGrid, libraryViewList} {
+		t.Run(view, func(t *testing.T) {
+			testLibraryLoadMoreKeepsScroll(t, view)
+		})
+	}
+}
+
+func testLibraryLoadMoreKeepsScroll(t *testing.T, view string) {
+	t.Helper()
+	items := make([]client.MediaItem, 80)
+	for i := range items {
+		items[i] = client.MediaItem{
+			ID:    fmt.Sprintf("m%02d", i+1),
+			Type:  "movie",
+			Title: fmt.Sprintf("Film %02d", i+1),
+			Year:  new(2020),
+		}
+	}
+	fake := &libraryPageAPI{fakeAPI: &fakeAPI{}, items: items, total: len(items)}
+	app := NewApp(fake, &MemoryTokenStore{})
+	app.SetPreferencesStore(&MemoryPreferencesStore{Prefs: LibraryPreferences{LibraryView: view}})
+	tt := ui.NewTester(app.View, 1000, 700)
+	t.Cleanup(tt.Close)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/library")
+	waitForText(t, tt, "Film 01")
+	waitForText(t, tt, "80 items")
+	settle(tt, 20)
+
+	grid, ok := tt.AccessByRole(ui.RoleList, "library")
+	if !ok {
+		t.Fatalf("library grid not found; texts=%q", tt.Texts())
+	}
+	center := ui.Point{X: grid.Bounds.X + grid.Bounds.W/2, Y: grid.Bounds.Y + grid.Bounds.H/2}
+	for range 24 {
+		if !libraryItemVisible(tt, "Film 01") {
+			break
+		}
+		tt.Scroll(center, 0, 480)
+		settle(tt, 4)
+	}
+	if libraryItemVisible(tt, "Film 01") {
+		t.Fatalf("could not scroll the first card out of view; texts=%q", tt.Texts())
+	}
+	var anchor string
+	for i := 2; i <= 60; i++ {
+		title := fmt.Sprintf("Film %02d", i)
+		if libraryItemVisible(tt, title) {
+			anchor = title
+			break
+		}
+	}
+	if anchor == "" {
+		t.Fatalf("no later card stayed in view after scrolling; texts=%q", tt.Texts())
+	}
+
+	clickWithScroll(t, tt, "Load more")
+	waitFor(t, tt, "second library page", func() bool { return fake.libraryCallCount() >= 2 })
+	waitFor(t, tt, "load more finished", func() bool { return !tt.HasText("Loading…") })
+	settle(tt, 20)
+
+	if libraryItemVisible(tt, "Film 01") {
+		t.Fatalf("load more jumped back to the top; texts=%q", tt.Texts())
+	}
+	if !libraryItemVisible(tt, anchor) {
+		t.Fatalf("load more lost the scrolled card %q; texts=%q", anchor, tt.Texts())
 	}
 }

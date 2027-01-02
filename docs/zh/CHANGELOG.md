@@ -20,6 +20,7 @@
   runner 上交叉编译 arm64。
 
 ### 修复
+- 桌面端：媒体库页面的**加载更多**会保持当前滚动位置，不再跳回顶部。
 - 发布：Windows CI 同时接受 Taskfile 产出的 `dist/fyom`、
   `dist/fyom-desktop` 以及带 `.exe` 后缀的副本，zip 打包成功后
   收集步骤不再失败。

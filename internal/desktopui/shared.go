@@ -317,19 +317,22 @@ func mediaStatusBadge(label, status string, compact bool) {
 // density. busy dims the current cards during a filter reload instead of
 // blanking them.
 func (a *App) mediaGrid(items []client.MediaItem, label string, busy bool) {
-	a.mediaGridWithMetrics(items, label, busy, false, comfortableLibraryGridMetrics(), false)
+	a.mediaGridWithMetrics(items, label, func() bool { return busy }, false, comfortableLibraryGridMetrics(), false)
 }
 
 // mediaGridFill is the library grid, which uses the user's density and
 // takes the page's remaining height. In a scrolling page (the dashboard)
 // mediaGrid keeps its natural content height instead.
-func (a *App) mediaGridFill(items []client.MediaItem, label string, busy, fill bool) {
+//
+// items is a signal so a later page can append without remounting the
+// grid: remounting would reset the scroll to the top.
+func (a *App) mediaGridFill(items *ui.Signal[[]client.MediaItem], label string, busy *ui.Signal[bool], fill bool) {
 	compact := a.libraryDensity.Get() == libraryDensityCompact
 	metrics := a.libraryGridMetrics()
-	a.mediaGridWithMetrics(items, label, busy, fill, metrics, compact)
+	a.mediaGridWithMetrics(items, label, busy.Get, fill, metrics, compact)
 }
 
-func (a *App) mediaGridWithMetrics(items []client.MediaItem, label string, busy, fill bool, metrics libraryGridMetrics, compact bool) {
+func (a *App) mediaGridWithMetrics[V ui.ListValue[client.MediaItem]](items V, label string, busy func() bool, fill bool, metrics libraryGridMetrics, compact bool) {
 	picked := ui.NewSignal("")
 	grid := ui.GridView(items, func(m client.MediaItem) string { return m.ID }, func(m client.MediaItem, _ ui.ListRow) {
 		a.mediaCell(m, compact)
@@ -337,7 +340,7 @@ func (a *App) mediaGridWithMetrics(items []client.MediaItem, label string, busy,
 		Select(picked).ItemLabel(func(m client.MediaItem) string { return m.Title }).
 		OnActivate(func(m client.MediaItem) { a.openMedia(m.ID) }).Label(label)
 	attrs := []s.Attr{s.Gap(metrics.gap), s.Padding(4), s.Dynamic(func() s.Attr {
-		if busy {
+		if busy() {
 			return s.Opacity(0.55)
 		}
 		return s.Opacity(1)
@@ -351,14 +354,17 @@ func (a *App) mediaGridWithMetrics(items []client.MediaItem, label string, busy,
 
 // mediaListFill is the library list: one row per item, poster on the
 // left and title, metadata and status on the right.
-func (a *App) mediaListFill(items []client.MediaItem, label string, busy, fill bool) {
-	list := ui.List(func() []client.MediaItem { return items },
+//
+// items is a signal so a later page can append without remounting the
+// list: remounting would reset the scroll to the top.
+func (a *App) mediaListFill(items *ui.Signal[[]client.MediaItem], label string, busy *ui.Signal[bool], fill bool) {
+	list := ui.List(items,
 		func(m client.MediaItem) string { return m.ID },
 		func(m client.MediaItem, _ ui.ListRow) {
 			a.mediaListRow(m)
-		}).EstimatedRowHeight(140).Label(label)
+		}).EstimatedRowHeight(140).RowLabel(func(m client.MediaItem) string { return m.Title }).Label(label)
 	attrs := []s.Attr{s.Dynamic(func() s.Attr {
-		if busy {
+		if busy.Get() {
 			return s.Opacity(0.55)
 		}
 		return s.Opacity(1)
