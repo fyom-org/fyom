@@ -771,24 +771,54 @@ func TestLibraryScrollHidesAndRestoresChrome(t *testing.T) {
 	waitForText(t, tt, "Film 01")
 	waitForText(t, tt, "Search")
 	waitForText(t, tt, "80 items")
-	settle(tt, 20)
-
-	grid, ok := tt.AccessByRole(ui.RoleList, "library")
-	if !ok {
-		t.Fatalf("library grid not found; texts=%q", tt.Texts())
-	}
-	center := ui.Point{X: grid.Bounds.X + grid.Bounds.W/2, Y: grid.Bounds.Y + grid.Bounds.H/2}
+	waitFor(t, tt, "library loading finished", func() bool {
+		return !tt.HasText("Loading…")
+	})
+	settle(tt, 4)
+	grid := libraryGrid(t, tt)
+	shownY, shownH := grid.Y, grid.H
+	center := ui.Point{X: grid.X + grid.W/2, Y: grid.Y + grid.H/2}
 	tt.Scroll(center, 0, 480)
-	settle(tt, 8)
 	if tt.HasText("Search") || tt.HasText("80 items") {
 		t.Fatalf("library chrome stayed visible after scrolling down; texts=%q", tt.Texts())
 	}
+	tt.Advance(64 * time.Millisecond)
+	mid := libraryGrid(t, tt)
+	if mid.Y >= shownY-1 || mid.H <= shownH+1 {
+		t.Fatalf("hiding chrome did not start growing the poster wall; shown y=%v h=%v, mid y=%v h=%v", shownY, shownH, mid.Y, mid.H)
+	}
+	tt.Advance(libraryChromeMotionDuration)
+	hidden := libraryGrid(t, tt)
+	if hidden.Y >= mid.Y-1 || hidden.H <= mid.H+1 {
+		t.Fatalf("hiding chrome jumped instead of collapsing; mid y=%v h=%v, hidden y=%v h=%v", mid.Y, mid.H, hidden.Y, hidden.H)
+	}
 
 	tt.Scroll(center, 0, -480)
-	settle(tt, 8)
 	if !tt.HasText("Search") || !tt.HasText("80 items") {
 		t.Fatalf("library chrome did not return after scrolling up; texts=%q", tt.Texts())
 	}
+	tt.Advance(64 * time.Millisecond)
+	restoring := libraryGrid(t, tt)
+	if restoring.Y <= hidden.Y+1 || restoring.H >= hidden.H-1 {
+		t.Fatalf("showing chrome did not start shrinking the poster wall; hidden y=%v h=%v, restoring y=%v h=%v", hidden.Y, hidden.H, restoring.Y, restoring.H)
+	}
+	tt.Advance(libraryChromeMotionDuration)
+	restored := libraryGrid(t, tt)
+	if restored.Y <= restoring.Y+1 || restored.H >= restoring.H-1 {
+		t.Fatalf("showing chrome jumped instead of growing back; restoring y=%v h=%v, restored y=%v h=%v", restoring.Y, restoring.H, restored.Y, restored.H)
+	}
+	if restored.Y < shownY-2 || restored.Y > shownY+2 {
+		t.Fatalf("poster wall did not return to its original place; shown y=%v, restored y=%v", shownY, restored.Y)
+	}
+}
+
+func libraryGrid(t *testing.T, tt *ui.Tester) ui.Rect {
+	t.Helper()
+	r, ok := tt.Find("library")
+	if !ok {
+		t.Fatalf("library grid not found; texts=%q", tt.Texts())
+	}
+	return r
 }
 
 func TestLibraryLoadMoreKeepsScroll(t *testing.T) {

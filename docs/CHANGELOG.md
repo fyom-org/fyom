@@ -11,6 +11,7 @@ do not promise stability.
 ### Changed
 - Library: scrolling the poster wall down hides the title and
   filters so more posters fit; scrolling up shows them again.
+  On the desktop app, that hide and show is animated.
 - Desktop media detail uses the same watch-status labels and Clear
   action as the web UI.
 - Frontend HTTP requests use the native `fetch` API. The `ofetch`
