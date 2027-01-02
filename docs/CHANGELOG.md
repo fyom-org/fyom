@@ -59,6 +59,9 @@ do not promise stability.
   cross-compiles arm64 on the x64 runner.
 
 ### Fixed
+- Desktop library: Load more now shows one Loading label, next to the
+  button. The extra Loading above the poster wall is gone, including the
+  one that appeared once when the library opened.
 - Marking a movie, episode, or show as Watched now shows Watched in the
   library and detail pages. A show marks its aired episodes watched, and
   leftover progress leaves Continue Watching.

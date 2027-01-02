@@ -3,6 +3,7 @@ package desktopui
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -819,6 +820,48 @@ func libraryGrid(t *testing.T, tt *ui.Tester) ui.Rect {
 		t.Fatalf("library grid not found; texts=%q", tt.Texts())
 	}
 	return r
+}
+
+func TestLibraryLoadMoreShowsOneLoading(t *testing.T) {
+	items := make([]client.MediaItem, 80)
+	for i := range items {
+		items[i] = client.MediaItem{
+			ID:    fmt.Sprintf("m%02d", i+1),
+			Type:  "movie",
+			Title: fmt.Sprintf("Film %02d", i+1),
+			Year:  new(2020),
+		}
+	}
+	fake := &libraryPageAPI{fakeAPI: &fakeAPI{}, items: items, total: len(items)}
+	app := NewApp(fake, &MemoryTokenStore{})
+	tt := ui.NewTester(app.View, 1000, 700)
+	t.Cleanup(tt.Close)
+	loginAs(t, tt, "alice", "secret")
+	app.router.Push("/library")
+	waitForText(t, tt, "Film 01")
+	waitFor(t, tt, "library loading finished", func() bool {
+		return !tt.HasText("Loading…")
+	})
+
+	block := make(chan struct{})
+	fake.mu.Lock()
+	fake.block = block
+	fake.mu.Unlock()
+
+	clickWithScroll(t, tt, "Load more")
+	waitFor(t, tt, "second library page", func() bool { return fake.libraryCallCount() >= 2 })
+	waitForText(t, tt, "Loading…")
+	n := 0
+	for _, text := range tt.Texts() {
+		if strings.Contains(text, "Loading…") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("load more showed %d Loading texts, want 1; texts=%q", n, tt.Texts())
+	}
+	close(block)
+	waitFor(t, tt, "load more finished", func() bool { return !tt.HasText("Loading…") })
 }
 
 func TestLibraryLoadMoreKeepsScroll(t *testing.T) {

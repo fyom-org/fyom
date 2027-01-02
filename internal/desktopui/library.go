@@ -396,9 +396,6 @@ func (a *App) libraryPage() {
 				return
 			}
 			ui.Text(st.errTxt).Style(errorStyle)
-			ui.Show(func() bool { return st.busy.Get() && st.page.Get() > 0 }, func() {
-				ui.Text(func() string { return a.T("common.loading") }).Style(smallMuted)
-			})
 			// Keep the grid or list mounted across Load more. Rebuilding it
 			// from a Dynamic that reads items or busy resets the scroll.
 			ui.Show(func() bool { return len(st.items.Get()) == 0 && st.page.Get() == 0 }, a.librarySkeleton)
